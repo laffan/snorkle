@@ -46,6 +46,11 @@ impl ContentHost {
         self.left = crate::clamp_inset(left, 1366.0);
     }
 
+    /// The page panes' corner radius (nothing to round without WebKit).
+    pub fn set_page_radius(&mut self, radius: f64) {
+        let _ = crate::page_radius(radius);
+    }
+
     /// The History preview's rectangle (nothing to place without WebKit).
     pub fn set_preview_frame(&mut self, frame: Option<(f64, f64, f64, f64)>) {
         let _ = frame.and_then(|r| crate::preview_rect(r, 1366.0, 1024.0));

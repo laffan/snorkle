@@ -120,6 +120,9 @@ pub struct ContentHost {
     bottom: Cell<f64>,
     /// The first pane's share of a split (`Effect::SetSplitRatio`), 0.2–0.8.
     split_ratio: Cell<f64>,
+    /// Corner radius of the page panes (`set_page_radius`): the chrome's
+    /// card while the page is inset in the window's frame, 0 edge to edge.
+    page_radius: Cell<f64>,
     /// Where the chrome's History dialog shows its preview (`Pane::Preview`,
     /// `set_preview_frame`): window points from the top left.
     preview: Cell<Option<(f64, f64, f64, f64)>>,

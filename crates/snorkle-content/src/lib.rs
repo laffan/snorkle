@@ -543,6 +543,20 @@ pub fn sanitize_holes(raw: &[Hole], width: f64, height: f64) -> Vec<Hole> {
 /// the chrome's dialog body (`ui/style/bar.css`, `.page-copy-body`).
 pub const PREVIEW_RADIUS: f64 = 10.0;
 
+/// Largest corner radius the chrome may give the page panes (its card,
+/// `set_page_radius`); the chrome's card is 10 pt.
+pub const MAX_PAGE_RADIUS: f64 = 24.0;
+
+/// The page panes' corner radius from the chrome, made finite and kept
+/// between 0 (edge to edge) and `MAX_PAGE_RADIUS`.
+pub fn page_radius(r: f64) -> f64 {
+    if r.is_finite() {
+        r.clamp(0.0, MAX_PAGE_RADIUS)
+    } else {
+        0.0
+    }
+}
+
 /// The chrome's rectangle for the History preview (window points from the
 /// top left, `x, y, w, h`), kept inside a `width` × `height` window; `None`
 /// when it is not finite or too small to show a page (2026-11-24).

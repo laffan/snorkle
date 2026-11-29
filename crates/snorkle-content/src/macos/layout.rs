@@ -65,6 +65,7 @@ impl ContentHost {
             right: Cell::new(0.0),
             bottom: Cell::new(0.0),
             split_ratio: Cell::new(0.5),
+            page_radius: Cell::new(0.0),
             preview: Cell::new(None),
             views: HashMap::new(),
             saved: HashMap::new(),
@@ -144,6 +145,20 @@ impl ContentHost {
         self.preview.set(frame);
         for v in self.views.values().filter(|v| v.pane.get() == Pane::Preview) {
             self.place(&v.container, self.pane_frame(Pane::Preview));
+        }
+    }
+
+    /// Rounds the page panes (the main pane and the halves of a split) as
+    /// the chrome's card (`crate::page_radius`); the sheet and History's
+    /// preview keep their own corners. Panes on screen change at once.
+    pub fn set_page_radius(&mut self, radius: f64) {
+        let r = crate::page_radius(radius);
+        if (r - self.page_radius.get()).abs() < 0.01 {
+            return;
+        }
+        self.page_radius.set(r);
+        for v in self.views.values().filter(|v| !matches!(v.pane.get(), Pane::Sheet | Pane::Preview)) {
+            v.container.set_corner_radius(r);
         }
     }
 

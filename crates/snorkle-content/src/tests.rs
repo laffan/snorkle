@@ -190,6 +190,15 @@ fn store_id_nonzero() {
 }
 
 #[test]
+fn page_radius_is_bounded() {
+    assert_eq!(page_radius(10.0), 10.0);
+    assert_eq!(page_radius(-3.0), 0.0);
+    assert_eq!(page_radius(500.0), MAX_PAGE_RADIUS);
+    assert_eq!(page_radius(f64::NAN), 0.0);
+    assert_eq!(page_radius(f64::INFINITY), 0.0);
+}
+
+#[test]
 fn preview_rect_stays_in_the_window() {
     assert_eq!(preview_rect((100.0, 80.0, 600.0, 500.0), 1200.0, 800.0), Some((100.0, 80.0, 600.0, 500.0)));
     // Cut to the window, rounded.

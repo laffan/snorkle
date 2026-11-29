@@ -45,19 +45,19 @@ function paletteCandidates() {
       // Empty tabs (this one included) are not worth switching to; a
       // research session's start page offers its own tabs only.
       if (!listedHere(t) || !t.url) continue;
-      out.push({ kind: t.private ? 'Private' : 'Tab', title: t.name || t.title || t.url.registrable, host: t.url.registrable, run: (here) => leaveStart(here, invoke('activate_tab', { tab: t.id })) });
+      out.push({ kind: t.private ? 'Private' : 'Tab', icon: () => tabIcon(t), title: t.name || t.title || t.url.registrable, host: t.url.registrable, run: (here) => leaveStart(here, invoke('activate_tab', { tab: t.id })) });
     }
   }
   // Pins and bookmarks are everyday browsing's (2026-11-24).
   const research = !!(state && state.space);
   const items = research ? [] : [...pins.map((p) => ['Pinned', p]), ...bookmarks.map((b) => ['Bookmark', b])];
-  for (const [kind, p] of items) out.push({ kind, title: p.title || p.display.registrable, host: p.display.registrable, run: (here) => leaveStart(here, openLink(p.url)) });
+  for (const [kind, p] of items) out.push({ kind, icon: () => itemIcon(p), title: p.title || p.display.registrable, host: p.display.registrable, run: (here) => leaveStart(here, openLink(p.url)) });
   // History, after the rest; pages already pinned or bookmarked once.
   const seen = new Set(items.map(([, p]) => p.url));
   for (const h of paletteHistory) {
     if (seen.has(h.url)) continue;
     seen.add(h.url);
-    out.push({ kind: 'History', history: true, title: h.title || h.display.registrable, host: h.display.registrable, run: (here) => goHere(here, h.url) });
+    out.push({ kind: 'History', history: true, icon: () => rowIcon(h.url, h.display, null), title: h.title || h.display.registrable, host: h.display.registrable, run: (here) => goHere(here, h.url) });
   }
   return out;
 }
@@ -89,11 +89,11 @@ function renderPalette() {
       .sort((a, b) => ({Tab: 0, Private: 0, Pinned: 1, Bookmark: 1, History: 2}[a.kind] - {Tab: 0, Private: 0, Pinned: 1, Bookmark: 1, History: 2}[b.kind]) || b.score - a.score)
       .slice(0, 8);
     const head = [];
-    if (looksLikeAddress(q)) head.push({ kind: 'Go to', title: q, host: '', hits: [], run: (here) => goHere(here, q) });
-    head.push({ kind: 'Search', title: q, host: '', hits: [], run: (here) => invoke('search_google', { query: q, private: !!(here && here.private), tab: here ? here.id : null }) });
+    if (looksLikeAddress(q)) head.push({ kind: 'Go to', glyph: 'go', note: 'Go to site', title: q, host: '', hits: [], run: (here) => goHere(here, q) });
+    head.push({ kind: 'Search', glyph: 'search', note: 'Search Google', title: q, host: '', hits: [], run: (here) => invoke('search_google', { query: q, private: !!(here && here.private), tab: here ? here.id : null }) });
     // Define (owner request 2026-11-08): a single word only; the AI's
     // definition appears above the input (2026-11-09).
-    if (singleWord(q)) head.push({ kind: 'Define', title: q, host: '', hits: [], run: (here) => defineWord(here, q) });
+    if (singleWord(q)) head.push({ kind: 'Define', glyph: 'define', note: 'Define', title: q, host: '', hits: [], run: (here) => defineWord(here, q) });
     rows = head.concat(rows);
   }
   paletteRows = rows;
@@ -104,19 +104,73 @@ function renderPalette() {
     const li = el('li');
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', String(i === paletteSel));
-    li.appendChild(el('span', 'kind', r.kind));
+    // Every row has the same column before its words (after Search's
+    // omnibox, 2026-11-29): the site's icon for a place, a symbol for an
+    // action. What kind of place it is comes after the words, quietly.
+    const mark = el('span', 'mark');
+    mark.appendChild(r.glyph ? glyph(r.glyph) : r.icon());
+    li.appendChild(mark);
     const t = el('span', 't');
     // Highlight matched characters (built from text nodes, never markup).
     const hits = new Set(r.hits);
     [...r.title].forEach((ch, k) => t.appendChild(hits.has(k) ? el('mark', null, ch) : document.createTextNode(ch)));
     li.appendChild(t);
-    if (r.host) li.appendChild(el('span', 'h', r.host));
+    if (r.host || r.note) li.appendChild(el('span', 'h', r.host || r.note));
+    const tail = PALETTE_TAILS[r.kind];
+    if (tail) li.appendChild(tail.glyph ? glyph(tail.glyph, 'kind-mark') : el('span', 'kind', tail.text));
+    li.setAttribute('aria-label', `${r.kind}: ${r.title}`);
     li.addEventListener('pointerdown', (ev) => ev.preventDefault()); // keep the input focused
     li.addEventListener('click', () => choosePalette(i));
     list.appendChild(li);
   });
   // Empty until something is typed (the list then takes no room).
   $('palette-input').setAttribute('aria-expanded', String(rows.length > 0));
+}
+
+// What a row's kind shows after its words: a symbol for what is kept, a
+// word for an open tab (choosing it switches there rather than loading).
+const PALETTE_TAILS = {
+  Tab: { text: 'Open tab' },
+  Private: { text: 'Private tab' },
+  Pinned: { glyph: 'pin' },
+  Bookmark: { glyph: 'bookmark' },
+  History: { glyph: 'history' },
+};
+
+// A pin's or bookmark's icon at row size: its emoji, the bundled icon, the
+// saved favicon, or its letter.
+function itemIcon(p) {
+  if (p.emoji) return emojiIcon(p.emoji);
+  const saved = p.icon && p.icon.startsWith('data:image/png;base64,') ? (chromeDark() && p.icon_dark && p.icon_dark.startsWith('data:image/png;base64,') ? p.icon_dark : p.icon) : null;
+  if (!saved || prefabIcon(p.url)) return rowIcon(p.url, p.display, tabIcons.bookmarks.get(p.url));
+  const img = el('img', 'tab-icon');
+  img.alt = '';
+  img.addEventListener('error', () => img.replaceWith(rowIcon(null, p.display, null)));
+  img.src = saved;
+  return img;
+}
+
+// Small line symbols (16 pt box, stroked in the text's colour), built as
+// SVG nodes, never markup.
+const GLYPHS = {
+  search: ['M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z', 'M10.3 10.3L13.5 13.5'],
+  go: ['M3 8h9.5', 'M9 4.5L12.5 8L9 11.5'],
+  define: ['M2.5 3.5h3.5A2 2 0 0 1 8 5.5v8a1.5 1.5 0 0 0-1.5-1.5h-4z', 'M13.5 3.5H10A2 2 0 0 0 8 5.5v8a1.5 1.5 0 0 1 1.5-1.5h4z'],
+  pin: ['M6 2.5h4', 'M6.5 2.5v3.5L4.5 9h7l-2-3V2.5', 'M8 9v4.5'],
+  bookmark: ['M4.5 2.5h7v11L8 10.5l-3.5 3z'],
+  history: ['M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z', 'M8 5v3.2l2.2 1.4'],
+};
+function glyph(name, cls) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('class', 'glyph' + (cls ? ' ' + cls : ''));
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of GLYPHS[name] || []) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+  }
+  return svg;
 }
 
 function looksLikeAddress(q) {

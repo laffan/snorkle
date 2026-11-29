@@ -101,42 +101,53 @@ label.option-title { display: block; }
 .console-list li.debug .msg { color: var(--muted); }
 
 /* ---- start page (a new tab) and its palette ------------------------------ */
-/* The start page fills its pane (the surface: the content area, or the
-   focused half of a split), in the sidebar's own background (2026-11-24),
-   with no URL bar. The input's middle sits at the pane's middle (2026-11-24;
-   40% before); it is a field rounded alike at all four corners
-   (2026-11-24), and once something is typed the rows open in a card under
-   it, scrolling inside the card rather than pushing the input up. */
-#surface > #start { position: absolute; inset: 0; max-width: none; margin: 0; overflow: hidden; background: var(--side); }
+/* After Search's blank tab (Omnibox.swift, 2026-11-29): the pane is the
+   page's own ground, with one field on it, a little above the middle (dead
+   centre reads as low), 560 wide at most and 50 tall, a hairline round it
+   and a soft shadow under it. Once something is typed the suggestions hang
+   8 below it in a card of their own, which scrolls inside itself rather than
+   pushing the field up. No URL bar. */
+#surface > #start { position: absolute; inset: 0; max-width: none; margin: 0; overflow: hidden; background: var(--ground); }
 body.start-page #toolbar { display: none; }
 #start .palette {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -26px);
-  width: min(600px, calc(100% - 48px)); max-height: calc(50% + 2px);
+  position: absolute; left: 50%; top: calc(50% - 55px); transform: translateX(-50%);
+  width: min(560px, calc(100% - 28px)); max-height: calc(50% + 55px - 24px);
   display: flex; flex-direction: column; gap: 8px;
 }
 #palette-input {
-  flex: none; width: 100%; height: 52px; border: 1px solid var(--line); border-radius: 14px; outline: none; background: var(--bar);
-  padding: 0 18px; font-size: 18px;
+  flex: none; width: 100%; height: 50px; border: 1px solid var(--line); border-radius: 14px; outline: none; background: var(--ground);
+  padding: 0 22px; font-size: 17px; box-shadow: var(--shadow-field);
 }
+#palette-input::placeholder { color: var(--faint); }
 .palette-list {
   list-style: none; margin: 0; padding: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto;
-  background: var(--bar); border: 1px solid var(--line); border-radius: 16px;
+  background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-list);
 }
 .palette-list:empty { display: none; }
-.palette-list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
-.palette-list li[aria-selected="true"] { background: var(--fg); color: var(--bar); }
-.palette-list li[aria-selected="true"] .h, .palette-list li[aria-selected="true"] .kind { color: var(--bar); opacity: .75; }
-.palette-list .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.palette-list .h { color: var(--muted); font-size: 13px; flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 40%; }
-.palette-list .kind { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; flex: 0 0 auto; width: 64px; }
-.palette-list mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; }
-/* Define: the definition sits above the input (the input stays where it
+/* A row: the mark's column, the words in ink, what else in muted, then
+   what kind of place it is. The picked row is washed, the pointed-at one
+   a shade lighter (no inverted row). */
+.palette-list li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; cursor: pointer; transition: background-color .14s ease-out; }
+@media (any-hover: hover) { .palette-list li:hover { background: var(--g-hover); } }
+.palette-list li[aria-selected="true"] { background: var(--g-wash); }
+.palette-list .mark { flex: 0 0 16px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.palette-list .mark .tab-icon { width: 16px; height: 16px; flex: none; filter: none; }
+.palette-list .mark .letter { font-size: 9px; }
+.palette-list .t { flex: 0 1 auto; min-width: 0; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palette-list .h { color: var(--muted); font-size: 13px; flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.palette-list .t:last-child { flex: 1 1 auto; }
+.palette-list .kind { color: var(--muted); font-size: 12px; flex: 0 0 auto; margin-left: auto; }
+.palette-list .kind-mark { flex: 0 0 auto; margin-left: auto; color: var(--muted); }
+.glyph { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.glyph.kind-mark { width: 12px; height: 12px; }
+.palette-list mark { background: none; color: inherit; font-weight: 600; }
+/* Define: the definition sits above the field (the field stays where it
    is), scrolling inside its card when long. */
 .define-card {
-  position: absolute; left: 50%; bottom: calc(50% + 38px); transform: translateX(-50%);
-  width: min(600px, calc(100% - 48px)); max-height: calc(50% - 62px);
+  position: absolute; left: 50%; bottom: calc(50% + 63px); transform: translateX(-50%);
+  width: min(560px, calc(100% - 28px)); max-height: calc(50% - 63px - 24px);
   display: flex; flex-direction: column; gap: 10px; padding: 14px 18px;
-  background: var(--bar); border: 1px solid var(--line); border-radius: 16px;
+  background: var(--ground); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-list);
   overflow: hidden;
 }
 .define-head { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -150,22 +161,24 @@ body.start-page #toolbar { display: none; }
 .define-foot .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- pinned grid ------------------------------------------------------- */
-.pingrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 60px; padding: 2px; border-radius: 12px; }
+/* Pinned squares after Search's (Side.swift): tiles 44 tall (its roomy
+   size) whose width shares the row, four to a row, 4 apart, corners 9/34 of
+   the height, the icon 16/34. Resting on a faint tile, the one in front a
+   step darker, the pointed-at one between. */
+.pingrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; min-height: 44px; padding: 2px; border-radius: 12px; }
 /* Empty pins and bookmarks take no room and show no explainer text
    (2026-11-23); while a row is dragged they open up as drop targets. */
 .pingrid:empty, .droplist:empty { min-height: 0; padding: 0; }
-body.dragging .pingrid:empty { min-height: 60px; outline: 2px dashed var(--line); outline-offset: -2px; }
+body.dragging .pingrid:empty { min-height: 44px; outline: 2px dashed var(--line); outline-offset: -2px; }
 body.dragging .droplist:empty { min-height: 44px; }
 .pingrid.drop-target { background: var(--field); box-shadow: 0 0 0 2px var(--accent) inset; }
-.pin { position: relative; min-width: 0; aspect-ratio: 1; border-radius: 12px; touch-action: manipulation; }
-.pin.drag-src { opacity: .35; }
-/* Bare icons (owner request 2026-11-23: no borders or backgrounds); the
-   pin whose tab is shown gets a dot under its icon. */
-.pin.active::after {
-  content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px;
-  border-radius: 50%; background: var(--fg); pointer-events: none;
+.pin {
+  position: relative; min-width: 0; height: 44px; border-radius: 12px; background: var(--s-tile); touch-action: manipulation;
+  transition: background-color .14s ease-out;
 }
-@media (any-hover: hover) { .pin:hover { background: var(--field); } }
+.pin.drag-src { opacity: .35; }
+.pin.active { background: var(--s-live); }
+@media (any-hover: hover) { .pin:not(.active):hover { background: var(--s-wash); } }
 /* Unpin appears only while the pointer is over the pin (touch-only
    devices: on the selected pin). */
 .pin > .unpin { opacity: 0; pointer-events: none; transition: opacity .1s; }
@@ -178,16 +191,23 @@ body.dragging .droplist:empty { min-height: 44px; }
 }
 body.dragging .pin > .unpin { opacity: 0; pointer-events: none; }
 .pin > .open { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
-.pin img { width: 28px; height: 28px; object-fit: contain; pointer-events: none; }
+.pin img { width: 21px; height: 21px; border-radius: 5px; object-fit: contain; pointer-events: none; }
 /* Bundled single-colour icons are black; light on dark backgrounds. */
-.pin img.prefab { width: 24px; height: 24px; }
-.pin .emoji { font-size: 26px; line-height: 1; pointer-events: none; }
+.pin img.prefab { width: 19px; height: 19px; border-radius: 0; }
+.pin .emoji { font-size: 19px; line-height: 1; pointer-events: none; }
 /* Pin menu (right-click / ⌘-click), placed under the pin in the sidebar. */
 .popup.pin-pop { left: 10px; right: 10px; bottom: auto; min-width: 0; z-index: 6; }
-.letter { width: 28px; height: 28px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+/* A site's letter until (or instead of) its icon, as Search's Mark: a
+   faint tile behind a muted letter, medium weight, corners 0.22 of the
+   size. On a pin the tile is the pin's own. */
+.letter {
+  width: 28px; height: 28px; border-radius: 6px; background: var(--ink-07); color: var(--muted);
+  font-weight: 500; font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+.pin .letter { background: none; width: auto; height: auto; font-size: 15px; }
 .pin > .unpin {
-  position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 10px;
-  background: var(--field); color: var(--muted); font-size: 13px; line-height: 20px;
+  position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border-radius: 10px;
+  background: var(--ground); box-shadow: 0 0 0 1px var(--line) inset; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 20px;
 }
 
 /* ---- selected-text menu (over the page, cut out of it) ------------------- */
@@ -201,7 +221,7 @@ body.dragging .pin > .unpin { opacity: 0; pointer-events: none; }
 
 /* ---- settings: AI uses, keyboard ------------------------------------------ */
 .settings-sub {
-  margin: 20px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em;
+  margin: 20px 0 4px; font-size: 13px; font-weight: 500; color: var(--muted);
 }
 .settings-body section > .settings-sub:first-of-type { margin-top: 8px; }
 .ai-uses { display: flex; flex-direction: column; }
@@ -289,9 +309,9 @@ body.bar-attached .popup.actions-pop { bottom: calc(100% + 6px); }
 
 /* Tab favicons (2026-11-04): the site's icon, a bundled one, or its letter,
    left of the title. Clicks go to the row. */
-.tab > .tab-icon, .bm > .tab-icon { flex: 0 0 18px; width: 18px; height: 18px; margin-left: 10px; border-radius: 4px; object-fit: contain; pointer-events: none; }
-:is(.tab, .bm) > span.tab-icon.emoji-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
-:is(.tab, .bm) > span.tab-icon.letter { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+.tab > .tab-icon, .bm > .tab-icon { flex: 0 0 17px; width: 17px; height: 17px; margin-left: 10px; border-radius: 4px; object-fit: contain; pointer-events: none; }
+:is(.tab, .bm) > span.tab-icon.emoji-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
+:is(.tab, .bm) > span.tab-icon.letter { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
 :is(.tab, .bm) > .tab-icon + .open { padding-left: 8px; }
 .tab-group > .tab > .tab-icon { margin-left: 6px; }
 .tab-group > .tab > .tab-icon + .open { padding-left: 6px; }
@@ -324,7 +344,7 @@ body.history-open #side-scroll { display: none; }
 .hv-btn:disabled:hover { background: none; color: var(--muted); }
 .hv-close { min-width: 28px; height: 28px; font-size: 18px; color: var(--muted); border-radius: 7px; }
 .history-search { width: 100%; margin: 0 0 6px; padding: 7px 10px; border-radius: 8px; border: 0; background: var(--field); font-size: 14px; outline: none; }
-.hv-section { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 12px 6px 4px; }
+.hv-section { font-size: 12px; font-weight: 500; color: var(--muted); padding: 12px 6px 4px; }
 /* Searching or selecting (2026-11-24): the results' number and Select
    Results, or Delete / Restore / Send to. */
 .hv-bar { display: flex; align-items: center; gap: 2px; margin: -2px 0 4px; min-height: 28px; }
@@ -346,7 +366,7 @@ body.history-open #side-scroll { display: none; }
   flex: 1; min-width: 0; width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px; border-radius: 8px;
 }
 .later-card > .open > .tab-icon { flex: 0 0 18px; width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
-.later-card > .open > span.tab-icon.letter { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+.later-card > .open > span.tab-icon.letter { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
 .later-card .text, .history-list .open { flex-direction: column; align-items: stretch; gap: 0; }
 .later-card .text { flex: 1; min-width: 0; display: flex; }
 .later-card .t, .history-list .t { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -355,7 +375,7 @@ body.history-open #side-scroll { display: none; }
   position: absolute; top: 50%; right: 2px; transform: translateY(-50%); display: flex; gap: 0; border-radius: 7px;
   background: var(--side); opacity: 0; pointer-events: none; transition: opacity .1s;
 }
-.later-card.active .later-actions { background: var(--tab-active); }
+.later-card.active .later-actions { background: linear-gradient(var(--tab-active), var(--tab-active)) var(--side); }
 .later-actions button, .history-list .acts button {
   width: 26px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 17px;
 }

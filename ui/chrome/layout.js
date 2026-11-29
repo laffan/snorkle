@@ -135,6 +135,17 @@ function endEdit() {
 
 // ---- layout -----------------------------------------------------------
 
+// The page as a card (after Search, 2026-11-29): while the sidebar is
+// docked beside it, the page sits CARD_GAP inside the window's frame (the
+// sidebar's ground, which has no edge of its own) with CARD_RADIUS corners,
+// and docked right panels are cards beside it. With the sidebar folded away
+// (flyout, hidden, narrow windows) the page runs edge to edge, square.
+const CARD_GAP = 8;
+const CARD_RADIUS = 10;
+function pageCard() {
+  return sidebarDocked();
+}
+
 // Tells Rust where the content area starts and whether chrome UI is
 // covering it (content views are hidden while `overlay` is true).
 let lastLayout = '';
@@ -143,9 +154,12 @@ function reportLayout(opts) {
   // Use the sidebar's layout width (unaffected by the slide transform) so
   // the content area moves once, to its final position.
   const left = sidebarDocked() ? Math.ceil($('sidebar').offsetWidth) : 0;
-  // Pages start below the status bar and run to the bottom of the window;
-  // the URL pill floats over them.
-  const top = Math.ceil($('safe-top').getBoundingClientRect().height);
+  const card = pageCard();
+  const gap = card ? CARD_GAP : 0;
+  document.body.classList.toggle('card', card);
+  // Pages start below the status bar (and the card's gap) and run to the
+  // bottom of the window; the URL pill floats over them.
+  const top = Math.ceil($('safe-top').getBoundingClientRect().height) + gap;
   // Native page views are drawn above the chrome. Panels either dock
   // beside the page (shrinking the content area), float over it as a
   // hole (the pill, its popup, toasts: the page is cut out there), or set
@@ -155,7 +169,9 @@ function reportLayout(opts) {
   // notebook, one above the other when several are open) take the right of the
   // content area, full height, at the width the user dragged.
   const docks = rightPanels();
-  const right = docks.length ? clampRight(rightWidth, left) : 0;
+  const dockW = docks.length ? clampRight(rightWidth, left) : 0;
+  // As cards, the docks keep the gap on both sides of them.
+  const right = docks.length ? dockW + (card ? 2 * gap : 0) : gap;
   $('chrome').style.left = left + 'px';
   $('chrome').style.right = right + 'px';
   const strip = Math.ceil(window.innerHeight - $('chrome').getBoundingClientRect().top);
@@ -163,17 +179,23 @@ function reportLayout(opts) {
   // top of the window. The first one's own background fills the iPadOS
   // window strip (core.js, IPAD_TOP_STRIP): the notebook's bar keeps its
   // buttons below it (notebook.css, `.dock-first`).
-  const part = (window.innerHeight - top) / Math.max(1, docks.length);
+  // As cards, they stand apart by the gap and end the gap above the
+  // window's foot.
+  const room = window.innerHeight - top - gap - gap * (docks.length - 1);
+  const part = room / Math.max(1, docks.length);
   docks.forEach((d, i) => {
-    d.style.top = Math.round(top + part * i) + 'px';
-    d.style.bottom = (i === docks.length - 1 ? 0 : Math.round(window.innerHeight - top - part * (i + 1))) + 'px';
-    d.style.width = right + 'px';
+    const y = Math.round(top + (part + gap) * i);
+    d.style.top = y + 'px';
+    d.style.bottom = (i === docks.length - 1 ? gap : Math.round(window.innerHeight - y - part)) + 'px';
+    d.style.right = card ? gap + 'px' : '';
+    d.style.width = dockW + 'px';
     d.classList.toggle('split-lower', i > 0);
     d.classList.toggle('dock-first', i === 0);
   });
   const edge = $('right-resize');
   edge.hidden = !docks.length;
-  edge.style.left = window.innerWidth - right + 'px';
+  // In the card's gap before the docks, or on their edge.
+  edge.style.left = window.innerWidth - right + (card ? Math.round((gap - 12) / 2) : 0) + 'px';
   edge.style.top = top + (iPadOS ? IPAD_TOP_STRIP : 0) + 'px';
   // The docked console sits above the URL strip; while it is open the
   // page ends above it (the pill then floats over chrome, not the page).
@@ -184,7 +206,7 @@ function reportLayout(opts) {
   con.style.left = left + 'px';
   con.style.right = right + 'px';
   con.style.bottom = (barAttached ? bar : strip) + 'px';
-  const bottom = consoleOpen ? (barAttached ? bar : strip) + Math.ceil(con.getBoundingClientRect().height) : bar;
+  const bottom = (consoleOpen ? (barAttached ? bar : strip) + Math.ceil(con.getBoundingClientRect().height) : bar) + gap;
   // The chrome surface (start page, notices) covers the focused pane: in
   // split view that is one half of the content area, side by side or one
   // above the other (matching the native pane frames: 2 pt divider,
@@ -220,15 +242,42 @@ function reportLayout(opts) {
   s.style.right = sRight + 'px';
   s.style.bottom = sBottom + 'px';
   contentBox = { left, top, right, bottom };
+  placeCardEdges(card && !overlay ? paneRects(split, top, left, right, bottom) : []);
   const holes = overlay ? [] : floatingHoles();
   // History's dialog shows its preview page over its body (history.js).
   const preview = previewRect();
-  const key = JSON.stringify([top, left, right, bottom, overlay, holes, preview]);
+  const radius = card ? CARD_RADIUS : 0;
+  const key = JSON.stringify([top, left, right, bottom, overlay, holes, preview, radius]);
   if (key === lastLayout) return;
   lastLayout = key;
   // When the sidebar slides, the host animates the page and its cut-outs
   // to match, starting from when the CSS transition did.
-  invoke('set_chrome_layout', { top, left, right, bottom, overlay, holes, animateSince: opts && opts.animate ? slideStartedAt : null, preview });
+  invoke('set_chrome_layout', { top, left, right, bottom, overlay, holes, animateSince: opts && opts.animate ? slideStartedAt : null, preview, radius });
+}
+
+// The page's panes (one, or the halves of a split), window coordinates.
+function paneRects(split, top, left, right, bottom) {
+  const w = window.innerWidth - left - right;
+  const h = window.innerHeight - top - bottom;
+  if (!split) return [{ x: left, y: top, w, h }];
+  if (split.orientation === 'rows') {
+    const [a, b] = splitSizes(h, split.ratio);
+    return [{ x: left, y: top, w, h: a }, { x: left, y: top + h - b, w, h: b }];
+  }
+  const [a, b] = splitSizes(w, split.ratio);
+  return [{ x: left, y: top, w: a, h }, { x: left + w - b, y: top, w: b, h }];
+}
+
+// The card's edge: a hairline ring drawn by the chrome just outside each
+// page pane (the native page is above the chrome and hides the rest), as
+// Search edges its card.
+function placeCardEdges(rects) {
+  const box = $('card-edges');
+  while (box.children.length > rects.length) box.lastChild.remove();
+  while (box.children.length < rects.length) box.appendChild(el('div', 'card-edge'));
+  rects.forEach((r, i) => {
+    Object.assign(box.children[i].style, { left: r.x - 1 + 'px', top: r.y - 1 + 'px', width: r.w + 2 + 'px', height: r.h + 2 + 'px' });
+  });
 }
 
 // Chrome that floats over the page: the pill, its popup, toasts and
@@ -285,7 +334,8 @@ function floatingHoles() {
 // hidden; when attached it lies left of the page and cuts nothing), and
 // the toggle tab on its right edge. Computed from the target state, not
 // the on-screen boxes, which may still be sliding.
-const FLY_INSET = 20;
+// The flyout floats as a card, the page's gap from the window's edges.
+const FLY_INSET = CARD_GAP;
 const TAB_H = 76;
 function sidebarHoles() {
   if (narrow) {
@@ -296,9 +346,12 @@ function sidebarHoles() {
   const fly = sidebarMode === 'flyout';
   const top = fly ? FLY_INSET + $('safe-top').offsetHeight : 0;
   const height = window.innerHeight - top - (fly ? FLY_INSET + $('safe-bottom').offsetHeight : 0);
-  const panelX = sidebarShown ? -1 : -(w + 3);
-  const tabX = sidebarShown ? w : 0;
-  const panel = { x: panelX, y: top - 1, w: w + 1, h: height + 2, r: 15, c: 10 };
+  const inset = fly ? FLY_INSET : 0;
+  const panelX = sidebarShown ? inset - 1 : -(w + inset + 3);
+  const tabX = sidebarShown ? inset + w : 0;
+  const panel = fly
+    ? { x: panelX, y: top - 1, w: w + 2, h: height + 2, r: CARD_RADIUS + 1, c: 15 }
+    : { x: panelX, y: top - 1, w: w + 1, h: height + 2, r: 15, c: 10 };
   // The hidden edge tab is not cut out (the page shows there).
   if (document.body.classList.contains('edge-away')) return [panel];
   return [panel, { x: tabX, y: Math.round(top + (height - TAB_H) / 2) - 1, w: 15, h: TAB_H + 2, r: 11, c: 10 }];

@@ -2,24 +2,28 @@
    linked in this order in index.html: one cascade, split for the 700-line
    rule). Variables, the page strip, the sidebar and its rows, resize edges. */
 
+/* Greyscale, after Search's palette (Design.swift, 2026-11-29): the page's
+   card and popups on --ground, the window's frame (the sidebar's ground,
+   and the gap around the card) on --frame, three greys of text (--fg,
+   --muted, --faint), and greys laid over each ground as see-through black
+   (white in dark mode) so they sit on either: --s-* on the frame, --g-* on
+   the ground. The older names (--bar, --side, --field...) map onto them. */
 :root {
-  /* The chrome is black and white only (see also the filter on html). */
-  --bg: #f2f2f2;
-  --bar: #ffffff;
-  --fg: #161616;
-  --muted: #6e6e6e;
-  --line: #d9d9d9;
-  --accent: #161616;
-  --danger: #161616;
-  --warn-bg: #e6e6e6;
-  --field: #ececec;
-  --tab: #e3e3e3;
-  --tab-active: #ffffff;
-  --side: #eaeaea;
+  --ground: #ffffff; --frame: #f4f4f4;
+  --fg: #171717; --muted: #8c8c8c; --faint: #d4d4d4; --line: #e8e8e8;
+  --s-wash: rgba(0, 0, 0, .063); --s-hover: rgba(0, 0, 0, .042); --s-tile: rgba(0, 0, 0, .031);
+  --s-live: rgba(0, 0, 0, .10); --s-faint: rgba(0, 0, 0, .131);
+  --g-wash: rgba(0, 0, 0, .063); --g-hover: rgba(0, 0, 0, .035);
+  --ink-07: rgba(0, 0, 0, .07); --hover-ink: rgba(23, 23, 23, .7);
+  --card-edge: rgba(0, 0, 0, .08);
+  --shadow-field: 0 8px 24px rgba(0, 0, 0, .06); --shadow-list: 0 6px 20px rgba(0, 0, 0, .07);
+  --bg: var(--frame); --bar: var(--ground); --side: var(--frame);
+  --accent: var(--fg); --danger: var(--fg); --warn-bg: var(--ground);
+  --field: var(--g-wash); --tab: var(--s-tile); --tab-active: var(--s-wash);
   /* Docked sidebar width; set from JS while resizing. */
   --sidebar-w: 264px;
-  /* Resize edges of the sidebars: a 3 pt line that lights up on hover. */
-  --edge: #d2d2d2; --edge-hot: #8c8c8c;
+  /* Resize edges: Search's grip, faint at rest, muted when lit. */
+  --edge: var(--faint); --edge-hot: var(--muted);
   color-scheme: light dark;
 }
 /* Appearance (Settings → General): `data-theme` on the root is light or
@@ -27,25 +31,38 @@
 :root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #151515; --bar: #1f1f1f; --fg: #efefef; --muted: #a0a0a0; --line: #363636;
-    --accent: #efefef; --danger: #efefef; --warn-bg: #333333; --field: #2b2b2b;
-    --tab: #262626; --tab-active: #363636; --side: #000000;
-    --edge: #3a3a3a; --edge-hot: #e6e6e6;
+    --ground: #1c1c1c; --frame: #131313;
+    --fg: #ededed; --muted: #949494; --faint: #525252; --line: #333333;
+    --s-wash: rgba(255, 255, 255, .0865); --s-hover: rgba(255, 255, 255, .0595); --s-tile: rgba(255, 255, 255, .0432);
+    --s-live: rgba(255, 255, 255, .1243); --s-faint: rgba(255, 255, 255, .2649);
+    --g-wash: rgba(255, 255, 255, .073); --g-hover: rgba(255, 255, 255, .045);
+    --ink-07: rgba(255, 255, 255, .07); --hover-ink: rgba(237, 237, 237, .7);
+    --card-edge: rgba(255, 255, 255, .08);
+    --shadow-field: 0 8px 24px rgba(0, 0, 0, .3); --shadow-list: 0 6px 20px rgba(0, 0, 0, .3);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #151515; --bar: #1f1f1f; --fg: #efefef; --muted: #a0a0a0; --line: #363636;
-  --accent: #efefef; --danger: #efefef; --warn-bg: #333333; --field: #2b2b2b;
-  --tab: #262626; --tab-active: #363636; --side: #000000;
-  --edge: #3a3a3a; --edge-hot: #e6e6e6;
+  --ground: #1c1c1c; --frame: #131313;
+  --fg: #ededed; --muted: #949494; --faint: #525252; --line: #333333;
+  --s-wash: rgba(255, 255, 255, .0865); --s-hover: rgba(255, 255, 255, .0595); --s-tile: rgba(255, 255, 255, .0432);
+  --s-live: rgba(255, 255, 255, .1243); --s-faint: rgba(255, 255, 255, .2649);
+  --g-wash: rgba(255, 255, 255, .073); --g-hover: rgba(255, 255, 255, .045);
+  --ink-07: rgba(255, 255, 255, .07); --hover-ink: rgba(237, 237, 237, .7);
+  --card-edge: rgba(255, 255, 255, .08);
+  --shadow-field: 0 8px 24px rgba(0, 0, 0, .3); --shadow-list: 0 6px 20px rgba(0, 0, 0, .3);
 }
-/* Private browsing: unmistakably different chrome (always dark). */
+/* Private browsing: unmistakably different chrome (always dark, darker
+   than dark mode, the frame black). */
 body.private {
-  --bar: #0c0c0c; --bg: #000000; --fg: #f5f5f5; --muted: #9a9a9a; --line: #333333;
-  --field: #232323; --tab: #1b1b1b; --tab-active: #2e2e2e; --accent: #f5f5f5; --danger: #f5f5f5;
-  --warn-bg: #2e2e2e; --side: #000000;
-  --edge: #333333; --edge-hot: #e6e6e6;
+  --ground: #111111; --frame: #000000;
+  --fg: #f5f5f5; --muted: #9a9a9a; --faint: #4a4a4a; --line: #2c2c2c;
+  --s-wash: rgba(255, 255, 255, .11); --s-hover: rgba(255, 255, 255, .07); --s-tile: rgba(255, 255, 255, .05);
+  --s-live: rgba(255, 255, 255, .15); --s-faint: rgba(255, 255, 255, .28);
+  --g-wash: rgba(255, 255, 255, .09); --g-hover: rgba(255, 255, 255, .055);
+  --ink-07: rgba(255, 255, 255, .08); --hover-ink: rgba(245, 245, 245, .7);
+  --card-edge: rgba(255, 255, 255, .12);
+  --shadow-field: 0 8px 24px rgba(0, 0, 0, .4); --shadow-list: 0 6px 20px rgba(0, 0, 0, .4);
 }
 /* All site artwork, including bundled Google icons, desaturates as the
    sidebar recedes and returns to colour while the sidebar is in use:
@@ -87,6 +104,16 @@ input, textarea { font: inherit; color: var(--fg); -webkit-user-select: text; us
 }
 #chrome > * { pointer-events: auto; }
 body:not(.sb-docked) #chrome { padding-left: max(12px, env(safe-area-inset-left)); }
+/* The page as a card (layout.js, pageCard): the pill keeps its distance
+   from the card's foot, not the window's. */
+body.card:not(.bar-attached) #chrome { padding-bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); }
+/* The card's edge (layout.js, placeCardEdges): Search's 1 px of ink at 8 %
+   just outside each page pane; the start page and docked panels round to
+   the card's corners. */
+#card-edges { position: fixed; inset: 0; pointer-events: none; }
+.card-edge { position: absolute; border: 1px solid var(--card-edge); border-radius: 11px; }
+body.card #surface { border-radius: 10px; }
+body.card .sheet.dock { border-radius: 10px; border: 1px solid var(--card-edge); }
 #safe-top { position: fixed; top: 0; left: 0; width: 0; height: env(safe-area-inset-top); pointer-events: none; }
 #safe-bottom { position: fixed; bottom: 0; left: 0; width: 0; height: env(safe-area-inset-bottom); pointer-events: none; }
 
@@ -107,15 +134,19 @@ body:not(.sb-docked) #chrome { padding-left: max(12px, env(safe-area-inset-left)
     border-radius .25s ease-in-out;
 }
 body.sb-hidden #sidebar { transform: translateX(-100%); }
+/* Flyout: the column floats over the page as a card, the page's gap from
+   the window's edges and its corners (after Search with the column folded
+   away, 2026-11-29; before, 20 from the top and foot, flush left). */
 body.sb-flyout #sidebar {
-  top: calc(20px + env(safe-area-inset-top)); bottom: calc(20px + env(safe-area-inset-bottom));
-  padding: 0 0 0 env(safe-area-inset-left); border-radius: 0 14px 14px 0;
+  left: 8px; top: calc(8px + env(safe-area-inset-top)); bottom: calc(8px + env(safe-area-inset-bottom));
+  padding: 0 0 0 env(safe-area-inset-left); border-radius: 10px;
 }
+body.sb-flyout.sb-hidden #sidebar { transform: translateX(calc(-100% - 8px)); }
 /* No shadows anywhere (owner request 2026-11-23): over the page, the
    sidebar is set off by a hairline instead. */
 body.sb-flyout #sidebar, body.narrow #sidebar { outline: 1px solid var(--line); }
 body.sb-hidden #sidebar { outline: 0; }
-body.sb-flyout #side-bottom { border-bottom-right-radius: 14px; }
+body.sb-flyout #side-bottom { border-radius: 0 0 10px 10px; }
 body.sb-flyout #sidebar-resize { display: none; }
 /* The tab reaches 3 pt into the sidebar, above its resize edge (z 2), so
    it reads as part of the sidebar rather than cut off by the edge's line.
@@ -123,17 +154,19 @@ body.sb-flyout #sidebar-resize { display: none; }
    that part (x = 3 + 7 = 10 pt). */
 #edge-tab {
   position: absolute; right: -14px; top: 50%; z-index: 3; width: 17px; height: 76px; margin-top: -38px; padding: 0;
-  background: var(--bar); border: 1px solid var(--line); border-left: 0; border-radius: 0 10px 10px 0;
+  background: var(--side); border: 1px solid var(--line); border-left: 0; border-radius: 0 10px 10px 0;
   transition: opacity .15s;
 }
 /* Attached (wide windows): no tab; it shows only in flyout mode (see
    `edgeAway` in chrome/sidebar.js for the exceptions). */
 body.edge-away #edge-tab { opacity: 0; pointer-events: none; }
-/* Attached: a vertical line. */
+/* Attached: Search's grip, a capsule 4 wide and 28 long, faint; lit,
+   40 long and muted. */
 #edge-tab::after {
-  content: ""; position: absolute; left: 7.5px; top: 50%; width: 3px; height: 26px; margin-top: -13px;
-  border-radius: 2px; background: var(--muted); opacity: .6; transition: opacity .15s;
+  content: ""; position: absolute; left: 7px; top: 50%; width: 4px; height: 28px; margin-top: -14px;
+  border-radius: 2px; background: var(--faint); transition: height .14s ease-out, margin-top .14s ease-out, background-color .14s ease-out;
 }
+#edge-tab:hover::after { height: 40px; margin-top: -20px; background: var(--muted); }
 /* Flyout: a stemless arrow pointing at the page, 20% smaller than before
    (7.2 pt box, 1.6 pt stroke). The chevron (two sides of a square turned
    45°) spans from the square's centre to its right corner, so its visual
@@ -143,7 +176,7 @@ body.sb-flyout #edge-tab::after {
   box-sizing: border-box; left: 3.85px; width: 7.2px; height: 7.2px; margin-top: -3.6px; border-radius: 1px; background: none;
   border: solid var(--muted); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg);
 }
-#edge-tab:hover::after { opacity: 1; }
+body.sb-flyout #edge-tab:hover::after { height: 7.2px; margin-top: -3.6px; background: none; border-color: var(--fg); }
 /* With a pointer (trackpad, mouse), the attached sidebar's contents and
    the URL bar recede to half opacity until the pointer is over them,
    something in them has keyboard focus, or one of their menus or a drag is
@@ -189,26 +222,60 @@ body.dragging #side-scroll { overflow-y: hidden; }
 /* The first row as far from the top as from the left (8 pt of the
    scroll area's padding, 2 of the grid's; 2026-11-24). */
 #pins { margin-top: 8px; }
-.side-section { margin: 14px 4px 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.side-section { margin: 14px 10px 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .tablist, .droplist { display: flex; flex-direction: column; gap: 2px; }
+/* The rows sit 10 from the column's edges, as Search's (8 of the scroll
+   area's padding, 2 here). */
 .droplist { min-height: 44px; border-radius: 10px; padding: 2px 0; }
 .droplist.drop-target { background: var(--field); box-shadow: 0 0 0 2px var(--accent) inset; }
 .drop-zone { min-height: 36px; margin-top: 4px; border: 2px dashed var(--line); border-radius: 10px; }
 .drop-zone.hot { border-color: var(--accent); color: var(--accent); background: var(--field); }
 
-.tab, .bm { display: flex; align-items: center; border-radius: 10px; touch-action: manipulation; }
+/* Rows after Search's (Side.swift, 2026-11-29), at its roomy size for
+   touch: 36 tall, a 17 pt icon, the title 14 pt and never bold. At rest the
+   title is muted; pointed at, the row is lightly washed and the title
+   darker; the row in front is washed and its title in ink. */
+.tab, .bm {
+  display: flex; align-items: center; min-height: 36px; border-radius: 9px; color: var(--muted); touch-action: manipulation;
+  transition: background-color .14s ease-out, color .14s ease-out;
+}
+@media (any-hover: hover) { .tab:hover, .bm:hover { background: var(--s-hover); color: var(--hover-ink); } }
 /* Rows are dragged by our own code, from anywhere on the row: no native
    element drag, callout or tap highlight. */
 .tab, .tab *, .bm, .bm *, .pin, .pin * { -webkit-user-drag: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .tab { position: relative; }
-.tab.active, .bm.active { background: var(--tab-active); }
-.bm.active .t { font-weight: 600; }
-.tab.private.active { box-shadow: 0 0 0 1px var(--accent) inset; }
+.tab.active, .bm.active { background: var(--s-wash); color: var(--fg); }
+.tab.private.active { box-shadow: 0 0 0 1px var(--s-faint) inset; }
 .tab.drop-target { box-shadow: 0 0 0 2px var(--accent) inset; background: var(--field); }
 .tab.drag-src, .bm.drag-src { opacity: .35; }
-.tab > .open, .bm > .open { flex: 1; min-width: 0; padding: 8px 4px 8px 10px; text-align: left; display: flex; flex-direction: column; }
-.tab .t, .bm .t { font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tab.active .t { font-weight: 600; }
+.tab > .open, .bm > .open {
+  flex: 1; min-width: 0; align-self: stretch; padding: 0 4px 0 10px; text-align: left;
+  display: flex; flex-direction: column; justify-content: center;
+}
+/* A long title fades out at the row's end rather than ending in an
+   ellipsis, and fades before the row's buttons while they show. */
+.tab .t, .bm .t {
+  font-size: 14px; overflow: hidden; white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 16px); mask-image: linear-gradient(to left, transparent 0, #000 16px);
+}
+:is(.tab, .bm) { --acts: 30px; }
+.tab:has(> .row-actions .later) { --acts: 56px; }
+:is(.tab, .bm):is(:focus-within) .t {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+  mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+}
+@media (any-hover: hover) {
+  :is(.tab, .bm):hover .t {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+    mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+  }
+}
+@media (any-hover: none) {
+  :is(.tab.active, .bm.active) .t {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+    mask-image: linear-gradient(to left, transparent 0, transparent var(--acts), #000 calc(var(--acts) + 16px));
+  }
+}
 .tab .h, .bm .h { font-size: 12px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tab.discarded .t { opacity: .65; }
 /* A row's buttons (close; save for later on tabs) appear only while the
@@ -216,18 +283,27 @@ body.dragging #side-scroll { overflow-y: hidden; }
    over the end of the title, so the title keeps its full width. Opacity
    (not display/visibility) so a first tap on iPadOS still opens the row
    instead of only triggering hover. Touch-only devices have no hover, so
-   there they show on the active tab or bookmark, and on domain headings. */
+   there they show on the active tab or bookmark, and on domain headings.
+   Each is Search's small round button (a 15 pt circle on the Mac; 22 here
+   for a finger), over the faded end of the title, 7 from the row's end. */
 .tab, .bm, .site-heading { position: relative; }
 .row-actions {
-  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
-  display: flex; align-items: center; border-radius: 8px;
-  opacity: 0; pointer-events: none; transition: opacity .1s;
-  --close-bg: var(--side); background: var(--close-bg); box-shadow: -8px 0 8px -2px var(--close-bg);
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; gap: 0;
+  opacity: 0; pointer-events: none; transition: opacity .14s ease-out;
 }
-.row-actions > button { width: 30px; height: 32px; border-radius: 8px; color: var(--muted); font-size: 18px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+.row-actions > button {
+  position: relative; width: 28px; height: 32px; color: var(--muted); font-size: 15px; font-weight: 600; line-height: 1;
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+}
+.row-actions > button::before {
+  content: ""; position: absolute; left: 3px; top: 5px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--ink-07); z-index: -1; transition: background-color .14s ease-out;
+}
+.row-actions > button { isolation: isolate; }
 .row-actions > button:hover { color: var(--fg); }
-.row-actions svg { width: 17px; height: 17px; }
-.tab.active > .row-actions, .bm.active > .row-actions { --close-bg: var(--tab-active); }
+.row-actions > button:hover::before { background: var(--s-faint); }
+.row-actions svg { width: 13px; height: 13px; }
 :is(.tab, .bm, .site-heading):focus-within > .row-actions { opacity: 1; pointer-events: auto; }
 @media (any-hover: hover) {
   :is(.tab, .bm, .site-heading):hover > .row-actions { opacity: 1; pointer-events: auto; }
@@ -242,23 +318,29 @@ body.dragging .row-actions { opacity: 0; pointer-events: none; }
 .site-group > .tab.child { margin-left: 18px; }
 .site-group.collapsed > .tab.child { display: none; }
 .site-toggle {
-  flex: 0 0 auto; min-width: 26px; height: 22px; margin-left: 6px; padding: 0 6px; border-radius: 11px;
-  font-size: 12px; font-weight: 700; border: 1px solid var(--fg);
+  flex: 0 0 auto; min-width: 24px; height: 20px; margin-left: 10px; padding: 0 6px; border-radius: 10px;
+  font-size: 11px; font-weight: 500; color: var(--muted); background: var(--s-tile);
 }
-.site-group.collapsed .site-toggle { background: var(--fg); color: var(--bar); }
+.site-group.collapsed .site-toggle { background: var(--s-live); color: var(--fg); }
 
 /* Two tabs shown side by side: one sidebar row with a half per tab. */
-.tab-group { display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--tab); }
+.tab-group { display: flex; gap: 2px; padding: 2px; border-radius: 11px; background: var(--s-tile); }
 .tab-group > .tab { flex: 1 1 0; min-width: 0; }
 .tab-group > .tab > .open { padding-left: 8px; }
-.tab-group > .tab:not(.active) > .row-actions { --close-bg: var(--tab); }
 .tab-group.leaving { box-shadow: 0 0 0 2px var(--accent) inset; background: transparent; }
 .tab-group.leaving > .tab.drag-src { opacity: .15; }
 
+/* The foot's buttons are Search's doors (Side.swift): muted at rest, a
+   step darker pointed at, ink on a wash while on; 34 here for a finger
+   (26 on the Mac), corners 8, the symbol 17. */
 #side-bottom {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 2px;
   padding: 6px 10px; background: var(--side);
 }
+#side-bottom .icon { min-width: 34px; width: 34px; height: 34px; border-radius: 8px; color: var(--muted); transition: color .14s ease-out, background-color .14s ease-out; }
+#side-bottom .icon svg { width: 18px; height: 18px; }
+@media (any-hover: hover) { #side-bottom .icon:hover { color: var(--hover-ink); background: var(--s-hover); } }
+#side-bottom .icon:active, #side-bottom .icon[aria-pressed="true"], #side-bottom .icon.on, #side-bottom .icon[aria-expanded="true"] { color: var(--fg); background: var(--s-wash); }
 /* View-mode buttons show what the pages look like: the palette and the
    picture are struck through while black and white or hide media is in
    effect (no colour, no images), and dark mode shows a moon (on) or a sun
@@ -306,14 +388,15 @@ body.dragging .row-actions { opacity: 0; pointer-events: none; }
    over anything outside it); the 3 pt line is the panel's border. */
 .resize-edge { position: absolute; top: 0; bottom: 0; width: 12px; cursor: col-resize; touch-action: none; z-index: 2; }
 .resize-edge::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: 3px;
-  background: transparent; transition: background-color .15s;
+  content: ""; position: absolute; top: 50%; width: 4px; height: 28px; margin-top: -14px; border-radius: 2px;
+  background: transparent; transition: background-color .14s ease-out, height .14s ease-out, margin-top .14s ease-out;
 }
+.resize-edge:hover::after, body.resizing #sidebar-resize::after, body.resizing-right #right-resize::after { height: 40px; margin-top: -20px; }
 .resize-edge:hover::after, body.resizing #sidebar-resize::after, body.resizing-right #right-resize::after {
   background: var(--edge-hot);
 }
 #sidebar-resize { right: 0; }
-#sidebar-resize::after { right: 0; }
+#sidebar-resize::after { right: 2px; }
 body.narrow #sidebar-resize { display: none; }
 #right-resize { position: fixed; bottom: 0; z-index: 14; }
 /* Split divider: the whole 8 pt gap grabs; a 3 pt line in its middle,
@@ -321,20 +404,21 @@ body.narrow #sidebar-resize { display: none; }
 .split-edge { position: fixed; z-index: 14; touch-action: none; cursor: col-resize; }
 .split-edge.rows { cursor: row-resize; }
 .split-edge::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px;
-  background: transparent; transition: background-color .15s;
+  content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 40px; margin: -20px 0 0 -2px; border-radius: 2px;
+  background: transparent; transition: background-color .14s ease-out;
 }
-.split-edge.rows::after { top: 50%; bottom: auto; left: 0; right: 0; width: auto; height: 3px; margin: -1.5px 0 0; }
+.split-edge.rows::after { width: 40px; height: 4px; margin: -2px 0 0 -20px; }
 .split-edge:hover::after, body.resizing-split .split-edge::after { background: var(--edge-hot); }
 body.resizing-split { cursor: col-resize; }
 body.resizing-split.split-rows { cursor: row-resize; }
-#right-resize::after { left: 0; }
+#right-resize::after { left: 4px; }
 body.resizing-right, body.resizing { cursor: col-resize; }
 
 .popup {
   position: absolute; left: 10px; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 3;
   min-width: 180px; max-width: calc(100% - 20px);
-  background: var(--bar); border: 1px solid var(--line); border-radius: 12px;
+  background: var(--ground); border: 1px solid var(--line); border-radius: 12px;
   padding: 6px; display: flex; flex-direction: column;
 }
-.popup button { text-align: left; padding: 10px 12px; border-radius: 8px; display: flex; justify-content: space-between; gap: 16px; }
+.popup button { text-align: left; padding: 9px 12px; border-radius: 8px; display: flex; justify-content: space-between; gap: 16px; transition: background-color .14s ease-out; }
+@media (any-hover: hover) { .popup button:not(:disabled):hover { background: var(--g-hover); } }

@@ -67,14 +67,12 @@ function loadPins() {
   return T.core.invoke('list_pins').then((items) => { pins = items; renderPins(); }).catch(() => {});
 }
 
-// Letter tile shown until (or instead of) a favicon.
+// Letter tile shown until (or instead of) a favicon: one faint grey for
+// every site, the letter muted (after Search's Mark, 2026-11-29; before, a
+// grey per site behind a white letter). Styled in panels.css (`.letter`).
 function letterTile(display) {
   const name = (display && display.registrable) || '?';
-  const t = el('span', 'letter', name.charAt(0).toUpperCase());
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)) % 360;
-  t.style.background = `hsl(0, 0%, ${28 + (h % 5) * 6}%)`; // greys only
-  return t;
+  return el('span', 'letter', name.charAt(0).toUpperCase());
 }
 
 function renderPins() {

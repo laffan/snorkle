@@ -56,7 +56,7 @@ impl ContentHost {
                         v.container.set_corner_radius(match pane {
                             Pane::Sheet => 12.0,
                             Pane::Preview => crate::PREVIEW_RADIUS,
-                            _ => 0.0,
+                            _ => self.page_radius.get(),
                         });
                     }
                     self.sync_backdrop();

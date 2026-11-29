@@ -37,24 +37,24 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
   max-height: 30%; overflow-y: auto; background: var(--side);
 }
 #research-list[hidden] { display: none; }
-.rs-row { position: relative; display: flex; align-items: center; border-radius: 10px; }
-.rs-row.active { background: var(--tab-active); }
+.rs-row { position: relative; display: flex; align-items: center; border-radius: 9px; color: var(--muted); }
+@media (any-hover: hover) { .rs-row:hover { background: var(--s-hover); color: var(--hover-ink); } }
+.rs-row.active { background: var(--tab-active); color: var(--fg); }
 .rs-row > .open {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 8px; text-align: left; font-size: 13px;
 }
 .rs-row > .open svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--muted); }
 .rs-row .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.rs-row.active .t { font-weight: 600; }
 .rs-row .rs-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rs-row:focus-within > .row-actions { opacity: 1; pointer-events: auto; }
 @media (any-hover: hover) { .rs-row:hover > .row-actions { opacity: 1; pointer-events: auto; } }
 
 /* ---- tab and bookmark groups ---- */
 .tgroup, .bgroup { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; }
-.group-head { position: relative; display: flex; align-items: center; border-radius: 10px; }
+.group-head { position: relative; display: flex; align-items: center; border-radius: 9px; }
 .group-toggle {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 4px 6px 8px;
-  text-align: left; font-size: 13px; font-weight: 700;
+  text-align: left; font-size: 13px; font-weight: 500; color: var(--muted);
 }
 .group-chev { width: 12px; flex: 0 0 auto; color: var(--muted); font-size: 11px; }
 .group-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -62,7 +62,7 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
   flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); color: var(--muted);
 }
-.tgroup.collapsed .group-count, .bgroup.collapsed .group-count { background: var(--fg); color: var(--bar); border-color: var(--fg); }
+.tgroup.collapsed .group-count, .bgroup.collapsed .group-count { background: var(--s-live); color: var(--fg); border-color: transparent; }
 .tgroup.active.collapsed > .group-head { background: var(--tab-active); }
 :is(.tgroup, .bgroup) > :is(.tab, .bm, .tab-group).child { margin-left: 14px; }
 :is(.tgroup, .bgroup).collapsed > :is(.tab, .bm, .tab-group) { display: none; }
@@ -82,8 +82,9 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .rs-row.drop-target { box-shadow: 0 0 0 2px var(--accent) inset; background: var(--field); }
 
 /* ---- chosen rows (⌘- and ⇧-click) ---- */
-.tab.chosen, .bm.chosen { box-shadow: 0 0 0 2px var(--accent) inset; }
-.tab.chosen:not(.active), .bm.chosen:not(.active) { background: var(--field); }
+/* Search's mark for selected rows: a 1 pt line of ink at 35 %. */
+.tab.chosen, .bm.chosen { box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 35%, transparent) inset; }
+.tab.chosen:not(.active), .bm.chosen:not(.active) { background: var(--s-hover); }
 
 /* ---- the item menu's lower part ---- */
 #item-more { display: flex; flex-direction: column; }
@@ -93,7 +94,6 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .group-head .group-rename { margin: 3px 4px; padding: 4px 8px; font-size: 13px; font-weight: 700; }
 /* History replaces the sidebar's contents, the sessions' row included. */
 body.history-open #research-list { display: none; }
-.rs-row.active > .row-actions { --close-bg: var(--tab-active); }
 @media (any-hover: none) { .rs-row > .row-actions { opacity: 1; pointer-events: auto; } }
 
 /* iPadOS: the sidebar's rows no longer start below the window's top

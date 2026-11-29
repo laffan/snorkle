@@ -150,7 +150,9 @@ pub struct HoleArg {
 /// the URL pill, its popups and toasts float over the content area; pages
 /// are cut out there (validated and bounded by the content host).
 /// `preview`: where History's dialog shows its preview page, while it is
-/// open (kept inside the window by the content host).
+/// open (kept inside the window by the content host). `radius`: the page's
+/// corner radius, the chrome's card while the page sits inset in the
+/// window's frame (0, edge to edge, when absent; bounded by the host).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub fn set_chrome_layout(
@@ -163,6 +165,7 @@ pub fn set_chrome_layout(
     holes: Vec<HoleArg>,
     animate_since: Option<f64>,
     preview: Option<RectArg>,
+    radius: Option<f64>,
 ) {
     // Seconds since the chrome began its slide (so the host can line up).
     let animate = animate_since.filter(|t| t.is_finite()).map(|since| {
@@ -189,6 +192,7 @@ pub fn set_chrome_layout(
         with_host(|h| {
             h.set_insets(top, left, right, bottom, holes, animate);
             h.set_preview_frame(preview);
+            h.set_page_radius(radius.unwrap_or(0.0));
         })
     });
     with_browser(&s, |b| b.set_chrome_overlay(overlay));
