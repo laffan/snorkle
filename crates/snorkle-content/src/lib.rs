@@ -294,8 +294,19 @@ pub trait ContentEvents: 'static {
     fn history_state(&self, tab: TabId, can_go_back: bool, can_go_forward: bool);
     fn secure_content(&self, tab: TabId, only_secure: bool);
     fn process_terminated(&self, tab: TabId);
-    /// A JavaScript alert/confirm/prompt was suppressed (no dialog UI yet).
-    fn dialog_suppressed(&self, tab: TabId, origin_host: String);
+    /// A page called `alert`, `confirm` or `prompt` (2026-11-30, channel
+    /// C26). The page waits until `ContentHost::answer_page_dialog(ask, …)`
+    /// answers it, or until the host dismisses it (the tab navigates or its
+    /// view goes), which `page_dialog_closed` reports. `dialog`'s text is
+    /// page-controlled.
+    fn page_dialog(&self, tab: TabId, ask: u64, dialog: PageDialog);
+    /// A dialog was dismissed by the host, not answered by the user.
+    fn page_dialog_closed(&self, _ask: u64) {}
+    /// An element of the tab's page entered (`true`) or left element
+    /// fullscreen (WebKit's `fullscreenState`, 2026-11-30). Once it has
+    /// left, the app has the host lay the page out again
+    /// (`ContentHost::fullscreen_ended`).
+    fn fullscreen(&self, _tab: TabId, _on: bool) {}
     /// A hardware-keyboard shortcut was pressed while a page had focus.
     fn shortcut(&self, shortcut: Shortcut);
     /// The user tapped inside a content pane (focus it in split view).
@@ -368,6 +379,46 @@ pub trait ContentEvents: 'static {
     fn did_enter_background(&self);
 }
 
+/// Which JavaScript dialog a page asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DialogKind {
+    Alert,
+    Confirm,
+    Prompt,
+}
+
+impl DialogKind {
+    /// Name passed to the chrome.
+    pub fn name(self) -> &'static str {
+        match self {
+            DialogKind::Alert => "alert",
+            DialogKind::Confirm => "confirm",
+            DialogKind::Prompt => "prompt",
+        }
+    }
+}
+
+/// A page's JavaScript dialog, as WebKit reports it (channel C26).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageDialog {
+    pub kind: DialogKind,
+    /// The asking frame's origin (WebKit's security origin; `None` when it
+    /// is not an http(s) origin with a host, as an `about:blank` frame's).
+    pub origin: Option<Url>,
+    /// Whether the main frame asked (else a frame inside the page).
+    pub main_frame: bool,
+    /// The message (page-controlled, unsanitised).
+    pub message: String,
+    /// A prompt's default text (page-controlled, unsanitised).
+    pub default_text: String,
+}
+
+/// Most dialogs one tab may have waiting at once (frames in other
+/// processes can each ask); more are dismissed at once.
+pub const MAX_PENDING_DIALOGS: usize = 4;
+/// Longest prompt answer returned to a page, in characters.
+pub const MAX_PROMPT_ANSWER_CHARS: usize = 10_000;
+
 /// Configuration applied to every content `WKWebViewConfiguration`.
 ///
 /// The three channel lists are the complete set of page-to-native message
@@ -387,8 +438,14 @@ pub struct ContentViewSpec {
     pub console_capture_handler: &'static str,
     /// Block `window.open` without a user gesture.
     pub javascript_can_open_windows_automatically: bool,
-    /// Element fullscreen lets a page hide browser chrome and draw a fake
-    /// address bar; disabled. Video still uses the native player.
+    /// The Fullscreen API (`requestFullscreen`). On since 2026-11-30 (owner
+    /// request: sites' own video players, which with the desktop user agent
+    /// use it rather than the native player, had dead fullscreen buttons).
+    /// It lets a page cover the browser's chrome and draw a fake address
+    /// bar. WebKit shows the page in a window of its own with its own
+    /// controls (unverified on device: OPEN_QUESTIONS 18), and the host
+    /// ends it whenever the tab is hidden, left or closed
+    /// (`webkit/media.rs`).
     pub element_fullscreen: bool,
     pub upgrade_known_hosts_to_https: bool,
     pub limits_navigations_to_app_bound_domains: bool,
@@ -413,7 +470,7 @@ pub const CONTENT_VIEW_SPEC: ContentViewSpec = ContentViewSpec {
     url_scheme_handlers: &[],
     console_capture_handler: snorkle_core::console::PAGE_HANDLER_NAME,
     javascript_can_open_windows_automatically: false,
-    element_fullscreen: false,
+    element_fullscreen: true,
     upgrade_known_hosts_to_https: true,
     limits_navigations_to_app_bound_domains: false,
     fraudulent_website_warning: true,

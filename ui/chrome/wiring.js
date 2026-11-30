@@ -101,7 +101,8 @@ document.addEventListener('pointerdown', (ev) => {
   if (!$('actions-pop').hidden && !$('actions').contains(ev.target)) setActions(false);
   // Taps outside close the overlaid sidebar (narrow) and the flyout.
   if ((narrow || flyoutMode()) && sidebarShown && !$('sidebar').contains(ev.target)) setSidebar(false);
-  if (confirmAction && !$('confirm-pop').contains(ev.target)) closeConfirm();
+  // (A page's dialog stays until it is answered or its tab is left.)
+  if (confirmAction && !confirmAction.dialog && !$('confirm-pop').contains(ev.target)) closeConfirm();
 });
 document.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || editing) return;

@@ -390,3 +390,22 @@ fn load_progress_is_sent_alone() {
     assert!(b.on_progress(t, 0.43).is_empty(), "5 % steps");
 }
 
+#[test]
+fn leaving_a_tab_pauses_its_media() {
+    // Owner request 2026-11-30: video stops when the user leaves its tab.
+    let mut b = browser(6);
+    let (a, _) = open_and_load(&mut b, "https://video.example/", 0);
+    let (c, out) = open_and_load(&mut b, "https://b.example/", 1);
+    assert!(out.contains(&Effect::PauseMedia(a)), "{out:?}");
+    // A chrome overlay over the page is not leaving it.
+    let out = b.set_chrome_overlay(true);
+    assert!(out.contains(&Effect::HideView(c)));
+    assert!(!out.iter().any(|e| matches!(e, Effect::PauseMedia(_))), "{out:?}");
+    let out = b.set_chrome_overlay(false);
+    assert!(!out.iter().any(|e| matches!(e, Effect::PauseMedia(_))), "{out:?}");
+    let out = b.activate(a, 2);
+    assert!(out.contains(&Effect::PauseMedia(c)) && !out.contains(&Effect::PauseMedia(a)), "{out:?}");
+    // Choosing the tab already shown pauses nothing.
+    let out = b.activate(a, 3);
+    assert!(!out.iter().any(|e| matches!(e, Effect::PauseMedia(_))), "{out:?}");
+}

@@ -6,16 +6,19 @@
 //! message, and forwards it to [`ContentEvents`] without interpretation.
 //! There is deliberately no `WKScriptMessageHandler` anywhere. Downloads
 //! (2026-11-03): the policy callbacks may answer `.download`, handing the
-//! `WKDownload` to `downloads.rs` (channel D1).
+//! `WKDownload` to `downloads.rs` (channel D1). JavaScript dialogs
+//! (2026-11-30): their completion handlers wait in `dialogs.rs` while the
+//! chrome asks the user (channel C26).
 //!
 //! Security assumptions:
 //! - WebKit invokes these on the main thread (`MainThreadOnly` classes).
 //! - `decisionHandler`/`completionHandler` blocks must be called exactly
-//!   once; every path below does so synchronously.
+//!   once; every path below does so synchronously, except the ones held
+//!   for the user (frame downloads, `downloads.rs`; dialogs, `dialogs.rs`),
+//!   which those files answer once.
 //! - Fail closed: an unparseable URL in a policy callback cancels the
 //!   navigation.
 
-use std::cell::Cell;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::rc::Rc;
@@ -39,18 +42,16 @@ use snorkle_core::tabs::TabId;
 use url::Url;
 
 use crate::platform::{command_held, WKWebView};
-use crate::ContentEvents;
+use crate::{ContentEvents, DialogKind, PageDialog};
 
 pub struct TabIvars {
     pub tab: TabId,
     pub events: Rc<dyn ContentEvents>,
-    /// Count of suppressed JS dialogs, to avoid flooding the chrome.
-    pub dialogs: Cell<u32>,
 }
 
 impl TabIvars {
     pub fn new(tab: TabId, events: Rc<dyn ContentEvents>) -> Self {
-        TabIvars { tab, events, dialogs: Cell::new(0) }
+        TabIvars { tab, events }
     }
 }
 
@@ -277,6 +278,8 @@ define_class!(
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn process_terminated(&self, _web_view: &WKWebView) {
+            // A dialog of the page that ended can no longer be answered.
+            super::dialogs::dismiss_tab(self.ivars().tab);
             self.ivars().events.process_terminated(self.ivars().tab);
         }
     }
@@ -407,38 +410,47 @@ define_class!(
             self.ivars().events.close_requested(self.ivars().tab);
         }
 
-        // JavaScript dialogs are suppressed for now (no trusted dialog UI
-        // yet; see docs/OPEN_QUESTIONS.md). The chrome is told so it can show
-        // a non-blocking note attributed to the frame's origin.
+        // JavaScript dialogs (2026-11-30, channel C26): the page waits
+        // while the chrome asks the user (`dialogs.rs`); the frame's origin
+        // comes from WebKit.
         #[unsafe(method(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:))]
-        fn alert(&self, _web_view: &WKWebView, _message: &NSString, frame: &WKFrameInfo, handler: &Block<dyn Fn()>) {
-            self.note_dialog(frame);
-            handler.call(());
+        fn alert(&self, _web_view: &WKWebView, message: &NSString, frame: &WKFrameInfo, handler: &Block<dyn Fn()>) {
+            let h = handler.copy();
+            self.ask_user(frame, DialogKind::Alert, message, None, Box::new(move |_, _| h.call(())));
         }
 
         #[unsafe(method(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:))]
         fn confirm(
             &self,
             _web_view: &WKWebView,
-            _message: &NSString,
+            message: &NSString,
             frame: &WKFrameInfo,
             handler: &Block<dyn Fn(Bool)>,
         ) {
-            self.note_dialog(frame);
-            handler.call((Bool::NO,));
+            let h = handler.copy();
+            self.ask_user(frame, DialogKind::Confirm, message, None, Box::new(move |ok, _| h.call((Bool::new(ok),))));
         }
 
         #[unsafe(method(webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:))]
         fn prompt(
             &self,
             _web_view: &WKWebView,
-            _prompt: &NSString,
-            _default: Option<&NSString>,
+            prompt: &NSString,
+            default: Option<&NSString>,
             frame: &WKFrameInfo,
             handler: &Block<dyn Fn(*mut NSString)>,
         ) {
-            self.note_dialog(frame);
-            handler.call((std::ptr::null_mut(),));
+            let h = handler.copy();
+            let reply = move |ok: bool, text: Option<String>| {
+                if ok {
+                    // OK with an empty field answers "", not null.
+                    let s = NSString::from_str(&text.unwrap_or_default());
+                    h.call((Retained::as_ptr(&s).cast_mut(),));
+                } else {
+                    h.call((std::ptr::null_mut(),));
+                }
+            };
+            self.ask_user(frame, DialogKind::Prompt, prompt, default, Box::new(reply));
         }
 
         /// Camera/microphone: defer to WebKit's own system prompt, which
@@ -492,20 +504,47 @@ impl UiDelegate {
         unsafe { msg_send![super(this), init] }
     }
 
-    fn note_dialog(&self, frame: &WKFrameInfo) {
+    /// Holds `reply` while the app asks the user (`dialogs.rs`).
+    fn ask_user(
+        &self,
+        frame: &WKFrameInfo,
+        kind: DialogKind,
+        message: &NSString,
+        default: Option<&NSString>,
+        reply: super::dialogs::Reply,
+    ) {
         let i = self.ivars();
-        let n = i.dialogs.get().saturating_add(1);
-        i.dialogs.set(n);
-        if n <= 20 {
-            let host = unsafe { frame.securityOrigin().host() }.to_string();
-            i.events.dialog_suppressed(i.tab, host);
-        }
+        let dialog = PageDialog {
+            kind,
+            origin: unsafe { frame_origin(frame) },
+            main_frame: unsafe { frame.isMainFrame() },
+            message: message.to_string(),
+            default_text: default.map(|d| d.to_string()).unwrap_or_default(),
+        };
+        super::dialogs::ask(i.tab, &i.events, dialog, reply);
     }
+}
+
+/// A frame's security origin as an http(s) URL with its host (no path),
+/// from WebKit; `None` for other origins (`about:blank`, `data:`, opaque).
+///
+/// # Safety
+/// Main thread.
+unsafe fn frame_origin(frame: &WKFrameInfo) -> Option<Url> {
+    let origin = frame.securityOrigin();
+    let scheme = origin.protocol().to_string();
+    let host = origin.host().to_string();
+    if !matches!(scheme.as_str(), "http" | "https") || host.is_empty() {
+        return None;
+    }
+    let port = origin.port();
+    let url = if port > 0 { format!("{scheme}://{host}:{port}/") } else { format!("{scheme}://{host}/") };
+    Url::parse(&url).ok().filter(|u| u.host_str().is_some())
 }
 
 /// Key paths observed on every content `WKWebView`.
 pub const KVO_KEYS: &[&str] =
-    &["URL", "title", "estimatedProgress", "canGoBack", "canGoForward", "hasOnlySecureContent"];
+    &["URL", "title", "estimatedProgress", "canGoBack", "canGoForward", "hasOnlySecureContent", "fullscreenState"];
 
 define_class!(
     #[unsafe(super(NSObject))]
@@ -540,6 +579,14 @@ define_class!(
                     "estimatedProgress" => i.events.progress(i.tab, web.estimatedProgress()),
                     "canGoBack" | "canGoForward" => i.events.history_state(i.tab, web.canGoBack(), web.canGoForward()),
                     "hasOnlySecureContent" => i.events.secure_content(i.tab, web.hasOnlySecureContent()),
+                    // Element fullscreen (2026-11-30): WebKit moved the web
+                    // view out of its container, or back (`media.rs`).
+                    // Entering and exiting are passed over.
+                    "fullscreenState" => match super::media::fullscreen_state(web) {
+                        super::media::IN_FULLSCREEN => i.events.fullscreen(i.tab, true),
+                        super::media::NOT_IN_FULLSCREEN => i.events.fullscreen(i.tab, false),
+                        _ => {}
+                    },
                     _ => {}
                 }
             }

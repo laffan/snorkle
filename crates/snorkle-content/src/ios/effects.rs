@@ -5,6 +5,17 @@ use super::*;
 
 impl ContentHost {
     pub fn apply(&mut self, effect: &Effect) {
+        // A page waiting on a dialog is answered Cancel when the browser
+        // navigates it (C26), as Safari does; its view going does the same
+        // (`View`'s drop).
+        if let Effect::Load { tab, .. }
+        | Effect::GoBack(tab)
+        | Effect::GoForward(tab)
+        | Effect::Reload(tab)
+        | Effect::Stop(tab) = effect
+        {
+            crate::webkit::dialogs::dismiss_tab(*tab);
+        }
         unsafe {
             match effect {
                 Effect::CreateView { tab, profile, then } => {
@@ -33,6 +44,7 @@ impl ContentHost {
                 }
                 Effect::DestroyView { tab, keep_state } => {
                     if let Some(v) = self.views.remove(tab) {
+                        crate::webkit::media::leave_fullscreen(&v.web);
                         if *keep_state {
                             if let Some(state) = v.web.interactionState() {
                                 self.saved.insert(*tab, state);
@@ -66,6 +78,8 @@ impl ContentHost {
                 }
                 Effect::HideView(tab) => {
                     if let Some(v) = self.views.get(tab) {
+                        // The chrome is shown over it: its fullscreen ends.
+                        crate::webkit::media::leave_fullscreen(&v.web);
                         v.container.setHidden(true);
                     }
                     self.sync_backdrop();
@@ -112,6 +126,12 @@ impl ContentHost {
                 }
                 Effect::ReleasePrivateData => self.release_private_store(),
                 Effect::OpenExternal(url) => open_external(self.mtm, url),
+                // The user left the tab (2026-11-30).
+                Effect::PauseMedia(tab) => {
+                    if let Some(v) = self.views.get(tab) {
+                        crate::webkit::media::pause(&v.web);
+                    }
+                }
                 // A pin's tab keeps its page (C25): constant code, one boolean.
                 Effect::PinGuard { tab, on } => {
                     if let Some(v) = self.views.get(tab) {

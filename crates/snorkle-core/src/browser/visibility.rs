@@ -13,27 +13,30 @@ impl Browser {
         if self.chrome_overlay {
             return Vec::new();
         }
-        // A popup sheet in front: its opener underneath, full width, and the
-        // sheet once it has something to show. While the sheet shows a
-        // notice, nothing is shown, so the chrome can draw the notice.
-        if let Some((sheet, opener)) = self.front_sheet() {
-            if self.tab(sheet).is_some_and(|t| t.notice.is_some()) {
-                return Vec::new();
-            }
-            return [(opener, Pane::Full), (sheet, Pane::Sheet)]
-                .into_iter()
-                .filter(|(t, _)| self.showable(*t))
-                .collect();
+        // While a popup sheet shows a notice, nothing is shown, so the
+        // chrome can draw the notice.
+        if self.front_sheet().is_some_and(|(sheet, _)| self.tab(sheet).is_some_and(|t| t.notice.is_some())) {
+            return Vec::new();
         }
-        let wanted = match (self.split_view(), self.active) {
+        self.on_screen_tabs().into_iter().filter(|(t, _)| self.showable(*t)).collect()
+    }
+
+    /// The tabs the user is on, with where each goes: the active tab, or
+    /// its pair, or a popup sheet with its opener underneath (full width),
+    /// whether or not the chrome covers them for now (an overlay, the
+    /// History preview) and whether or not they have a page to show.
+    fn on_screen_tabs(&self) -> Vec<(TabId, Pane)> {
+        if let Some((sheet, opener)) = self.front_sheet() {
+            return vec![(opener, Pane::Full), (sheet, Pane::Sheet)];
+        }
+        match (self.split_view(), self.active) {
             (Some(s), _) => match s.orientation {
                 SplitOrientation::Columns => vec![(s.left, Pane::Left), (s.right, Pane::Right)],
                 SplitOrientation::Rows => vec![(s.left, Pane::Top), (s.right, Pane::Bottom)],
             },
             (None, Some(a)) => vec![(a, Pane::Full)],
             (None, None) => Vec::new(),
-        };
-        wanted.into_iter().filter(|(t, _)| self.showable(*t)).collect()
+        }
     }
 
     /// The active tab and its opener, if the active tab is a popup sheet.
@@ -50,6 +53,17 @@ impl Browser {
                 self.shown_ratio = s.ratio;
                 out.push(Effect::SetSplitRatio(s.ratio));
             }
+        }
+        // A tab the user left pauses its media (2026-11-30). Only tabs
+        // with a web view can be playing anything.
+        let watched: Vec<TabId> = self.on_screen_tabs().into_iter().map(|(t, _)| t).collect();
+        if watched != self.watched {
+            for old in &self.watched {
+                if !watched.contains(old) && self.tab(*old).is_some_and(|t| t.life == Life::Live) {
+                    out.push(Effect::PauseMedia(*old));
+                }
+            }
+            self.watched = watched;
         }
         let want = self.desired_shown();
         if want == self.shown {

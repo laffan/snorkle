@@ -339,6 +339,21 @@ impl ContentHost {
         crate::webkit::downloads::answer_frame(ask, allow);
     }
 
+    /// A page's element fullscreen ended: WebKit put the web view back in
+    /// its container; it is laid out again for its pane (the window may
+    /// have turned meanwhile).
+    pub fn fullscreen_ended(&mut self, tab: TabId) {
+        if let Some(v) = self.views.get(&tab).filter(|v| !v.container.isHidden()) {
+            self.place(&v.container, self.pane_frame(v.pane.get()), v.scale.get());
+        }
+    }
+
+    /// The user's answer to a page's JavaScript dialog (C26): OK or
+    /// Cancel, and a prompt's text.
+    pub fn answer_page_dialog(&mut self, ask: u64, ok: bool, text: Option<String>) {
+        crate::webkit::dialogs::answer(ask, ok, text);
+    }
+
     /// Light, dark or the system's appearance for the window: the chrome
     /// and the system UI it presents. Content views keep their own
     /// override (light, or dark in dark pages mode; `set_dark`).

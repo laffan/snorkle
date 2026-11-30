@@ -126,6 +126,11 @@ pub enum Effect {
         tab: TabId,
         on: bool,
     },
+    /// The user left the tab (2026-11-30, owner request): another tab was
+    /// chosen, or the pair or sheet it was in went off screen. Its page's
+    /// playing media is paused. A chrome overlay over the page (menus,
+    /// panels, the History preview) is not leaving it.
+    PauseMedia(TabId),
 }
 
 /// Where a visible content view is placed within the content area.
@@ -340,6 +345,9 @@ pub struct Browser {
     search: SearchEngine,
     chrome_overlay: bool,
     shown: Vec<(TabId, Pane)>,
+    /// The tabs the user is on (`Browser::on_screen_tabs`), as last synced:
+    /// one that drops out gets `Effect::PauseMedia`.
+    watched: Vec<TabId>,
     splits: Vec<SplitView>,
     /// The ratio last sent to the host (`Effect::SetSplitRatio`).
     shown_ratio: u16,

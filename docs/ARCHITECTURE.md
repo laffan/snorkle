@@ -106,7 +106,7 @@ processes as for Safari.
 | B1 | Web content → app process | page → native | **None by design.** Content `WKWebView`s get no `WKScriptMessageHandler` or `WKURLSchemeHandler`, and are not Tauri webviews, so no Tauri IPC script, invoke key or `ipc:` scheme exists in them. The only data that crosses is WebKit-generated metadata in delegate callbacks (URL, frame, navigation type, NSError, title via KVO). The only injected code is the user's own scripts and the view-mode styles (black and white, hidden images), in the isolated client world with no way to send messages back (§5c). Exception, only while console recording is on: a console hook in the page world posts page console output to one message handler (§5d, SECURITY_REVIEW C13). Exception, only when the user sends a page-chat message: the result of one constant script (title, visible text, selection) is read back (§5g, C17). Exception, only when the user saves a page for later or adds pages to a saved one: constant capture code reads back the page's HTML, the URLs it loaded and those resources (§5b, C22; on AI chat sites the conversation's turns as node trees, C22b). Exception, the Notebook (§5i, C23): a client-world watcher reports ⌥-click and ⌥-drag geometry, and the sentence under the quote button is read back when it is let go. Exception, pins keep their page (§5k, C25): in a pin's tab only, a client-world watcher stops real clicks on links to other pages and reports their address (or that a real click happened). | `CONTENT_VIEW_SPEC` (compile-time assert in `ios/mod.rs`), `tests/content_view_spec.rs`, `src-tauri/tests/channel_tripwire.rs`, on-device `tests/device/ipc-probe.html` |
 | B2 | Chrome UI → Rust commands | chrome → native | Tauri IPC with app ACL manifest (`build.rs`): every app command and core plugin command is checked against `capabilities/chrome.json`, which grants every app command in `command_list.rs` and `event:listen/unlisten` to webview label `main`, local origin only. No `remote` URLs, no window-label grants, `dynamic-acl` feature compiled out. | Tauri runtime authority; `src-tauri/tests/ipc_isolation.rs`, `config_hardening.rs` |
 | B3 | Rust → chrome | native → chrome | `emit_to("main", "state" \| "toast" \| "progress" …)` (`progress`: a tab's load progress alone, 2026-11-23). Payload is core state. Page-derived strings (titles, hosts) are sanitised in Rust (`text::sanitize_page_text`: bidi and control characters removed, length capped) and rendered with `textContent` only. | `text.rs` tests, `channel_tripwire.rs` (no `innerHTML` and similar) |
-| B4 | Content pixels ↔ chrome pixels | visual | Content containers sit in their own UIViews inside the content area (between the status bar, the sidebar and any docked panel; down to the bottom of the window), `clipsToBounds`. The URL pill, its popup and toasts float over the content area as **holes**: every container is masked there and does not take touches there, so the chrome below shows through and a page can never draw over or under them (§5f). Element fullscreen is disabled. Interstitials, prompts and errors are drawn by the chrome while the content view is hidden, never inside page content. Other chrome overlays hide content (`set_chrome_layout(overlay)`). | `ios/mod.rs` (`apply_mask`), `ios/keys.rs` (`pointInside`), `snorkle_content::sanitize_holes`, `Browser::sync_visibility`, `browser_invariants.rs` |
+| B4 | Content pixels ↔ chrome pixels | visual | Content containers sit in their own UIViews inside the content area (between the status bar, the sidebar and any docked panel; down to the bottom of the window), `clipsToBounds`. The URL pill, its popup and toasts float over the content area as **holes**: every container is masked there and does not take touches there, so the chrome below shows through and a page can never draw over or under them (§5f). Element fullscreen is on since 2026-11-30 (§5n): WebKit then shows the page in a window of its own, over the chrome, until it ends, the tab is hidden or left. Interstitials, prompts and errors are drawn by the chrome while the content view is hidden, never inside page content; pages' JavaScript dialogs are drawn in the chrome's confirmation, a hole (§5n). Other chrome overlays hide content (`set_chrome_layout(overlay)`). | `ios/mod.rs` (`apply_mask`), `ios/keys.rs` (`pointInside`), `snorkle_content::sanitize_holes`, `Browser::sync_visibility`, `browser_invariants.rs` |
 | B5 | App ↔ disk | native → storage | JSON files in the app container, written atomically off the main thread. Only http(s) URLs are stored, and only from non-private tabs. Data protection `NSFileProtectionComplete` (entitlement). | `storage/tests.rs`, `browser_invariants.rs::private_tabs_never_reach_storage`, fuzz `browser_events` |
 | B6 | App ↔ network | content → internet | WebKit for pages. The app itself makes no telemetry or update requests; its own requests are favicon fetches for pins (sandboxed web view) and, only when the user has connected an AI account, HTTPS calls to `api.openai.com` / `api.anthropic.com` (`snorkle_core::ai::is_allowed_url`, ephemeral `NSURLSession`): site-script drafts, page summaries and page chat (which send the page's text, §5g, §5j). ATS stays on for the app; `NSAllowsArbitraryLoadsInWebContent` is set only so HTTP can load after explicit user consent. TLS: system validation, `PerformDefaultHandling` for every auth challenge, deprecated TLS refused. | `delegates.rs`, `config_hardening.rs` |
 | B7 | Profiles | site data | Default profile → `WKWebsiteDataStore(forIdentifier:)` with a fixed UUID. Private → one non-persistent store per private session, wiped and released when the last private tab closes. The chrome's own webview uses the default store, which is separate from both. | `ios/mod.rs::store_for`, `release_private_store` |
@@ -130,7 +130,7 @@ filter lists (none shipped yet), extensions (non-goal), sync (non-goal).
 | Address-bar spoofing: lookalike IDN | A1 | Unicode is shown only for single-script labels (UTS #39 highly restrictive), with no forbidden characters and no whole-script Latin lookalikes outside native TLDs; otherwise punycode plus a warning marker. | Policy not yet checked against Chromium's corpus (OPEN_QUESTIONS #12). Pure-ASCII lookalikes (`rn` vs `m`) are not detected. |
 | Spoofing: long subdomains, userinfo, path tricks | A1 | Registrable domain (PSL incl. private suffixes) is emphasised and never elided; subdomains elide from the left; userinfo is never shown, and page links with credentials are blocked; path is not shown when collapsed. | PSL baked in at build time can go stale (OPEN_QUESTIONS #13). |
 | Spoofing: showing URL B while rendering A | A1 | Only committed main-frame URLs are displayed. KVO URL changes are accepted only if same-origin and not provisional. A failed provisional load keeps the old URL. | Relies on WebKit's commit semantics (OPEN_QUESTIONS #6). |
-| Spoofing: page draws fake chrome or interstitials | A1 | Content is clipped below the toolbar. Element fullscreen is off. All browser UI is chrome-drawn with content hidden. JS dialogs are suppressed (no page-styled modal). | Video fullscreen uses the system player (no URL shown, system UI). |
+| Spoofing: page draws fake chrome or interstitials | A1 | Content is clipped below the toolbar. All browser UI is chrome-drawn with content hidden or in holes. JS dialogs are drawn by the chrome, never by the page, headed by the asking frame's site from WebKit (§5n). Element fullscreen (on since 2026-11-30, owner request) ends whenever the tab is hidden, left or closed. | In element fullscreen a page covers the whole screen and can draw a fake address bar or browser UI; what WebKit itself shows to tell the user (exit controls, typing warnings) is unverified on device (OPEN_QUESTIONS 18). The native video player shows no URL either. A dialog's text is the page's (cleaned, capped); a page can ask repeatedly until the user picks Block Dialogs. |
 | Spoofing via title or dialog text (bidi, newlines) | A1 | `sanitize_page_text`; per-label bidi isolates in the UI. | – |
 | Silent HTTP downgrade / SSL stripping | A2 | HTTPS-first: every main-frame `http:` is upgraded (typed, links, redirects, popups, restores). On failure or an https→http redirect loop the chrome interstitial requires an explicit "Continue to HTTP"; the exception is per host, per profile, in memory only. WebKit `upgradeKnownHostsToHTTPS` on. | First visit to an HTTP-only site needs user consent (by design). Subframe and subresource http follows WebKit mixed-content rules. |
 | Invalid certificates | A2 | No trust override path exists in code. Certificate errors on explicit https are not bypassable. | – |
@@ -1035,6 +1035,16 @@ own tab (not private, not a sheet or saved copy):
   one (`on_url_changed`, `GESTURE_WINDOW_MS`) opens the new address in a new tab and sends the pin
   back (`GoBack`, or a load of its previous address when it has no history).
 
+Since 2026-11-30 (reported: a pin of substack.com kept opening a post read a week before) two more
+cases are caught. A main-frame navigation the page starts by script (`NavKind::Other`: a post opened
+from a button's handler with `location`) within 1.5 s of a reported real click or key press, while
+no load is under way (so not a redirect), opens in a new tab as a link would. And a pin's tab brought
+back without a web view (at launch, or after it was discarded) whose page is neither the pin's own
+nor where opening the pin last ended up (`Tab::home`, after a site's redirect; memory only), fragments
+aside, loads the pin's own address instead (`Browser::restore_if_unloaded`): a tab left on another
+page before pins kept their page, or by a way out the guard missed, could otherwise never get back,
+since every link there opens a new tab. Its saved history and scroll position are not restored then.
+
 Left in the pin on purpose: redirects and address changes the page makes without a user action
 (a site moving to its real address, or rewriting it after loading), form submissions (a sign-in form
 posts there; its data cannot be sent again in another tab), back/forward and reload, fragment-only
@@ -1134,6 +1144,41 @@ bookmark's, so it is listed), else a new unloaded tab; the bookmarks are removed
 together are also dragged together the other way (tabs into the bookmarks bar, and tabs within the
 list), with their number on the dragged row. Groups have no side line (2026-11-24). Same-site
 headings (§5b) are unchanged and apply only to tabs outside a group.
+
+## 5n. Dialogs, fullscreen and media (2026-11-30)
+
+**JavaScript dialogs** (`alert`, `confirm`, `prompt`; channel C26; until 2026-11-30 they were
+suppressed and a toast named the site). WebKit hands the UI delegate the text, the asking frame and a
+completion handler, and the page's script waits until the handler is called. `webkit/dialogs.rs`
+holds the handler under a request id; the app cleans the text (`text::sanitize_dialog_text`: line
+breaks kept, bidi and control characters removed, ≤ 12 lines and 1,000 characters) and the chrome
+(`ui/chrome/dialogs.js`) shows it in its confirmation above the pill, a hole the page cannot draw
+over or under, headed by the frame's registrable domain from WebKit ("example.com says:", or "…, in
+a frame inside this page, says:"). An alert has OK; a confirm OK and Cancel; a prompt a field (its
+default text selected) with OK and Cancel. Return answers OK, Escape Cancel (an alert: OK). Only the
+tab in front shows its dialog; another tab's waits until it is chosen, and choosing another tab puts
+the one shown back (with what was typed). Clicks elsewhere in the chrome leave it open. From a page's
+second dialog on, **Block Dialogs** answers Cancel to it and to the page's later ones until the tab
+commits another page. Every handler is answered once: by the user, or Cancel when the browser
+navigates the tab (address bar, Back, Forward, Reload, Stop), its web view is destroyed or its web
+process ends; at most 4 wait per tab, more get Cancel at once.
+
+**Element fullscreen** (the Fullscreen API, `CONTENT_VIEW_SPEC.element_fullscreen`; off until
+2026-11-30). With Safari's desktop user agent, sites' own video players (YouTube's and most others)
+call `requestFullscreen` on their player rather than the native video player, so their fullscreen
+buttons did nothing. WebKit moves the `WKWebView` out of its container into a window of its own and
+back when it ends (Apple's `fullscreenState` documentation); the host observes `fullscreenState`
+(C4), logs it, and lays the page out again for its pane when it ends (the window may have turned or
+been resized meanwhile). The host ends fullscreen (`closeAllMediaPresentations…`, which also closes
+picture in picture) when the tab's view is hidden (a chrome overlay, a tab switch) or destroyed.
+
+**Leaving a tab pauses its media** (owner request 2026-11-30). The core tracks the tabs the user is
+on (the active tab, its pair, or a sheet and its opener, whether or not a chrome overlay or the
+History preview covers them for now); one that drops out gets `Effect::PauseMedia`, and the host calls
+`pauseAllMediaPlaybackWithCompletionHandler:` on its web view: every playing medium in the page and
+its frames, video and audio alike (WebKit's call does not tell them apart), including a picture in
+picture. The page or the user can play it again. Opening menus, panels or Settings over the page does
+not pause it.
 
 ## 6. Credentials
 

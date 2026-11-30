@@ -22,6 +22,10 @@ impl Browser {
     pub fn on_commit(&mut self, id: TabId, url: Url) -> Vec<Effect> {
         let mut out = Vec::new();
         let Some(t) = self.tab_mut(id) else { return out };
+        // The load its pin or bookmark started: where that item's page is.
+        if t.landing.is_some() {
+            t.home = Some(url.clone());
+        }
         t.committed_url = Some(url);
         t.provisional = false;
         t.https = HttpsUpgrade::default();

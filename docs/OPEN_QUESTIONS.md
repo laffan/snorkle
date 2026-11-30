@@ -85,18 +85,23 @@ iOS.** The Rust compiles and clippy-checks for `aarch64-apple-ios` against the o
     `window.open` calls it does not count as user-initiated, without telling the app), and
     whether `window.opener` survives (a 2024 Apple forum report says it is null in WKWebView
     popups from iOS 17.5 on). Use the in-app console to see which step fails.
-15. **[decide][gap] JavaScript dialogs** (`alert`/`confirm`/`prompt`) are suppressed, and the chrome
-    shows a note naming the origin. A trusted dialog UI (native `UIAlertController` titled with the
-    origin, rate-limited, only for the active tab) is the obvious next step. It is native UI code
-    and needs a review.
+15. **JavaScript dialogs** (`alert`/`confirm`/`prompt`): supported since 2026-11-30, drawn by the
+    chrome rather than a native `UIAlertController` / `NSAlert` (ARCHITECTURE §5n, channel C26).
+    Before, they were suppressed with a note naming the origin. See "Dialogs, fullscreen, media and
+    the Substack pin (2026-11-30)" below for what is left to check.
 16. **[decide] Safe Browsing.** `fraudulentWebsiteWarningEnabled = true` (WebKit's default). Apple
     proxies the lookups to a Safe Browsing provider. You asked for no telemetry by default. Is this
     acceptable as a security feature, or should it be off or opt-in?
 17. **[decide] Camera/microphone usage strings** are in `Info.ios.plist` so `getUserMedia` can
     prompt. Remove them if you prefer no capture support.
-18. **[decide] Element fullscreen and link previews are disabled** to prevent fullscreen phishing
-    and unpoliced preview loads. This costs some UX (e.g. custom video players' fullscreen
-    buttons).
+18. **[decide] Link previews are disabled** to prevent unpoliced preview loads. **Element
+    fullscreen** was disabled for the same reason (fullscreen phishing) until 2026-11-30, when the
+    owner asked for sites' video players' fullscreen to work: it is on (`CONTENT_VIEW_SPEC`,
+    ARCHITECTURE §5n). **[verify]** What WebKit shows a person in element fullscreen in a third-party
+    app: on iPadOS, its own exit control, and whether it still warns when typing starts in
+    fullscreen (Safari's protection against a fake keyboard or address bar); on macOS, how to leave
+    besides Escape. If neither platform shows the site's address, a page can show a convincing fake
+    browser there; an option is a Settings switch (off: no Fullscreen API).
 19. **[verify] User agent.** Resolved 2026-10-29 at your request after Gmail reported "This
     browser is not supported": content views now send Safari's iPad desktop UA
     (`CONTENT_VIEW_SPEC.safari_desktop_user_agent`, version taken from the running OS) and request
@@ -133,7 +138,8 @@ iOS.** The Rust compiles and clippy-checks for `aarch64-apple-ios` against the o
 25. **[gap] Multiple windows / Stage Manager scenes.** Only one scene is supported; Tauri's
     `SceneRequested` is not handled.
 26. **[gap] Background media.** A tab playing audio can be discarded by the budget. WKWebView's
-    `mediaPlaybackState` (iOS 15+) could exempt it.
+    `mediaPlaybackState` (iOS 15+) could exempt it. Since 2026-11-30 leaving a tab pauses its media
+    (ARCHITECTURE §5n), so only media started again in a tab not shown keeps playing there.
 27. **[gap] Storage.** JSON files are capped at 5,000 history entries. Move to SQLite if history
     search becomes a feature. `interactionState` is kept in memory only, so discarded tabs lose
     back/forward history across app restarts.
@@ -1592,3 +1598,43 @@ refuses automated browsers).
 - **[verify] Large clips:** a JPEG over 2 MB is encoded again at 0.6 and 0.4 quality; nothing
   measured on a Retina screen yet.
 
+## Dialogs, fullscreen, media and the Substack pin (2026-11-30)
+
+Checked here: the core's tests (pins, `PauseMedia`, dialog text), clippy `-D warnings` for
+`aarch64-apple-ios` and `aarch64-apple-darwin` (no SDK), and the chrome's dialog UI in Chromium with
+a stand-in for the app (confirm, prompt with default text, alert, a dialog put back on a tab switch
+and shown again with what was typed, Block Dialogs, a dialog the host closed). Not run on Apple
+hardware.
+
+- **[verify] Dialogs on a device:** `alert`, `confirm`, `prompt` from a page and from a cross-origin
+  frame (the heading names the frame's site); the page waits until answered; Return and Escape with
+  a hardware keyboard (on iPadOS the chrome must take the keyboard from the page:
+  `focus_chrome`); typing in a prompt on iPad (software keyboard); a dialog while another tab is in
+  front appears when that tab is chosen; reloading or going Back with a dialog open answers it
+  (WebKit is assumed to wait for the answer before it loads anything else); closing the tab; a
+  `beforeunload` prompt is not covered (WebKit asks through a private delegate method, so pages
+  leave without it, as before).
+- **[decide] Native alerts instead.** The chrome's confirmation keeps the browser's look and its
+  hole keeps the page from drawing over it; a `UIAlertController` / `NSAlert` sheet would be
+  app-modal (no other tab while it is open) and needs native UI code on each platform.
+- **[verify] Element fullscreen on a device:** YouTube's (desktop page) fullscreen button and
+  double-click on iPad and Mac; Vimeo; a site's own player; leaving with the system control and with
+  Escape; turning the iPad in fullscreen (the page is laid out again for its pane afterwards,
+  `fullscreen_ended`); ⌘-shortcuts while in fullscreen (a tab switch ends it). Apple forum reports:
+  on iPadOS 18.0–18.2 `requestFullscreen` sometimes failed for elements other than `<video>` (fixed
+  in 18.3, FB15553776); on macOS 15.2 a paused fullscreen video disappeared in an app whose web view
+  was placed with Auto Layout (the host sets frames, not constraints).
+- **[decide] What leaving a tab pauses.** `pauseAllMediaPlayback` pauses audio as well as video, in
+  every frame, and a picture in picture too. Pausing video only would need a script in every frame
+  of every page (a new injected script, reviewed as C-channels are) and would miss video in closed
+  shadow roots. Also open: whether going back to the tab should resume what was paused (WebKit's
+  `setAllMediaPlaybackSuspended`, which also blocks playing in the background tab meanwhile).
+- **[verify] Substack pin.** Reported: the pin of `substack.com` opened a post read a week before.
+  Cause found in the core: opening a pin returns to its tab as it was left, the tab is saved with
+  the page it showed, and once a pin's tab was on a post every link there opened a new tab, so it
+  could never get back. Fixed by loading the pin's own address when its tab is brought back
+  without a web view on another page. How the tab got to the post is not known (before pins kept
+  their page on 2026-11-24, or a route the guard missed); a page's own navigation right after a
+  click is now caught too. On a device: open the pin after a relaunch; open a post from
+  substack.com/home (a new tab; the pin stays); a pinned site that redirects (`substack.com` →
+  `/home`) is still restored as it was after the budget discards its tab.

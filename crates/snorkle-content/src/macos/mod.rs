@@ -97,7 +97,11 @@ struct View {
 
 impl Drop for View {
     fn drop(&mut self) {
-        WEB_VIEW_TABS.with(|m| m.borrow_mut().remove(&(Retained::as_ptr(&self.web) as usize)));
+        let tab = WEB_VIEW_TABS.with(|m| m.borrow_mut().remove(&(Retained::as_ptr(&self.web) as usize)));
+        // Its page's waiting dialogs are answered (WebKit requires it).
+        if let Some(tab) = tab {
+            crate::webkit::dialogs::dismiss_tab(tab);
+        }
         unsafe {
             for key in KVO_KEYS {
                 self.web.removeObserver_forKeyPath(&self.kvo, &NSString::from_str(key));

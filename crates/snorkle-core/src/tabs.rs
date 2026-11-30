@@ -222,6 +222,12 @@ pub struct Tab {
     pub gesture_ms: Option<u64>,
     /// A pin's tab: when it last sent pages to new tabs (rate limit).
     pub diverted_ms: Vec<u64>,
+    /// A pin's or bookmark's tab (2026-11-30): where the load its item
+    /// started last committed, after any redirect (`substack.com` →
+    /// `substack.com/home`). A pin's tab brought back on another page goes
+    /// to the pin's own page instead (`Browser::restore_if_unloaded`).
+    /// Memory only.
+    pub home: Option<Url>,
     /// The History preview's tab (2026-11-24, `Browser::open_preview`):
     /// never listed, saved, reopened, written to history or made active.
     pub preview: bool,
@@ -330,6 +336,7 @@ impl Tab {
             group: None,
             gesture_ms: None,
             diverted_ms: Vec::new(),
+            home: None,
             preview: false,
         }
     }

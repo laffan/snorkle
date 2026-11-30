@@ -19,6 +19,16 @@
   border-radius: 14px; font-size: 14px;
 }
 .confirm-pop #confirm-text { flex: 1 1 220px; }
+/* A page's alert, confirm or prompt (2026-11-30): who asks, then the
+   page's text with its line breaks, then a prompt's field. */
+.confirm-pop.page-dialog #confirm-text { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.page-dialog .dialog-from { font-weight: 600; overflow-wrap: anywhere; }
+.page-dialog .dialog-message { white-space: pre-line; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.page-dialog .dialog-message:empty { display: none; }
+#confirm-input {
+  flex: 1 1 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field);
+  padding: 7px 10px; font-size: 15px;
+}
 /* Beside the sidebar row it is about (a site's tabs, a saved page),
    pointing at it. Still a hole over the page. */
 .confirm-pop.anchored { position: fixed; z-index: 21; margin: 0 !important; }

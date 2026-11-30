@@ -24,6 +24,7 @@ impl Shared {
             cancelled_downloads: Mutex::default(),
             capped_downloads: Mutex::default(),
             download_starts: Mutex::default(),
+            blocked_dialogs: Mutex::default(),
         })
     }
 

@@ -150,6 +150,12 @@ impl ContentHost {
 
     pub fn answer_frame_download(&mut self, _ask: u64, _allow: bool) {}
 
+    /// No pages, so no dialogs to answer.
+    pub fn answer_page_dialog(&mut self, _ask: u64, _ok: bool, _text: Option<String>) {}
+
+    /// No pages, so no fullscreen.
+    pub fn fullscreen_ended(&mut self, _tab: TabId) {}
+
     pub fn export_file(&mut self, _path: &std::path::Path) -> Result<(), String> {
         Err("Files can be saved on iPadOS and macOS only (this is the desktop preview).".into())
     }

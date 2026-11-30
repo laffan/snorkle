@@ -138,18 +138,22 @@ function closeTabShortcut() {
 // The primary button confirms, Escape cancels. `alt` adds a second
 // action ({ label, run }), which then has the focus (Return). Options:
 // `cancel` (run when dismissed: Cancel, Escape, a click elsewhere),
-// `cancelLabel`, and `anchor` (a function returning the sidebar row the
-// confirmation is about: a site's tabs, a saved page). With an anchor in
-// a sidebar that is showing, it sits just right of the sidebar beside
-// that row (2026-11-15) instead of above the pill.
+// `cancelLabel`, `anchor` (a function returning the sidebar row the
+// confirmation is about: a site's tabs, a saved page) and `dialog` (a
+// page's JavaScript dialog, dialogs.js: put back in its queue, not
+// cancelled, when another confirmation or tab takes its place, and kept
+// open by clicks elsewhere). With an anchor in a sidebar that is showing,
+// it sits just right of the sidebar beside that row (2026-11-15) instead
+// of above the pill.
 function askConfirm(text, ok, tab, run, alt = null, opts = {}) {
-  if (confirmAction) closeConfirm();
+  if (confirmAction) closeConfirm(!confirmAction.dialog);
   confirmAction = {
     tab,
     run: () => { closeConfirm(false); run(); },
     alt: alt && (() => { closeConfirm(false); alt.run(); }),
     cancel: opts.cancel || null,
     anchor: opts.anchor || null,
+    dialog: opts.dialog || null,
   };
   $('confirm-text').textContent = text;
   $('confirm-ok').textContent = ok;
@@ -188,13 +192,18 @@ function placeConfirm() {
 function closeConfirm(dismissed = true) {
   const was = confirmAction;
   confirmAction = null;
+  // A prompt put back in its queue keeps what was typed.
+  if (was && was.dialog && !$('confirm-input').hidden) was.dialog.text = $('confirm-input').value;
   $('confirm-pop').hidden = true;
-  $('confirm-pop').classList.remove('anchored');
+  $('confirm-pop').classList.remove('anchored', 'page-dialog');
   $('confirm-alt').hidden = true;
+  $('confirm-cancel').hidden = false;
+  $('confirm-input').hidden = true;
   syncMenuOpen();
   reportLayout();
   if (dismissed && was && was.cancel) was.cancel();
-  else setTimeout(nextDownloadAsk, 0); // a waiting download prompt comes next
+  // What waits comes next: a frame's download, a page's dialog.
+  setTimeout(() => { nextDownloadAsk(); nextPageDialog(); }, 0);
 }
 
 // Downloads from a frame inside a page wait for the user (2026-11-04):

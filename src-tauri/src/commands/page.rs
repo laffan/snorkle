@@ -274,3 +274,20 @@ pub fn set_text_editing(on: bool) {
     snorkle_content::set_text_editing(on);
     snorkle_content::dispatch_main(|| with_host(|h| h.text_editing_changed()));
 }
+
+// ---- JavaScript dialogs (2026-11-30, C26) --------------------------------------
+
+/// The user's answer to a page's JavaScript dialog (`page_dialog` event,
+/// C26): OK or Cancel, and what was typed in a prompt. Unknown or
+/// dismissed requests are ignored.
+#[tauri::command]
+pub fn answer_page_dialog(ask: u64, ok: bool, text: Option<String>) {
+    snorkle_content::dispatch_main(move || with_host(|h| h.answer_page_dialog(ask, ok, text)));
+}
+
+/// "Block Dialogs" (C26): the tab's page shows no more dialogs until it
+/// commits another page; those it asks for get Cancel at once.
+#[tauri::command]
+pub fn block_page_dialogs(s: S<'_>, tab: u64) {
+    s.blocked_dialogs.lock().unwrap_or_else(|e| e.into_inner()).insert(TabId(tab));
+}

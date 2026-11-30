@@ -44,6 +44,8 @@
     "allow-export-download",
     "allow-share-download",
     "allow-answer-download-prompt",
+    "allow-answer-page-dialog",
+    "allow-block-page-dialogs",
     "allow-toggle-site-adblock",
     "allow-bookmark-tab",
     "allow-move-bookmark",

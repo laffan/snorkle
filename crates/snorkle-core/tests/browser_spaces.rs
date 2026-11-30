@@ -120,6 +120,89 @@ fn single_page_app_links_and_routes() {
 }
 
 #[test]
+fn a_page_s_own_navigation_right_after_a_click_leaves_the_pin() {
+    let mut b = browser(6);
+    let key = "https://substack.example/";
+    let p = pinned(&mut b, key, 1);
+    // A post opened from a button's handler (`location.href = …`).
+    b.on_pin_gesture(p, 10);
+    let (v, out) = b.decide_navigation(p, &u("https://substack.example/p/post"), Frame::Main, NavKind::Other, 11);
+    assert_eq!(v, Verdict::Cancel);
+    let fresh = b.active().unwrap();
+    assert_ne!(fresh, p);
+    assert!(out.iter().any(|e| matches!(e, Effect::CreateView { tab, then: AfterCreate::Load(url), .. } if *tab == fresh && url.as_str() == "https://substack.example/p/post")));
+    // Too late after the click, or a redirect of a load under way: stays.
+    b.activate(p, 20);
+    b.on_pin_gesture(p, 20);
+    let late = 20 + GESTURE_WINDOW_MS + 1;
+    assert_eq!(
+        b.decide_navigation(p, &u("https://substack.example/a"), Frame::Main, NavKind::Other, late).0,
+        Verdict::Allow
+    );
+    b.on_pin_gesture(p, 30);
+    b.on_provisional_start(p);
+    assert_eq!(
+        b.decide_navigation(p, &u("https://substack.example/b"), Frame::Main, NavKind::Other, 31).0,
+        Verdict::Allow
+    );
+    assert_eq!(b.active(), Some(p));
+}
+
+#[test]
+fn a_pin_restored_on_another_page_opens_its_own() {
+    // Reported 2026-11-30: a pin of substack.com kept opening a post read
+    // a week before (its tab was saved there, and every link in the post
+    // opened a new tab, so it could not get back).
+    let key = "https://substack.example/";
+    let bookmark = "https://docs.example/";
+    let tab = |url: &str, launcher: &str| SessionTab {
+        url: url.into(),
+        title: "t".into(),
+        launcher: Some(launcher.into()),
+        ..Default::default()
+    };
+    let session = Session {
+        tabs: vec![tab("https://substack.example/p/old-post", key), tab("https://docs.example/d/2", bookmark)],
+        active: None,
+        ..Default::default()
+    };
+    let mut b = browser(6);
+    b.set_pins([key.to_string()]);
+    b.restore_session_with_start_tab(&session, 0);
+    let (p, out) = b.open_launcher(key, u(key), false, 1);
+    assert!(
+        out.iter().any(|e| matches!(e, Effect::CreateView { tab, then: AfterCreate::Load(url), .. } if *tab == p && url.as_str() == key)),
+        "the pin's own page: {out:?}"
+    );
+    assert_eq!(displayed(&b, p).as_deref(), Some(key));
+    // A bookmark's tab returns as it was left.
+    let (d, out) = b.open_launcher(bookmark, u(bookmark), false, 2);
+    assert!(out.iter().any(|e| matches!(e, Effect::CreateView { tab, then: AfterCreate::Restore { fallback: Some(url) }, .. } if *tab == d && url.as_str() == "https://docs.example/d/2")));
+}
+
+#[test]
+fn a_discarded_pin_on_its_page_is_restored_as_it_was() {
+    let mut b = browser(6);
+    let key = "https://substack.example/";
+    b.set_pins([key.to_string()]);
+    let (p, _) = b.open_launcher(key, u(key), false, 1);
+    // The site sends its pin on to its real address.
+    let (v, _) = b.decide_navigation(p, &u(key), Frame::Main, NavKind::Other, 1);
+    assert_eq!(v, Verdict::Allow);
+    b.on_provisional_start(p);
+    b.on_commit(p, u("https://substack.example/home#top"));
+    b.on_finish(p);
+    let (t, _) = open_and_load(&mut b, "https://a.example/", 2);
+    assert!(b.on_memory_warning().contains(&Effect::DestroyView { tab: p, keep_state: true }));
+    let out = b.activate(p, 3);
+    assert!(
+        out.iter().any(|e| matches!(e, Effect::CreateView { tab, then: AfterCreate::Restore { .. }, .. } if *tab == p)),
+        "its saved state: {out:?}"
+    );
+    let _ = t;
+}
+
+#[test]
 fn a_pin_sends_a_bounded_number_of_pages() {
     let mut b = browser(40);
     let key = "https://pin.example/";

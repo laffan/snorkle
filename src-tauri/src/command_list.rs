@@ -35,6 +35,8 @@ pub const COMMANDS: &[&str] = &[
     "export_download",
     "share_download",
     "answer_download_prompt",
+    "answer_page_dialog",
+    "block_page_dialogs",
     "toggle_site_adblock",
     "bookmark_tab",
     "move_bookmark",

@@ -123,9 +123,11 @@
     <div id="os-banner" class="banner" hidden></div>
     <div id="toast" class="toast" role="status" hidden></div>
     <!-- Confirmations (closing a site's tabs, deleting a saved page, a
-         frame's download), above the pill or beside their sidebar row. -->
+         frame's download, a page's alert / confirm / prompt), above the
+         pill or beside their sidebar row. -->
     <div id="confirm-pop" class="confirm-pop" role="alertdialog" aria-labelledby="confirm-text" hidden>
       <span id="confirm-text"></span>
+      <input id="confirm-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-labelledby="confirm-text" hidden>
       <button id="confirm-cancel" class="pillbtn">Cancel</button>
       <button id="confirm-alt" class="pillbtn" hidden></button>
       <button id="confirm-ok" class="pillbtn primary"></button>

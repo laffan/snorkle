@@ -147,5 +147,31 @@ impl WKWebView {
         #[unsafe(method(scrollView))]
         #[unsafe(method_family = none)]
         pub unsafe fn scrollView(&self) -> Retained<UIScrollView>;
+
+        /// iOS 16+. `@property (nonatomic, readonly) WKFullscreenState
+        /// fullscreenState;` (`NS_ENUM(NSInteger)`: 0 not in fullscreen,
+        /// 1 entering, 2 in, 3 exiting). KVO compliant.
+        #[unsafe(method(fullscreenState))]
+        #[unsafe(method_family = none)]
+        pub unsafe fn fullscreenState(&self) -> isize;
+
+        /// iOS 15+. `- (void)pauseAllMediaPlaybackWithCompletionHandler:
+        /// (void (^_Nullable)(void))completionHandler;`
+        #[unsafe(method(pauseAllMediaPlaybackWithCompletionHandler:))]
+        #[unsafe(method_family = none)]
+        pub unsafe fn pauseAllMediaPlaybackWithCompletionHandler(
+            &self,
+            completion: Option<&block2::DynBlock<dyn Fn()>>,
+        );
+
+        /// iOS 15+. `- (void)closeAllMediaPresentationsWithCompletionHandler:
+        /// (void (^_Nullable)(void))completionHandler;` (picture in picture
+        /// and fullscreen).
+        #[unsafe(method(closeAllMediaPresentationsWithCompletionHandler:))]
+        #[unsafe(method_family = none)]
+        pub unsafe fn closeAllMediaPresentationsWithCompletionHandler(
+            &self,
+            completion: Option<&block2::DynBlock<dyn Fn()>>,
+        );
     );
 }

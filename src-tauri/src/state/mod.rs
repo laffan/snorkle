@@ -115,6 +115,20 @@ pub enum ChromeEvent<'a> {
     /// allows or blocks it (`answer_download_prompt`). `from` is the
     /// download's host (or "" for a file the page made).
     DownloadPrompt { ask: u64, tab: TabId, from: String },
+    /// A page's JavaScript dialog (C26), its text cleaned: the user answers
+    /// it (`answer_page_dialog`). `from` is the asking frame's site ("" for
+    /// a frame without one); `frame` is true for a frame inside the page.
+    PageDialog {
+        ask: u64,
+        tab: TabId,
+        kind: &'static str,
+        from: String,
+        frame: bool,
+        message: String,
+        default: String,
+    },
+    /// A dialog the host dismissed (the tab navigated, its page went).
+    PageDialogClosed(u64),
 }
 
 /// One download, as the chrome lists it (Downloads panel).
@@ -200,4 +214,7 @@ pub struct Shared {
     pub capped_downloads: Mutex<HashSet<u64>>,
     /// When each tab last started downloads (rate limit).
     pub download_starts: Mutex<HashMap<TabId, Vec<Instant>>>,
+    /// Tabs whose page the user stopped from showing more dialogs ("Block
+    /// Dialogs", C26), until it commits another page.
+    pub blocked_dialogs: Mutex<HashSet<TabId>>,
 }

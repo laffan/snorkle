@@ -15,6 +15,7 @@ impl Browser {
             search: input::DEFAULT_SEARCH,
             chrome_overlay: false,
             shown: Vec::new(),
+            watched: Vec::new(),
             splits: Vec::new(),
             shown_ratio: SPLIT_RATIO_DEFAULT,
             adblock_allowed: BTreeSet::new(),
@@ -358,14 +359,23 @@ impl Browser {
             }
             None => return,
         };
-        if let Some(url) = restore {
-            self.ensure_live(
-                id,
-                AfterCreate::Restore { fallback: Some(url.clone()) },
-                Some((url, Source::History)),
-                out,
-            );
+        let Some(url) = restore else { return };
+        // A pin's tab keeps its page (2026-11-30): one saved or discarded
+        // on another page (left there before pins kept their page, or by a
+        // way out the guard missed) goes to the pin's own page, which it
+        // could otherwise never get back to (every link there opens a new
+        // tab). Its saved history and scroll position are not restored.
+        if let Some(pin) = self.pin_page_to_restore(id) {
+            if let Some(t) = self.tab_mut(id) {
+                t.committed_url = Some(pin.clone());
+                t.landing = t.launcher.clone();
+                t.notice = None;
+                t.https = HttpsUpgrade::default();
+            }
+            self.ensure_live(id, AfterCreate::Load(pin.clone()), Some((pin, Source::Typed)), out);
+            return;
         }
+        self.ensure_live(id, AfterCreate::Restore { fallback: Some(url.clone()) }, Some((url, Source::History)), out);
     }
 
     /// The active tab and its split partner are never discarded by the

@@ -22,7 +22,9 @@ fn console_capture_is_the_only_on_demand_channel() {
 #[test]
 fn anti_spoofing_and_popup_settings() {
     assert!(!S.javascript_can_open_windows_automatically);
-    assert!(!S.element_fullscreen, "element fullscreen lets a page hide the address bar");
+    // On at the owner's request (2026-11-30, sites' video players); the
+    // residual spoofing risk is in ARCHITECTURE.md §3 and SECURITY_REVIEW.
+    assert!(S.element_fullscreen, "sites' own video players need the Fullscreen API");
     assert!(!S.allows_link_preview);
     assert!(S.upgrade_known_hosts_to_https);
     assert!(!S.limits_navigations_to_app_bound_domains);

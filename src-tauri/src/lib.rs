@@ -64,6 +64,8 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::export_download,
         commands::share_download,
         commands::answer_download_prompt,
+        commands::answer_page_dialog,
+        commands::block_page_dialogs,
         commands::toggle_site_adblock,
         commands::bookmark_tab,
         commands::move_bookmark,
@@ -308,6 +310,12 @@ fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::
                 "download_prompt",
                 serde_json::json!({ "ask": ask, "tab": tab, "from": from }),
             ),
+            ChromeEvent::PageDialog { ask, tab, kind, from, frame, message, default } => handle.emit_to(
+                CHROME_LABEL,
+                "page_dialog",
+                serde_json::json!({ "ask": ask, "tab": tab, "kind": kind, "from": from, "frame": frame, "message": message, "default": default }),
+            ),
+            ChromeEvent::PageDialogClosed(ask) => handle.emit_to(CHROME_LABEL, "page_dialog_closed", ask),
             ChromeEvent::NotebookPick(tab, report) => {
                 use snorkle_core::notebook::Report;
                 let mut url = None;

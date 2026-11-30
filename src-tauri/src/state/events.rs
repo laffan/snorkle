@@ -91,6 +91,8 @@ impl ContentEvents for Events {
         self.apply(|b| b.on_provisional_start(tab));
     }
     fn commit(&self, tab: TabId, url: Url) {
+        // Another page: its dialogs are not blocked (C26).
+        self.shared.blocked_dialogs.lock().unwrap_or_else(|e| e.into_inner()).remove(&tab);
         timing::first(&self.shared, "first page committed");
         timing::stage(&self.shared, tab, "committed", false);
         self.apply(|b| b.on_commit(tab, url));
@@ -142,10 +144,48 @@ impl ContentEvents for Events {
     fn process_terminated(&self, tab: TabId) {
         self.apply(|b| b.on_process_terminated(tab, now_ms()));
     }
-    fn dialog_suppressed(&self, tab: TabId, origin_host: String) {
-        if self.shared.browser().active() == Some(tab) {
-            let host = snorkle_core::text::sanitize_page_text(&origin_host, 80);
-            self.shared.toast(&format!("{host} tried to show a dialog. Dialogs are not supported yet."));
+    /// A page's JavaScript dialog (C26): its text cleaned, then the chrome
+    /// asks the user; a page the user blocked gets Cancel at once.
+    fn page_dialog(&self, tab: TabId, ask: u64, dialog: snorkle_content::PageDialog) {
+        use snorkle_core::text::{sanitize_dialog_text, MAX_DIALOG_CHARS};
+        let blocked = self.shared.blocked_dialogs.lock().unwrap_or_else(|e| e.into_inner()).contains(&tab);
+        let from =
+            dialog.origin.as_ref().map(|u| snorkle_core::url_display::display(u).registrable).unwrap_or_default();
+        let kind = dialog.kind.name();
+        self.shared.log(
+            console::Level::Info,
+            Some(tab),
+            &format!(
+                "page {kind} from {}{}",
+                if from.is_empty() { "(no site)" } else { &from },
+                if blocked { ": blocked" } else { "" }
+            ),
+        );
+        if blocked {
+            snorkle_content::dispatch_main(move || with_host(|h| h.answer_page_dialog(ask, false, None)));
+            return;
+        }
+        (self.shared.emit)(ChromeEvent::PageDialog {
+            ask,
+            tab,
+            kind,
+            from,
+            frame: !dialog.main_frame,
+            message: sanitize_dialog_text(&dialog.message, MAX_DIALOG_CHARS),
+            default: snorkle_core::text::sanitize_page_text(&dialog.default_text, MAX_DIALOG_CHARS),
+        });
+    }
+    fn page_dialog_closed(&self, ask: u64) {
+        (self.shared.emit)(ChromeEvent::PageDialogClosed(ask));
+    }
+    fn fullscreen(&self, tab: TabId, on: bool) {
+        self.shared.log(
+            console::Level::Info,
+            Some(tab),
+            if on { "page entered fullscreen" } else { "page left fullscreen" },
+        );
+        if !on {
+            snorkle_content::dispatch_main(move || with_host(|h| h.fullscreen_ended(tab)));
         }
     }
     fn key_recorded(&self, key: Option<(String, u8)>) {

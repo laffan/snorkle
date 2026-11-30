@@ -267,8 +267,12 @@ impl Browser {
             }
         }
         // A pin's tab keeps its page (2026-11-24): a link followed there
-        // opens in a new tab instead (`pins.rs`).
-        let pin_link = frame == Frame::Main && !own_load && kind == NavKind::LinkActivated;
+        // opens in a new tab instead (`pins.rs`), and so (2026-11-30) does
+        // a page's own navigation right after a real click or key press
+        // there (a post opened from a button's handler with `location`).
+        let pin_link = frame == Frame::Main
+            && !own_load
+            && (kind == NavKind::LinkActivated || (kind == NavKind::Other && self.pin_script_navigation(id, now)));
         if pin_link && self.is_pin_tab(id) && self.leaves_page(id, url) && self.divert_from_pin(id, url, now, &mut out).is_some() {
             self.sync_visibility(&mut out);
             out.push(Effect::NotifyChrome);

@@ -26,8 +26,10 @@ function render() {
   // Find and confirmations belong to the tab they were opened on.
   if (findOpen && find.tab !== null && find.tab !== state.active) closeFind();
   if (selection && selection.tab !== state.active && !(state.split && (selection.tab === state.split.left || selection.tab === state.split.right))) hideSelection();
-  if (confirmAction && confirmAction.tab !== null && confirmAction.tab !== state.active && confirmAction.tab !== state.sheet) closeConfirm();
+  // (A page's dialog goes back in its queue: it waits for its tab.)
+  if (confirmAction && confirmAction.tab !== null && confirmAction.tab !== state.active && confirmAction.tab !== state.sheet) closeConfirm(!confirmAction.dialog);
   if (confirmAction && confirmAction.anchor) placeConfirm(); // its row may have been drawn again
+  nextPageDialog(); // one the tab now in front has waiting
   notebookTrack();
   clipBackStep();
   syncPreview();

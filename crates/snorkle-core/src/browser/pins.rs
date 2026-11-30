@@ -77,6 +77,28 @@ impl Browser {
         matches!(url.scheme(), "http" | "https") && without_fragment(shown) != without_fragment(url)
     }
 
+    /// A pin's tab about to get a web view again (launch, or after it was
+    /// discarded) whose page is neither the pin's own nor where the pin's
+    /// own load last ended up (`Tab::home`, a redirect), fragments aside:
+    /// the pin's address, to load instead.
+    pub(super) fn pin_page_to_restore(&self, id: TabId) -> Option<Url> {
+        let t = self.tab(id).filter(|t| t.life == Life::Unloaded && self.is_pin_tab(t.id))?;
+        let pin = Url::parse(t.launcher.as_deref()?).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
+        let saved = without_fragment(t.committed_url.as_ref()?);
+        let home = t.home.as_ref().map(without_fragment);
+        (saved != without_fragment(&pin) && home.as_ref() != Some(&saved)).then_some(pin)
+    }
+
+    /// Whether a main-frame navigation the page started by script
+    /// (`NavKind::Other`) is the user leaving a pin's page (2026-11-30): it
+    /// starts right after a real click or key press there, and not while
+    /// another load is under way (a server redirect of that load).
+    pub(super) fn pin_script_navigation(&self, id: TabId, now: u64) -> bool {
+        self.tab(id)
+            .is_some_and(|t| !t.provisional && t.gesture_ms.is_some_and(|g| now.saturating_sub(g) <= GESTURE_WINDOW_MS))
+            && self.is_pin_tab(id)
+    }
+
     /// The pin's page reported a real click or key press (C25).
     pub fn on_pin_gesture(&mut self, id: TabId, now: u64) {
         if self.is_pin_tab(id) {

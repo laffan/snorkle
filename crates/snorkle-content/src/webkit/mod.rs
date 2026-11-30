@@ -5,10 +5,12 @@
 //! from `crate::platform`.
 
 pub mod delegates;
+pub mod dialogs;
 pub mod downloads;
 pub mod http;
 pub mod injection;
 pub mod keychain;
+pub mod media;
 pub mod ocr;
 pub mod passkeys;
 pub mod rules;
