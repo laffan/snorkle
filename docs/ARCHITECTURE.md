@@ -642,19 +642,28 @@ says so). Settings → General → Links to apps → Automatic restores WebKit's
 (`set_open_app_links`, remembered by the chrome and sent at launch). Links with an app's own scheme
 (`googledocs:`) still ask first ("Open App" / "Stay in Browser"), and are blocked without a tap.
 
-**Image menu:** right-click, ⌘-click (not on a linked image) or a 0.5 s press on an image in a
-page offers Copy Image, Share…, Download… and Copy Address (C21). Copy, Share and Download fetch
-the image natively (ephemeral session, no cookies, `image/*` only, ≤ 25 MB): Copy puts it on the
-pasteboard, Share opens the share sheet with it as a file, Download opens the Files export
-picker. iOS's own long-press callout is turned off for images.
+**Image menu:** right-click or ⌘-click (not on a linked image) on an image in a page offers Copy
+Image, Share…, Download… and Copy Address (C21). Copy, Share and Download fetch the image natively
+(ephemeral session, no cookies, `image/*` only, ≤ 25 MB): Copy puts it on the pasteboard, Share
+opens the share sheet with it as a file, Download opens the Files export picker. A long press is
+WebKit's own (2026-12-02, as in Safari): on iPadOS the image lifts and can be dragged to another
+app or onto the notebook (§5i), or WebKit's image menu shows. Until then a 0.5 s press opened this
+menu and iOS's long-press callout was turned off for images, which also kept WebKit from starting
+a drag.
 
 The copy button (beside it, 2026-11-09) puts the page's committed URL on the clipboard. The share
 button (inside the address field, at its right end) opens the system share sheet for the
 page's committed URL, as a popover from the button (so Instapaper and other share extensions
-appear). Selecting text on a page shows a small menu above it, cut out of the page: Google This
-(a new tab), Ask AI (opens the chat with the quote as a draft) and Define (the system
-dictionary). A watcher in the page's client world reports where the selection is (C19); the text
-is read when the menu appears (C20).
+appear). Selecting text on a page shows a small menu above it, cut out of the page (2026-12-02;
+until then Google This, Ask AI and Define): **Copy** (WebKit copies the selection itself, `copy:`
+on the tab's web view, as ⌘C), **Send to Notebook** (a quote with a link to the sentence, as
+⌥-click on a selection) and **Research** (a research session about the selection, §5l). A
+right-click on text selects its sentence (WebKit would select the word) and draws a handle at
+each end of the selection; dragging a handle moves that end. A right-click inside the selection
+keeps it, and a right-click on a link, a field or an image keeps its own menu. A watcher in the
+page's client world reports where the selection is (C19), selects the sentence and draws the
+handles (page DOM in the top layer, real input only); the text is read when the menu appears
+(C20).
 
 ## 5h. Downloads (2026-11-03)
 
@@ -920,7 +929,12 @@ Bringing things in (C23): a constant watcher in every page's client world report
   drag began (the selection, or the image's box) and when it ends; let go on the notebook's
   canvas, it lands where it was dropped as a quote (the selection read with C20) or a clip of that
   box. The drag's own data (the page's HTML, image files) is not used. Text dragged from elsewhere
-  becomes a typed note (a bare web address, a link); images from elsewhere are refused. A drag
+  becomes a typed note (a bare web address, a link). A picture from elsewhere (another app, Files,
+  Photos; 2026-12-02, until then refused) becomes a clip with no page: the chrome reads the file's
+  bytes without decoding them (≤ 15 MB) and the app sniffs its type and size from its header
+  (PNG, JPEG, GIF, WebP, HEIC/AVIF; ≤ 50 megapixels), draws it at most 900 pt wide in a hidden,
+  sandboxed web view, as favicons are drawn, and returns its own JPEG (`notebook_picture`); the
+  first picture of a drop is taken. A drag
   resting on the notebook's button opens it. Tauri's macOS file-drop handler is off for the
   chrome's window (`dragDropEnabled: false`), since it swallows every drag into the chrome; the
   chrome cancels any drop it does not take (outside text fields), so nothing dropped navigates it.
@@ -985,7 +999,7 @@ under it the model, effort and cost line with New Chat (+) and Earlier Chats (an
 takes the panel's place while open), and one close button (until then the chat was a second
 panel under the summary's). The summary is no longer per tab: it follows the tab shown.
 Pressing the AI button on a page that has no summary yet asks for one at once (opened another way,
-Ask AI on a selection or a definition's follow-up, or on another tab, it asks "Summarize
+a definition's follow-up (and, until 2026-12-02, Ask AI on a selection), or on another tab, it asks "Summarize
 “title”?" first); the panel then shows the summary as bullet points, the model and an estimate of
 the cost, and a circular-arrow button to summarize again. When the tab moves to another page (its address without the fragment changes),
 the summary is dropped and the panel asks "Summarize “title”?" with a Summarize button; a reply
@@ -1083,6 +1097,19 @@ the app (the ink as SVG, quotes with their source links, clips, links, typed not
 text; pinned chips under the ink), with the topic and the date above it. Every string is escaped,
 links are the notebook's checked http(s) addresses, and a content security policy allows no scripts
 and no loads but its own `data:` images.
+
+**Research on selected text** (2026-12-02): Research on the selection menu makes a session named
+after the selection (`start_research`; a long selection, over 6 words or 48 characters, is named
+by its first words and "…" for now) without leaving the page, and its row pulses at the sidebar's
+foot while the AI service chosen for Research (Settings → AI → Uses) plans five tabs that explore
+the topic in five different ways (`research_tabs`, `ai::research_request`: an overview, its
+history, how it works, debates… as suits the topic). Each tab is a Google search the app builds
+from the model's query (the model never chooses an address), titled with its angle, unloaded until
+chosen (`send_page`); entering the session shows the first. The model also names the session in
+at most five words, used only for a long selection and only if the session was not renamed
+meanwhile. A toast says when the tabs are ready, with Open. Without an AI service, or if the plan
+fails, the session gets one search for the selection, and the toast says why. Private tabs start
+no sessions.
 
 **Tabs into notebooks**: a tab (or a pin or bookmark) dragged from the sidebar onto the notebook
 shown becomes a link where it is let go; dropped on a research session's row, it becomes a link in

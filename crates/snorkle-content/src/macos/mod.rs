@@ -31,6 +31,7 @@
 //! and the background TTL limit memory.
 
 mod favicon;
+mod picture;
 mod keys;
 mod layout;
 mod pages;
@@ -55,7 +56,7 @@ use objc2_app_kit::{
     NSWorkspace,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSBundle, NSComparisonResult, NSData, NSError, NSKeyValueObservingOptions,
+    NSArray, NSBundle, NSComparisonResult, NSData, NSError, NSKeyValueObservingOptions,
     NSNotification, NSNotificationCenter, NSObjectNSKeyValueObserverRegistration, NSObjectProtocol, NSOperationQueue,
     NSFileManager, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURLRequest, NSURL, NSUUID,
 };

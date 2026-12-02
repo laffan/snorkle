@@ -330,13 +330,40 @@ function dropOnNotebook({ text, files }) {
       return dropped ? { kind: 'text', text: dropped, target: { kind: 'page' } } : null;
     }).catch(() => null);
   }
-  // Not from a page: a link becomes a link, other text a typed note;
-  // pictures from elsewhere are not taken (the chrome decodes no images
-  // it did not make).
+  // Not from a page: a picture becomes a clip (2026-12-02; below), a
+  // link a link, other text a typed note.
+  const picture = (files || []).find((f) => !f.type || /^image\//i.test(f.type));
+  if (picture) return droppedPicture(picture);
   if (/^https?:\/\/\S+$/i.test(dropped)) return Promise.resolve({ kind: 'page', target: { kind: 'page', url: dropped, title: dropped } });
   if (dropped) return Promise.resolve({ kind: 'text', text: dropped, target: { kind: 'page' } });
-  if (files) toast('Images can be dragged in from pages.');
+  if (files) toast('Only pictures and text can be added to the notebook.');
   return Promise.resolve(null);
+}
+
+// A picture dragged in from elsewhere (another app, Files, Photos;
+// 2026-12-02): the chrome decodes no pictures it did not make, so it only
+// reads the file's bytes and hands them to the app, which draws the
+// picture in a sandboxed web view (Rust: `notebook_picture`) and returns
+// its own JPEG, placed as a clip (no page to go back to). The first
+// picture of a drop is taken.
+const PICTURE_MAX_BYTES = 15 * 1024 * 1024;
+function droppedPicture(file) {
+  if (file.size > PICTURE_MAX_BYTES) { toast('This picture is too large for the notebook.'); return Promise.resolve(null); }
+  const slow = setTimeout(() => toast('Adding the picture…'), 600);
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('The picture could not be read.'));
+    r.readAsDataURL(file);
+  })
+    .then((url) => T.core.invoke('notebook_picture', { data: url.slice(url.indexOf(',') + 1) }))
+    .then((clip) => {
+      const target = { kind: 'clip', title: String(file.name || '').slice(0, 200) };
+      clipWords(clip, target);
+      return { kind: 'clip', image: clip.image, target };
+    })
+    .catch((e) => { toast(String(e && e.message ? e.message : e)); return null; })
+    .finally(() => clearTimeout(slow));
 }
 // A drag resting on the notebook's button opens it, to drop into.
 $('notebook-btn').addEventListener('dragenter', (e) => { e.preventDefault(); if (!notebookOpen) setNotebook(true); });

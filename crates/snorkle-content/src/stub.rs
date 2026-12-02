@@ -166,7 +166,12 @@ impl ContentHost {
 
     pub fn share(&mut self, _url: &str, _from: (f64, f64, f64, f64)) {}
 
-    pub fn define(&mut self, _term: &str, _from: (f64, f64, f64, f64)) {}
+    pub fn copy_selection(&mut self, _tab: snorkle_core::tabs::TabId) {}
+
+    /// No pictures are drawn off iOS and macOS.
+    pub fn render_picture(&mut self, _html: String, _size: (f64, f64), done: crate::ThumbDone) {
+        done(None);
+    }
 
     /// No pages render off iOS and macOS.
     pub fn thumbnail(&mut self, _tab: snorkle_core::tabs::TabId, done: crate::ThumbDone) {

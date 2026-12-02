@@ -73,6 +73,30 @@ impl Browser {
         created_ms: u64,
         now: u64,
     ) -> Result<(String, Vec<Effect>), &'static str> {
+        let id = self.add_research(name, created_ms)?;
+        let mut out = Vec::new();
+        let tab = self.alloc_id();
+        let mut t = Tab::new(tab, Profile::Default, now);
+        t.space = Some(id.clone());
+        self.tabs.push(t);
+        self.activate_into(tab, now, &mut out);
+        out.push(Effect::PersistSession(self.session()));
+        out.push(Effect::NotifyChrome);
+        Ok((id, out))
+    }
+
+    /// A new research session about `name` that is not entered and has no
+    /// tabs yet (Research on selected text, 2026-12-02: its planned tabs are
+    /// added with [`Browser::send_page`] while the user stays on the page;
+    /// entering it before then shows an empty tab, as for any session
+    /// without tabs).
+    pub fn new_research_aside(&mut self, name: &str, created_ms: u64) -> Result<(String, Vec<Effect>), &'static str> {
+        let id = self.add_research(name, created_ms)?;
+        Ok((id, vec![Effect::PersistSession(self.session()), Effect::NotifyChrome]))
+    }
+
+    /// Adds a session (a new id made from `created_ms`) to the list.
+    fn add_research(&mut self, name: &str, created_ms: u64) -> Result<String, &'static str> {
         if self.research.len() >= MAX_RESEARCH {
             return Err("There are too many research sessions. Delete one first.");
         }
@@ -85,15 +109,7 @@ impl Browser {
             n += 1;
         };
         self.research.push(Research { id: id.clone(), name: clean_research_name(name), created_ms });
-        let mut out = Vec::new();
-        let tab = self.alloc_id();
-        let mut t = Tab::new(tab, Profile::Default, now);
-        t.space = Some(id.clone());
-        self.tabs.push(t);
-        self.activate_into(tab, now, &mut out);
-        out.push(Effect::PersistSession(self.session()));
-        out.push(Effect::NotifyChrome);
-        Ok((id, out))
+        Ok(id)
     }
 
     pub fn rename_research(&mut self, id: &str, name: &str) -> Vec<Effect> {
@@ -127,7 +143,9 @@ impl Browser {
     }
 
     /// Shows everyday browsing (`None`) or a research session: the tab of
-    /// it used last (a pin's or bookmark's included), or a new empty one.
+    /// it used last (a pin's or bookmark's included; of tabs never shown,
+    /// such as a session's planned tabs, the first in the list), or a new
+    /// empty one.
     pub fn enter_space(&mut self, space: Option<&str>, now: u64) -> Vec<Effect> {
         let mut out = Vec::new();
         if !self.research_exists(space) {
@@ -141,7 +159,7 @@ impl Browser {
             .tabs
             .iter()
             .filter(|t| t.space.as_deref() == space && !t.sheet && t.saved.is_none())
-            .max_by_key(|t| t.last_active_ms)
+            .min_by_key(|t| std::cmp::Reverse(t.last_active_ms))
             .map(|t| t.id);
         match last {
             Some(id) => self.activate_into(id, now, &mut out),

@@ -676,12 +676,13 @@
 
   <!-- Over the text selected on a page (cut out of the page, like the pill). -->
   <div id="sel-pop" class="sel-pop" role="menu" aria-label="Selected text" hidden>
-    <button id="sel-google" role="menuitem">Google This</button>
-    <button id="sel-ask" role="menuitem">Ask AI</button>
-    <button id="sel-define" role="menuitem">Define</button>
+    <button id="sel-copy" role="menuitem">Copy</button>
+    <button id="sel-notebook" role="menuitem">Send to Notebook</button>
+    <button id="sel-research" role="menuitem">Research</button>
   </div>
 
-  <!-- Right-click, ⌘-click or long-press on an image in a page (C21). The
+  <!-- Right-click or ⌘-click on an image in a page (C21; long-press is
+       WebKit's own since 2026-12-02: the image lifts to be dragged). The
        image's address is never shown; it is only fetched for an action. -->
   <div id="img-pop" class="sel-pop" role="menu" aria-label="Image" hidden>
     <button id="img-copy" role="menuitem">Copy Image</button>

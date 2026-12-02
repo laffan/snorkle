@@ -25,6 +25,7 @@
 
 mod bindings;
 mod favicon;
+mod picture;
 mod gestures;
 mod keys;
 mod menu;
@@ -57,7 +58,7 @@ use objc2_quartz_core::{
 use objc2_ui_kit::{
     UIActivityViewController, UIApplication, UIApplicationDidBecomeActiveNotification, UIApplicationDidEnterBackgroundNotification,
     UIApplicationDidReceiveMemoryWarningNotification, UIBezierPath, UIColor, UIControlEvents, UIRectCorner,
-    UIReferenceLibraryViewController, UIRefreshControl, UITapGestureRecognizer, UIView, UIViewAutoresizing,
+    UIRefreshControl, UITapGestureRecognizer, UIView, UIViewAutoresizing,
     UIUserInterfaceStyle, UIViewController, UIDocumentPickerViewController, UIImage, UIPasteboard,
     UIHoverGestureRecognizer,
 };

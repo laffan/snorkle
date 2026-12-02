@@ -469,3 +469,50 @@ fn there_is_only_ever_one_new_tab() {
     b.enter_space(Some(&r), 3);
     assert_eq!(b.space(), Some(r.as_str()));
 }
+
+// ---- research on selected text (2026-12-02) -------------------------------------
+
+#[test]
+fn a_session_made_aside_waits_with_its_planned_tabs() {
+    let mut b = browser(6);
+    let (a, _) = open_and_load(&mut b, "https://a.example/", 0);
+    let (r, out) = b.new_research_aside("  Tide pools ", 10).unwrap();
+    assert!(out.iter().any(|e| matches!(e, Effect::PersistSession(_))));
+    assert_eq!(b.active(), Some(a), "the user stays on the page");
+    assert_eq!(b.space(), None);
+    assert_eq!(b.research().iter().find(|x| x.id == r).unwrap().name, "Tide pools");
+    assert_eq!(b.view().research[0].tabs, 0);
+    // Its planned tabs arrive unloaded, in order.
+    let mut planned = Vec::new();
+    for (i, q) in ["overview", "history", "debate", "examples", "news"].iter().enumerate() {
+        let url = u(&format!("https://www.google.com/search?q=tide+pools+{q}"));
+        let (t, _) = b.send_page(url, q, Some(&r), 11 + i as u64);
+        planned.push(t.unwrap());
+    }
+    assert_eq!(b.active(), Some(a));
+    assert_eq!(b.view().research[0].tabs, 5);
+    // Opening the session shows the first of them.
+    b.enter_space(Some(&r), 20);
+    assert_eq!(b.active(), Some(planned[0]));
+    assert_eq!(b.space(), Some(r.as_str()));
+    // Back and in again: the tab used last.
+    b.activate(planned[2], 21);
+    b.enter_space(None, 22);
+    b.enter_space(Some(&r), 23);
+    assert_eq!(b.active(), Some(planned[2]));
+    // A session entered before its tabs came shows an empty tab.
+    let (r2, _) = b.new_research_aside("Kelp", 24).unwrap();
+    b.enter_space(Some(&r2), 25);
+    assert_eq!(b.space(), Some(r2.as_str()));
+    assert!(b.view().tabs.iter().any(|t| t.space.as_deref() == Some(r2.as_str())));
+}
+
+#[test]
+fn sessions_made_aside_count_towards_the_limit() {
+    let mut b = browser(6);
+    for i in 0..snorkle_core::browser::MAX_RESEARCH {
+        b.new_research_aside("t", i as u64).unwrap();
+    }
+    assert!(b.new_research_aside("one too many", 99).is_err());
+    assert!(b.new_research("one too many", 99, 99).is_err());
+}

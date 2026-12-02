@@ -1638,3 +1638,42 @@ hardware.
   click is now caught too. On a device: open the pin after a relaunch; open a post from
   substack.com/home (a new tab; the pin stays); a pinned site that redirects (`substack.com` →
   `/home`) is still restored as it was after the budget discards its tab.
+
+## Selection menu, Research from a selection, long-press on images (2026-12-02)
+
+- **[verify] Right-click selects a sentence.** Checked in Chromium (Playwright) with the watcher's
+  constant code only: the sentence is selected, the native menu is cancelled, both handles drag,
+  a right-click inside the selection keeps it, links, fields and images keep their own menus.
+  Not checked in WebKit: on macOS WebKit selects the word under the pointer *before* it sends
+  `contextmenu` (the watcher notes whether the press was inside the selection on `mousedown`, and
+  otherwise replaces WebKit's word with the sentence); trackpad two-finger click and ⌃-click on
+  Mac; a pointer's secondary click on iPad (WebKit there may show its own menu instead of sending
+  `contextmenu`); handles over pages with `transform`ed or `zoom`ed content and in split view;
+  Japanese and Chinese sentences (`Intl.Segmenter`).
+- **[verify] Copy.** WebKit's `copy:` sent to the tab's web view from the chrome's menu, while the
+  chrome holds the keyboard: assumed to copy the page's selection on both platforms (as Edit →
+  Copy does); not run.
+- **[verify] Long-press lift and drag on iPadOS.** With the touch timer and
+  `-webkit-touch-callout: none` gone, a long press on an image should lift it (drag to Photos,
+  Notes, Files, or onto the notebook) and show WebKit's image menu, as in Safari. The
+  `-webkit-touch-callout: none` / drag link comes from WebKit's bug tracker and Apple's forums,
+  not from documentation. Also check that a drag from a page onto the notebook still arrives as a
+  clip of the page (the watcher's `dimg` report) rather than as a file.
+- **[verify] Pictures dropped from other apps.** Whether WebKit on iPadOS gives the chrome's
+  `drop` event a `File` for a photo dragged from Photos (and in which format: HEIC or JPEG); the
+  app accepts PNG, JPEG, GIF, WebP, HEIC and AVIF. The sandboxed drawing (`picture.rs`) assumes
+  `didFinishNavigation` comes after the picture has loaded and that `afterScreenUpdates` with
+  `decoding="sync"` paints it before the snapshot; a blank clip would mean a short delay
+  is needed. A very large picture (tens of megapixels) may take a few seconds.
+- **[decide] Research searches use Google**, as "Google This" did; the address bar's search is
+  DuckDuckGo. The tabs could use the address bar's engine instead, or the model could be given a
+  web search tool to pick real pages (its addresses would then need the same checks as any link).
+- **[decide] What Research sends.** The selection (≤ 2,000 characters), the page's title and
+  address go to the AI service chosen for Research. A session made without an AI service gets one
+  search for the selection.
+- **[decide] The selection is not put in the session's notebook.** It could start the notebook
+  as a quote with a link back to the page.
+- **[decide] Menu wording.** The request said "Send to notebook"; the menu says "Send to
+  Notebook", as the app's other menu items are capitalised.
+- **[gap] Removed:** Ask AI on a selection (the chat is still in the summary panel) and Define on
+  a selection (Define on the new-tab page stays).

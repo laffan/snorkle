@@ -1,12 +1,18 @@
-//! SECURITY-REVIEW: the image menu (owner request 2026-11-03): right-click,
-//! ⌘-click or long-press on an image in a page offers Copy Image, Share
-//! Image, Download Image and Copy Image Address.
+//! SECURITY-REVIEW: the image menu (owner request 2026-11-03): right-click
+//! or ⌘-click on an image in a page offers Copy Image, Share Image,
+//! Download Image and Copy Image Address.
 //!
 //! A constant watcher ([`watch_js`]) runs in WebKit's client world, main
 //! frame, and posts `{"img": url, "r": [x, y, w, h], "vw": w}` to the
 //! selection handler (channel C21, sharing C19's client-world handler, so
-//! pages cannot call it). It also makes iOS's own long-press callout skip
-//! images (`-webkit-touch-callout: none` on `img`), so only this menu shows.
+//! pages cannot call it).
+//!
+//! Long-press is WebKit's own again (owner request 2026-12-02, as in
+//! Safari: the image lifts and can be dragged to other apps, or to the
+//! notebook). Until then the watcher opened this menu after a 0.5 s press
+//! and turned off iOS's long-press callout on images
+//! (`-webkit-touch-callout: none`), which also stops WebKit from starting
+//! a drag on them.
 //!
 //! Security assumptions:
 //! - The report is page-influenced (the page decides what is under the
@@ -30,31 +36,24 @@ pub const MAX_REPORT: usize = 5000;
 pub const MAX_IMAGE_BYTES: usize = 25 * 1024 * 1024;
 
 /// Watches for an image menu request: `contextmenu` (right-click or a
-/// trackpad's secondary click), ⌘-click on an image that is not inside a
-/// link (⌘-click on a link opens it in a background tab), and a 0.5 s
-/// one-finger press that does not move. The image is the `<img>` under the
-/// point, also beneath overlays (`elementsFromPoint`); its `currentSrc`
-/// must be http(s). Constant code, main frame, document end.
+/// trackpad's secondary click) and ⌘-click on an image that is not inside
+/// a link (⌘-click on a link opens it in a background tab). The image is
+/// the `<img>` under the point, also beneath overlays
+/// (`elementsFromPoint`); its `currentSrc` must be http(s). A press, a
+/// scroll or a drag starting closes the menu. Constant code, main frame,
+/// document end.
 pub fn watch_js() -> String {
     format!(
         r#"(function(){{var w=window.webkit,h=w&&w.messageHandlers&&w.messageHandlers.{HANDLER_NAME};
 if(!h||window.__snorkleImg)return;window.__snorkleImg=1;
-var st=document.createElement('style');st.textContent='img{{-webkit-touch-callout:none!important}}';(document.head||document.documentElement).appendChild(st);
 function at(x,y,t){{var e=t&&t.closest?t.closest('img'):null;if(!e&&document.elementsFromPoint){{var l=document.elementsFromPoint(x,y);for(var i=0;i<l.length&&i<12;i++){{if(l[i].tagName==='IMG'){{e=l[i];break;}}}}}}
 if(!e)return null;var u=e.currentSrc||e.src||'';return /^https?:/i.test(u)?[e,u]:null;}}
 var shown=false;function hide(){{if(shown){{shown=false;h.postMessage('{{"img":null}}');}}}}
-document.addEventListener('pointerdown',hide,{{passive:true,capture:true}});window.addEventListener('scroll',hide,{{passive:true,capture:true}});
+document.addEventListener('pointerdown',hide,{{passive:true,capture:true}});window.addEventListener('scroll',hide,{{passive:true,capture:true}});document.addEventListener('dragstart',hide,{{passive:true,capture:true}});
 function post(x,y,u){{shown=true;var v=window.visualViewport,ox=v?v.offsetLeft:0,oy=v?v.offsetTop:0;
 h.postMessage(JSON.stringify({{img:u.slice(0,4096),r:[Math.round(x-ox),Math.round(y-oy),1,1],vw:Math.round(v?v.width:innerWidth)}}));}}
 document.addEventListener('contextmenu',function(e){{var f=at(e.clientX,e.clientY,e.target);if(!f)return;e.preventDefault();post(e.clientX,e.clientY,f[1]);}},true);
-document.addEventListener('click',function(e){{if(!e.metaKey)return;var f=at(e.clientX,e.clientY,e.target);if(!f||f[0].closest('a[href]'))return;e.preventDefault();e.stopPropagation();post(e.clientX,e.clientY,f[1]);}},true);
-var p=null,fired=false;
-document.addEventListener('touchstart',function(e){{fired=false;if(e.touches.length!==1){{p=null;return;}}var t=e.touches[0],f=at(t.clientX,t.clientY,e.target);if(!f){{p=null;return;}}
-var x=t.clientX,y=t.clientY;p={{x:x,y:y,timer:setTimeout(function(){{p=null;fired=true;post(x,y,f[1]);}},500)}};}},{{passive:true,capture:true}});
-function stop(){{if(p){{clearTimeout(p.timer);p=null;}}}}
-document.addEventListener('touchmove',function(e){{if(!p)return;var t=e.touches[0];if(!t||Math.abs(t.clientX-p.x)>10||Math.abs(t.clientY-p.y)>10)stop();}},{{passive:true,capture:true}});
-document.addEventListener('touchend',function(e){{stop();if(fired){{fired=false;if(e.cancelable)e.preventDefault();}}}},{{capture:true}});
-document.addEventListener('touchcancel',stop,{{passive:true,capture:true}});}})();"#
+document.addEventListener('click',function(e){{if(!e.metaKey)return;var f=at(e.clientX,e.clientY,e.target);if(!f||f[0].closest('a[href]'))return;e.preventDefault();e.stopPropagation();post(e.clientX,e.clientY,f[1]);}},true);}})();"#
     )
 }
 
@@ -166,7 +165,9 @@ mod tests {
         assert!(is_image_report(r#"{"img":"x"}"#) && !is_image_report(r#"{"r":[1,2,3,4],"vw":1}"#));
         assert!(is_hide_report(r#"{"img":null}"#) && parse_report(r#"{"img":null}"#).is_none());
         let js = watch_js();
-        assert!(js.contains(&format!("messageHandlers.{HANDLER_NAME}")) && js.contains("-webkit-touch-callout:none"));
+        assert!(js.contains(&format!("messageHandlers.{HANDLER_NAME}")));
+        // Long-press is WebKit's own (lift and drag, 2026-12-02).
+        assert!(!js.contains("touch-callout") && !js.contains("touchstart") && js.contains("'dragstart',hide"));
     }
 
     #[test]

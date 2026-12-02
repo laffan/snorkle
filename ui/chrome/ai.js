@@ -48,9 +48,9 @@ function summaryShown() {
 
 // The AI sidebar: the summary of the page above the chat about it.
 // Pressing its button is the request for a summary: a page without one
-// gets one at once. Opened otherwise (Ask AI on a selection, a
-// definition's follow-up, ⌘⇧\) or on another tab, the summary waits for
-// its Summarize button.
+// gets one at once. Opened otherwise (a definition's follow-up, ⌘⇧\;
+// Ask AI on a selection until 2026-12-02) or on another tab, the summary
+// waits for its Summarize button.
 function setAi(open, summarizeNow = false) {
   setChat(open);
   const t = activeTab();

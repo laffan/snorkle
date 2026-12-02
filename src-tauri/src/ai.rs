@@ -497,3 +497,88 @@ pub async fn ai_write_script(
     let (status, body) = send(&s, provider, Some(&model), &format!("write script for {domain} ({model})"), req).await?;
     ai::parse_script_reply(provider, status, &body)
 }
+
+/// What `research_tabs` did: the tabs added to the session, its name now,
+/// and why the AI's plan was not used (one search for the selection was
+/// added instead).
+#[derive(Serialize)]
+pub struct ResearchDone {
+    tabs: usize,
+    name: String,
+    error: Option<String>,
+}
+
+/// Research on selected text (2026-12-02), after `start_research`: the
+/// model plans five ways to explore `text` (the selection in non-private
+/// tab `tab`, whose title and committed address come from the core) and
+/// each becomes a tab of session `space`: a search the app builds
+/// ([`ai::research_search_url`]), not loaded until chosen. With
+/// `provisional` (the name a long selection gave the session) the session
+/// takes the model's short name, unless it was renamed meanwhile. Without
+/// a service (`provider`/`model` `None`), or when the request or its reply
+/// fails, the session gets one search for the selection.
+#[tauri::command]
+pub async fn research_tabs(
+    s: S<'_>,
+    space: String,
+    tab: u64,
+    text: String,
+    provider: Option<Provider>,
+    model: Option<String>,
+    provisional: Option<String>,
+) -> Result<ResearchDone, String> {
+    if !snorkle_core::browser::valid_research_id(&space) {
+        return Err("That research session is gone.".into());
+    }
+    let text = snorkle_core::selection::clean_text(&text).ok_or("Select some text to research.")?;
+    let (title, url) = {
+        let b = s.browser();
+        let t = b.tab(snorkle_core::tabs::TabId(tab));
+        if t.is_some_and(|t| t.is_private()) {
+            return Err("Private tabs don’t start research sessions.".into());
+        }
+        let url = t.and_then(|t| t.committed_url.as_ref()).map(|u| u.to_string()).unwrap_or_default();
+        (t.map(|t| t.title.clone()).unwrap_or_default(), url)
+    };
+    let plan = match (provider, model) {
+        (Some(p), Some(model)) => research_plan(&s, p, &model, &text, &title, &url).await,
+        _ => Err("Add an AI service in Settings → AI to plan research tabs.".to_string()),
+    };
+    let (angles, short, error) = match plan {
+        Ok(plan) => (plan.angles, plan.name, None),
+        Err(e) => {
+            let one = ai::ResearchAngle { title: ai::selection_name(&text), query: text.clone() };
+            (vec![one], String::new(), Some(e))
+        }
+    };
+    let mut tabs = 0;
+    for a in &angles {
+        let Some(page) = ai::research_search_url(&a.query) else { continue };
+        let (id, effects) = s.browser().send_page(page, &a.title, Some(&space), crate::state::now_ms());
+        s.run(effects);
+        tabs += usize::from(id.is_some());
+    }
+    let current = || s.browser().research().iter().find(|r| r.id == space).map(|r| r.name.clone());
+    if let (Some(was), false) = (provisional, short.is_empty()) {
+        if current().as_deref() == Some(was.as_str()) {
+            let effects = s.browser().rename_research(&space, &short);
+            s.run(effects);
+        }
+    }
+    let name = current().ok_or("That research session is gone.")?;
+    Ok(ResearchDone { tabs, name, error })
+}
+
+async fn research_plan(
+    s: &S<'_>,
+    p: Provider,
+    model: &str,
+    text: &str,
+    title: &str,
+    url: &str,
+) -> Result<ai::ResearchPlan, String> {
+    let key = key(p)?;
+    let req = ai::research_request(p, &key, model, text, title, url)?;
+    let (status, body) = send(s, p, Some(model), &format!("research plan ({model})"), req).await?;
+    ai::parse_research(p, status, &body)
+}

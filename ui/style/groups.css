@@ -46,6 +46,9 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .rs-row > .open svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--muted); }
 .rs-row .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rs-row .rs-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A session made from selected text while its tabs are planned (2026-12-02). */
+.rs-row.planning > .open svg, .rs-row.planning .rs-count { animation: rs-planning 1.2s ease-in-out infinite; }
+@keyframes rs-planning { 50% { opacity: .3; } }
 .rs-row:focus-within > .row-actions { opacity: 1; pointer-events: auto; }
 @media (any-hover: hover) { .rs-row:hover > .row-actions { opacity: 1; pointer-events: auto; } }
 

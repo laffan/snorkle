@@ -103,14 +103,12 @@ pub async fn read_selection(tab: u64) -> Result<Option<String>, String> {
     Ok(text.ok().flatten().and_then(|t| snorkle_core::selection::clean_text(&t)))
 }
 
-/// The system dictionary for `term` (selected text), as a popover at `x`…`h`.
+/// Copy on the selection menu (2026-12-02): WebKit copies the page's
+/// selection itself (`copy:` on the tab's web view), as ⌘C does, so the
+/// app reads nothing and the clipboard gets what WebKit puts there.
 #[tauri::command]
-pub fn define_term(term: String, x: f64, y: f64, w: f64, h: f64) {
-    let term = snorkle_core::text::sanitize_page_text(&term, 100);
-    if term.is_empty() {
-        return;
-    }
-    snorkle_content::dispatch_main(move || with_host(|host| host.define(&term, (x, y, w, h))));
+pub fn copy_selection(tab: u64) {
+    snorkle_content::dispatch_main(move || with_host(|h| h.copy_selection(TabId(tab))));
 }
 
 /// A keyboard shortcut for the settings editor.

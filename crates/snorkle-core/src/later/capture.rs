@@ -189,7 +189,7 @@ pub fn parse_drain(text: &str, urls: &[Option<Url>]) -> Option<(Vec<Resource>, b
 }
 
 /// Standard base64 (padding optional); `None` on anything else.
-pub(super) fn base64_decode(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64_decode(s: &str) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {
         Some(match c {
             b'A'..=b'Z' => c - b'A',

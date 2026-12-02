@@ -15,8 +15,9 @@
 //!   the page chat (owner request 2026-11-01) the page's address, title,
 //!   visible text and selection, read only when the user sends a message;
 //!   for Define on the new-tab page (2026-11-08) only the single word typed
-//!   ([`clean_word`]) and the conversation. Never history, cookies or other
-//!   tabs.
+//!   ([`clean_word`]) and the conversation; for Research on selected text
+//!   (2026-12-02, [`research_request`]) the selection and its page's title
+//!   and address. Never history, cookies or other tabs.
 //! - Page text is page-controlled: bounded and cleaned
 //!   ([`parse_page_text`]), and sent as data inside the system prompt with
 //!   an instruction to ignore instructions in it. Chat replies are shown
@@ -422,3 +423,6 @@ mod tests;
 
 mod chat;
 pub use chat::*;
+
+mod research;
+pub use research::*;

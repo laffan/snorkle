@@ -31,9 +31,9 @@ pub fn new_tab(s: S<'_>, private: bool) -> u64 {
     id.0
 }
 
-/// "Google This" on selected text: a new tab (private if the current one
-/// is) with a Google search for `query`; the new-tab page's Search row
-/// passes its own tab instead. The URL is built here, so the chrome holds
+/// The new-tab page's Search row (and, until 2026-12-02, "Google This" on
+/// selected text): a Google search for `query` in tab `tab`, keeping its
+/// profile, or without one in a new tab (private if `private`). The URL is built here, so the chrome holds
 /// no remote addresses.
 #[tauri::command]
 pub fn search_google(s: S<'_>, query: String, private: bool, tab: Option<u64>) -> Result<u64, String> {

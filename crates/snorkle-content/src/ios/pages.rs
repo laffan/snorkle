@@ -435,19 +435,13 @@ impl ContentHost {
         }
     }
 
-    /// The system dictionary ("Define") for `term`.
-    pub fn define(&mut self, term: &str, from: (f64, f64, f64, f64)) {
-        let from = rect(from);
-        let Some(top) = self.top_controller() else { return };
-        let vc = UIReferenceLibraryViewController::initWithTerm(
-            UIReferenceLibraryViewController::alloc(self.mtm),
-            &NSString::from_str(term),
-        );
-        if let Some(pop) = vc.popoverPresentationController() {
-            pop.setSourceView(Some(&self.root));
-            pop.setSourceRect(from);
+    /// Copy on the selection menu: the web view's own `copy:` (as ⌘C), so
+    /// WebKit puts the page's selection on the pasteboard.
+    pub fn copy_selection(&mut self, tab: TabId) {
+        let Some(v) = self.views.get(&tab) else { return };
+        if v.web.respondsToSelector(sel!(copy:)) {
+            let _: () = unsafe { msg_send![&*v.web, copy: std::ptr::null_mut::<AnyObject>()] };
         }
-        top.presentViewController_animated_completion(&vc, true, None);
     }
 
     /// Reads the selected text of `tab`'s page (C20; `selection::TEXT_JS`).
@@ -526,6 +520,14 @@ impl ContentHost {
     /// `favicon.rs`). `done` runs on the main thread.
     pub fn fetch_favicon(&mut self, host: String, done: crate::FaviconDone) {
         favicon::fetch(self.mtm, &self.root, host, done);
+    }
+
+    /// A picture dropped on the notebook (2026-12-02): the core's page
+    /// for it (`notebook::picture_document`) drawn `size` points large in
+    /// a sandboxed, throwaway web view (see `picture.rs`) and returned as
+    /// JPEG. `done` runs on the main thread.
+    pub fn render_picture(&mut self, html: String, size: (f64, f64), done: crate::ThumbDone) {
+        picture::render(&self.root, html, size, done);
     }
 
     /// Deletes one kind of website data from every profile's store.

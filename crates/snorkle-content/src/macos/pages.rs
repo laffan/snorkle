@@ -397,11 +397,13 @@ impl ContentHost {
         self.show_sharing(Retained::into_super(Retained::into_super(nsurl)), from);
     }
 
-    /// The system dictionary ("Look Up") for `term`, at the selection.
-    pub fn define(&mut self, term: &str, from: (f64, f64, f64, f64)) {
-        let r = rect(from).ns(self.height());
-        let text = NSAttributedString::from_nsstring(&NSString::from_str(term));
-        self.root.showDefinitionForAttributedString_atPoint(Some(&text), NSPoint::new(r.origin.x, r.origin.y));
+    /// Copy on the selection menu: the web view's own `copy:` (as ⌘C), so
+    /// WebKit puts the page's selection on the pasteboard.
+    pub fn copy_selection(&mut self, tab: TabId) {
+        let Some(v) = self.views.get(&tab) else { return };
+        if v.web.respondsToSelector(sel!(copy:)) {
+            let _: () = unsafe { msg_send![&*v.web, copy: std::ptr::null_mut::<AnyObject>()] };
+        }
     }
 
     pub fn read_selection(&mut self, tab: TabId, done: crate::TextDone) {
@@ -473,6 +475,14 @@ impl ContentHost {
 
     pub fn fetch_favicon(&mut self, host: String, done: crate::FaviconDone) {
         favicon::fetch(self.mtm, &self.root, host, done);
+    }
+
+    /// A picture dropped on the notebook (2026-12-02): the core's page
+    /// for it (`notebook::picture_document`) drawn `size` points large in
+    /// a sandboxed, throwaway web view (see `picture.rs`) and returned as
+    /// JPEG. `done` runs on the main thread.
+    pub fn render_picture(&mut self, html: String, size: (f64, f64), done: crate::ThumbDone) {
+        picture::render(&self.root, html, size, done);
     }
 
     pub fn clear_data(&mut self, kind: DataKind) {

@@ -171,7 +171,8 @@ const AI_DEFAULT_MODEL = { anthropic: 'claude-opus-5-5', openai: '' };
 const AI_LABEL = { anthropic: 'Anthropic', openai: 'OpenAI' };
 const AI_USES = [
   { id: 'scripts', label: 'Site script helper', note: 'Drafts CSS and JavaScript in Site Scripts.' },
-  { id: 'ask', label: 'Ask Selection', note: 'The page chat and “Ask AI” on selected text.' },
+  { id: 'ask', label: 'Page Chat', note: 'The chat about the page shown.' },
+  { id: 'research', label: 'Research', note: 'Plans the five tabs of a research session started from selected text.' },
   { id: 'summary', label: 'Summary View', note: 'Summarizes the page in the summary view.' },
 ];
 let aiConfigured = { anthropic: false, openai: false };

@@ -62,7 +62,7 @@ impl WKWebView {
     extern_methods!(
         #[unsafe(method(loadHTMLString:baseURL:))]
         #[unsafe(method_family = none)]
-        unsafe fn loadHTMLString_baseURL(
+        pub(super) unsafe fn loadHTMLString_baseURL(
             &self,
             html: &NSString,
             base: Option<&NSURL>,

@@ -56,9 +56,14 @@ use crate::selection::{SelectionRect, HANDLER_NAME};
 use crate::text::sanitize_page_text;
 
 mod export;
+mod picture;
 mod region;
 pub use export::{add_page, export_html};
 use region::{clip_box, clip_links};
+pub use picture::{
+    decode_dropped, document as picture_document, fit as picture_fit, sniff as sniff_picture, Picture, MAX_PICTURE_BYTES,
+    MAX_PICTURE_PIXELS, PICTURE_MAX_HEIGHT, PICTURE_MAX_WIDTH,
+};
 pub use region::{back_js, parse_region, region_text_js, ClipLink, Region};
 
 /// Largest report accepted, in bytes (a link report carries its address).

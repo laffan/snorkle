@@ -3,7 +3,8 @@
 // its own tabs) and its own notebook, shown open by default. Its topic
 // heads the tab list beside a back button to everyday browsing; pointing
 // at the topic offers Rename. Every session is a row at the foot of the
-// sidebar, above its buttons. The book at the sidebar's foot makes one. Each
+// sidebar, above its buttons. The book at the sidebar's foot makes one, as
+// does Research on selected text (2026-12-02, below). Each
 // session has a menu (≡ on its row while pointed at, and right of its
 // topic): Export Notebook, Send Tabs to Main, Delete.
 'use strict';
@@ -13,6 +14,8 @@ let researchShown = null;
 // A session just made: its topic is ready to be typed once it shows.
 let researchRenamePending = null;
 let researchListKey = '';
+// Sessions made from selected text whose tabs are being planned.
+const researchPlanning = new Set();
 
 function researchById(id) {
   return ((state && state.research) || []).find((r) => r.id === id) || null;
@@ -100,13 +103,14 @@ function renameResearch() {
 function renderResearchList(space) {
   const list = $('research-list');
   const all = (state && state.research) || [];
-  const key = JSON.stringify([space, all]);
+  const key = JSON.stringify([space, all, [...researchPlanning]]);
   if (key === researchListKey) return;
   researchListKey = key;
   list.replaceChildren();
   list.hidden = !all.length;
   for (const r of all) {
-    const row = el('div', 'rs-row' + (r.id === space ? ' active' : ''));
+    const planning = researchPlanning.has(r.id);
+    const row = el('div', 'rs-row' + (r.id === space ? ' active' : '') + (planning ? ' planning' : ''));
     row.dataset.space = r.id;
     row.setAttribute('role', 'tab');
     row.setAttribute('aria-selected', String(r.id === space));
@@ -114,7 +118,7 @@ function renderResearchList(space) {
     open.appendChild(svgIcon('M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20'));
     open.appendChild(el('span', 't', r.name));
     open.appendChild(el('span', 'rs-count', String(r.tabs)));
-    open.title = `${r.name}: ${r.tabs === 1 ? '1 tab' : `${r.tabs} tabs`}`;
+    open.title = `${r.name}: ${planning ? 'planning its tabs…' : r.tabs === 1 ? '1 tab' : `${r.tabs} tabs`}`;
     open.addEventListener('click', () => invoke('enter_research', { space: r.id === space ? null : r.id }));
     const acts = el('span', 'row-actions');
     acts.appendChild(researchMenuButton(() => r, row));
@@ -220,6 +224,39 @@ async function sendResearchTabsHome(r) {
   } catch (e) {
     toast(String(e));
   }
+}
+
+// Research on selected text (owner request 2026-12-02; the selection
+// menu, selection.js): a new session named after the selection, made
+// without leaving the page. The AI service chosen for Research (Settings
+// → AI → Uses) plans five tabs that explore the topic in five ways, each
+// a search the app makes; they wait in the session, loaded when chosen,
+// the first shown when it is opened. A long selection's session gets a
+// short name from the AI too (unless renamed meanwhile). Its row pulses
+// until the tabs are in. Without a service, or when planning fails, the
+// session gets one search for the selection.
+function researchSelection(tab, text) {
+  T.core.invoke('start_research', { tab, text }).then((start) => {
+    researchPlanning.add(start.id);
+    renderResearchList(state && state.space);
+    const ai = useChoice('research');
+    if (ai) toast(`Planning research on “${start.name}”…`);
+    const open = { label: 'Open', run: () => invoke('enter_research', { space: start.id }) };
+    return T.core.invoke('research_tabs', {
+      space: start.id,
+      tab,
+      text,
+      provider: ai ? ai.p : null,
+      model: ai ? ai.id : null,
+      provisional: start.provisional ? start.name : null,
+    }).then((done) => {
+      if (done.error) toast(`“${done.name}” has one search for now. ${done.error}`, open);
+      else toast(`“${done.name}” is ready: ${done.tabs === 1 ? '1 tab' : `${done.tabs} tabs`}.`, open);
+    }).finally(() => {
+      researchPlanning.delete(start.id);
+      renderResearchList(state && state.space);
+    });
+  }).catch((e) => toast(String(e)));
 }
 
 // The book at the sidebar's foot (2026-11-24; it was a menu item).

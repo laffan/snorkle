@@ -238,6 +238,57 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
     .map_err(|_| "This part of the page can't be clipped.".to_string())?
 }
 
+/// A picture dragged onto the notebook from elsewhere (2026-12-02;
+/// `snorkle_core::notebook::picture`): `data` is the file's bytes in
+/// base64, as the chrome read them (it never decodes them). Its type and
+/// size come from its header; it is drawn in a sandboxed, throwaway web
+/// view and comes back as a clip whose picture is the app's own JPEG (no
+/// page, no text; the words in it are read later, as a clip's are:
+/// [`notebook_clip_words`]).
+#[tauri::command]
+pub async fn notebook_picture(s: S<'_>, data: String) -> Result<Clip, String> {
+    let shared = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = notebook::decode_dropped(&data)?;
+        drop(data);
+        let p = notebook::sniff_picture(&bytes)?;
+        let (w, h) = notebook::picture_fit(&p);
+        let html = notebook::picture_document(&p, &bytes, w, h);
+        drop(bytes);
+        let (tx, rx) = mpsc::channel();
+        snorkle_content::dispatch_main(move || {
+            let tx2 = tx.clone();
+            let mut ran = false;
+            with_host(|host| {
+                ran = true;
+                host.render_picture(html, (w, h), Box::new(move |jpeg| drop(tx.send(jpeg))));
+            });
+            if !ran {
+                let _ = tx2.send(None);
+            }
+        });
+        let Some(jpeg) = wait(rx, Duration::from_secs(30))
+            .flatten()
+            .filter(|j| j.starts_with(&[0xFF, 0xD8, 0xFF]) && j.len() <= snorkle_content::CLIP_MAX_BYTES)
+        else {
+            shared.log(Level::Warn, None, &format!("notebook picture: {} {}x{} was not drawn", p.mime, p.width, p.height));
+            return Err("This picture can't be added to the notebook.".to_string());
+        };
+        let msg = format!("notebook picture: {} {}x{}, drawn {w}x{h}, {} bytes", p.mime, p.width, p.height, jpeg.len());
+        shared.log(Level::Debug, None, &msg);
+        let image = snorkle_core::storage::data_url("image/jpeg", &jpeg);
+        let words = WORDS_NEXT.fetch_add(1, Ordering::Relaxed);
+        if let Ok(mut q) = WORDS_PENDING.lock() {
+            q.push((words, jpeg, String::new()));
+            let extra = q.len().saturating_sub(WORDS_KEPT);
+            q.drain(..extra);
+        }
+        Ok(Clip { image, text: String::new(), words, links: Vec::new(), at: None })
+    })
+    .await
+    .map_err(|_| "This picture can't be added to the notebook.".to_string())?
+}
+
 /// The clip's text with the words on-device recognition reads in its
 /// picture added (lines the page's text does not already have: text drawn
 /// in images, canvases, video), cleaned and capped; `None` when it adds

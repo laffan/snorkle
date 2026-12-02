@@ -30,6 +30,33 @@ pub fn new_research(s: S<'_>, name: String) -> Result<String, String> {
     Ok(id)
 }
 
+/// What `start_research` made: the session's id and name, and whether the
+/// name stands in for the short one the AI is asked for (a long
+/// selection).
+#[derive(Serialize)]
+pub struct ResearchStart {
+    id: String,
+    name: String,
+    provisional: bool,
+}
+
+/// Research on selected text (2026-12-02): a new session named after the
+/// selection (`text`, read with C20 and cleaned again here), made without
+/// leaving the page; `research_tabs` then fills it. Refused for private
+/// tabs, whose text never reaches a stored session.
+#[tauri::command]
+pub fn start_research(s: S<'_>, tab: u64, text: String) -> Result<ResearchStart, String> {
+    let text = snorkle_core::selection::clean_text(&text).ok_or("Select some text to research.")?;
+    if s.browser().tab(TabId(tab)).ok_or("That tab is gone.")?.is_private() {
+        return Err("Private tabs don’t start research sessions.".into());
+    }
+    let provisional = snorkle_core::ai::needs_short_name(&text);
+    let (id, effects) = s.browser().new_research_aside(&snorkle_core::ai::selection_name(&text), wall_ms())?;
+    s.run(effects);
+    let name = s.browser().research().iter().find(|r| r.id == id).map(|r| r.name.clone()).unwrap_or_default();
+    Ok(ResearchStart { id, name, provisional })
+}
+
 /// Shows everyday browsing (`None`) or a research session.
 #[tauri::command]
 pub fn enter_research(s: S<'_>, space: Option<String>) -> Result<(), String> {

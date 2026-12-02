@@ -79,7 +79,9 @@ fn args(cmd: &str) -> serde_json::Value {
         "image_action" => {
             json!({ "url": "https://example.com/a.png", "action": "copy", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0 })
         }
-        "define_term" => json!({ "term": "x", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0 }),
+        "notebook_picture" => json!({ "data": "iVBORw0KGgo=" }),
+        "start_research" => json!({ "tab": 1, "text": "x" }),
+        "research_tabs" => json!({ "space": "r1", "tab": 1, "text": "x", "provider": null, "model": null, "provisional": null }),
         "set_shortcuts" => json!({ "bindings": [], "suspend": false }),
         "search_google" => json!({ "query": "x", "private": false }),
         "focus_chrome" | "get_shortcuts" => json!({}),

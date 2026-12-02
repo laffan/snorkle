@@ -6,6 +6,10 @@
 // A watcher in the page reports where the selection is (C19); a small
 // menu floats above it (cut out of the page, like the pill). Its text is
 // read when the menu appears (C20) and used only by the chosen action.
+// Since 2026-12-02 the menu is Copy (WebKit's own copy of the selection),
+// Send to Notebook (a quote) and Research (a research session about it,
+// research.js); a right-click on text selects its sentence, with handles
+// to resize it (selection.rs).
 
 let selectionGeneration = 0;
 let selection = null; // { tab, text }
@@ -69,34 +73,34 @@ T.event.listen('selection', (e) => {
     if (generation !== selectionGeneration) return;
     if (!text || !text.trim()) { hideSelection(); return; }
     selection = { tab, text };
-    const ask = useChoice('ask');
-    $('sel-ask').textContent = ask ? `Ask ${ask.name}` : 'Ask AI';
     showSelection(tab, rect);
   }).catch(() => { if (generation === selectionGeneration) hideSelection(); });
 });
 
-$('sel-google').addEventListener('click', () => {
-  if (!selection) return;
-  const q = selection.text.replace(/\s+/g, ' ').trim().slice(0, 300);
-  hideSelection();
-  invoke('search_google', { query: q, private: !!(activeTab() && activeTab().private) });
+// The menu's action takes the selection; the page keeps it (and its
+// handles).
+function takeSelection() {
+  const s = selection;
+  if (s) hideSelection();
+  return s;
+}
+$('sel-copy').addEventListener('click', () => {
+  const s = takeSelection();
+  if (!s) return;
+  T.core.invoke('copy_selection', { tab: s.tab }).then(() => toast('Copied.')).catch((e) => toast(String(e)));
 });
-$('sel-ask').addEventListener('click', () => {
-  if (!selection) return;
-  const quote = selection.text.length > 1500 ? selection.text.slice(0, 1500) + '…' : selection.text;
-  hideSelection();
-  setChat(true);
-  const input = $('chat-input');
-  input.value = `“${quote}”\n\n`;
-  focusInput(input);
-  requestAnimationFrame(() => { input.selectionStart = input.selectionEnd = input.value.length; });
+$('sel-notebook').addEventListener('click', () => {
+  const s = takeSelection();
+  const t = s && captureTab(s.tab);
+  if (!t) return;
+  ensureNotebook().then((nb) => {
+    nb.addQuote({ kind: 'quote', url: textFragmentUrl(t.url.full, s.text), title: t.title || '', text: s.text });
+    if (!notebookShown()) toast('Sent to the notebook.');
+  });
 });
-$('sel-define').addEventListener('click', () => {
-  if (!selection) return;
-  const r = $('sel-pop').getBoundingClientRect();
-  const term = selection.text.replace(/\s+/g, ' ').trim().slice(0, 100);
-  hideSelection();
-  invoke('define_term', { term, x: r.left, y: r.top, w: r.width, h: r.height });
+$('sel-research').addEventListener('click', () => {
+  const s = takeSelection();
+  if (s) researchSelection(s.tab, s.text);
 });
 
 // ---- image menu (C21) ---------------------------------------------------

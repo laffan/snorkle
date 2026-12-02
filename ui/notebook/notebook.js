@@ -345,7 +345,9 @@
 
     // Dragged in (2026-11-16): selected text or an image from a page, let
     // go on the canvas, lands there (the chrome takes what it is from the
-    // page itself: `env.drop`); text from elsewhere becomes a typed note.
+    // page itself: `env.drop`); text from elsewhere becomes a typed note,
+    // and a picture from elsewhere (2026-12-02) a clip the app draws from
+    // the file (the notebook only passes the file on).
     // A note being typed takes a drop into its words as usual.
     let dropDepth = 0;
     const dropShown = (on) => main.classList.toggle('drop-target', on);
@@ -375,7 +377,7 @@
       dropShown(false);
       const dt = e.dataTransfer;
       const text = dt ? dt.getData('text/plain') : '';
-      const files = !!(dt && dt.files && dt.files.length);
+      const files = dt && dt.files && dt.files.length ? Array.from(dt.files) : null;
       const at = { x: e.clientX, y: e.clientY };
       Promise.resolve(env.drop({ text, files })).then((got) => {
         if (!got || !surface) return;
