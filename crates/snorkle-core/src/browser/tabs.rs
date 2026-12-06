@@ -26,6 +26,8 @@ impl Browser {
             groups: Vec::new(),
             next_group: 1,
             research: Vec::new(),
+            backdrop: None,
+            backdrop_wanted: false,
         }
     }
 
@@ -194,7 +196,7 @@ impl Browser {
     pub(super) fn activate_into(&mut self, id: TabId, now: u64, out: &mut Vec<Effect>) {
         // The History preview is never the active tab; choosing another
         // tab closes it.
-        if self.tab(id).is_some_and(|t| t.preview) {
+        if self.tab(id).is_some_and(|t| t.is_aside()) {
             return;
         }
         self.drop_preview(out);
@@ -386,5 +388,7 @@ impl Browser {
             // The opener of the active popup stays alive so the popup can
             // hand its result back (OAuth).
             || self.active.and_then(|a| self.tab(a)).and_then(|t| t.opener) == Some(id)
+            // The start page's backdrop while it is on screen.
+            || (self.is_backdrop(id) && self.shown.iter().any(|(t, _)| *t == id))
     }
 }

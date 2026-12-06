@@ -12,13 +12,13 @@ fn defaults_and_exemptions() {
 
 #[test]
 fn injections_per_mode() {
-    let all = ViewModes { desaturate: true, hide_media: true, dark: false, night: false };
+    let all = ViewModes { desaturate: true, hide_media: true, dark: false, night: false, dim: false };
     let inj = injections(all);
     assert_eq!(inj.len(), 2);
     assert!(inj[0].source.contains("grayscale(1)"));
     assert!(inj[1].source.contains("video,"));
-    assert!(injections(ViewModes { desaturate: false, hide_media: false, dark: false, night: false }).is_empty());
-    let off = apply_js(ViewModes { desaturate: false, hide_media: false, dark: false, night: false });
+    assert!(injections(ViewModes { desaturate: false, hide_media: false, dark: false, night: false, dim: false }).is_empty());
+    let off = apply_js(ViewModes { desaturate: false, hide_media: false, dark: false, night: false, dim: false });
     assert!(off.contains("window[\"__snorkle_grayscale_state\"];if(!s)return;s.obs.disconnect();s.st.remove()"));
     assert!(inj[1].all_frames, "hide media also covers iframes");
     assert!(!inj[0].all_frames);
@@ -30,7 +30,7 @@ fn injections_per_mode() {
 
 #[test]
 fn dark_mode() {
-    let m = ViewModes { desaturate: true, hide_media: true, dark: true, night: false };
+    let m = ViewModes { desaturate: true, hide_media: true, dark: true, night: false, dim: false };
     let inj = injections(m);
     assert_eq!(inj.len(), 4, "grayscale, media, dark style, dark detector");
     assert!(inj[2].source.contains("snorkle-dark") && inj[2].at == InjectAt::DocumentStart);
@@ -48,7 +48,7 @@ fn dark_mode() {
 #[test]
 fn night_vision() {
     assert!(!ViewModes::default().night && !LaunchModes::default().night, "off unless chosen");
-    let m = ViewModes { desaturate: true, hide_media: true, dark: true, night: true };
+    let m = ViewModes { desaturate: true, hide_media: true, dark: true, night: true, dim: false };
     let inj = injections(m);
     assert_eq!(inj.len(), 5, "grayscale, media, dark style, dark detector, night");
     let night = &inj[4];
@@ -238,4 +238,20 @@ fn hidden_video_is_grayed_on_its_frame() {
         VIDEO_BOX_JS.contains("if(q.width===0&&q.height===0){e=p;continue;}"),
         "display:contents wrappers are skipped"
     );
+}
+
+#[test]
+fn dim_is_its_own_style() {
+    let none = ViewModes { desaturate: false, hide_media: false, dark: false, night: false, dim: false };
+    let dim = ViewModes { dim: true, ..none };
+    let inj = injections(dim);
+    assert_eq!(inj.len(), 1);
+    assert!(inj[0].source.contains("__snorkle_dim"));
+    assert!(!inj[0].all_frames);
+    assert!(apply_js(dim).contains("__snorkle_dim"));
+    // Pointing at a picture, or the link around it, shows it as it is.
+    assert!(DIM_CSS.contains(":hover"));
+    assert!(DIM_CSS.contains("a:hover"));
+    assert!(!LaunchModes::default().modes().dim);
+    assert!(!ViewModes::default().dim);
 }

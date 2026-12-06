@@ -312,6 +312,12 @@ function floatingHoles() {
     const h = hole(e, 15);
     if (h) out.push(h);
   }
+  // A page behind the start page (backdrop.js): its field, rows and
+  // definition card.
+  for (const e of backdropHoleElements()) {
+    const h = hole(e, 15);
+    if (h) out.push(h);
+  }
   const side = sidebarHoles();
   // The flyout sidebar is drawn over the pill and the popups, so their
   // holes stop at its edge (2026-11-16). The host merges overlapping holes

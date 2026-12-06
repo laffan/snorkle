@@ -98,9 +98,17 @@ $('sel-notebook').addEventListener('click', () => {
     if (!notebookShown()) toast('Sent to the notebook.');
   });
 });
+// Research asks first what the reader wants to know about the selection
+// (owner request 2026-12-06), in the confirmation above the pill; left
+// blank, the research is as before (five ways into the topic).
 $('sel-research').addEventListener('click', () => {
   const s = takeSelection();
-  if (s) researchSelection(s.tab, s.text);
+  if (!s) return;
+  const one = s.text.replace(/\s+/g, ' ').trim();
+  const topic = one.length > 60 ? one.slice(0, 59).trimEnd() + '…' : one;
+  askConfirm(`What would you like to know about “${topic}”?`, 'Research', s.tab,
+    () => researchSelection(s.tab, s.text, $('confirm-input').value),
+    null, { input: { placeholder: 'Optional: leave blank to explore it broadly' } });
 });
 
 // ---- image menu (C21) ---------------------------------------------------

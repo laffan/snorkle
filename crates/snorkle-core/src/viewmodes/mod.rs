@@ -5,6 +5,9 @@
 //! view on 2026-11-16: `crate::summary`.) Night vision (2026-11-17,
 //! [`NIGHT_CSS`]) is drawn the same way but is a setting, not a button:
 //! Settings → General → Appearance, app-wide, stored, never per tab.
+//! Dim (2026-12-06, [`DIM_CSS`]) is only ever on for the start page's
+//! backdrop (`browser::backdrop`), when Settings → General → New tab →
+//! Darken images is on.
 //!
 //! This module generates the constant sources the content host injects
 //! (via `webkit/injection.rs`).
@@ -61,7 +64,7 @@ impl Default for LaunchModes {
 impl LaunchModes {
     /// The app-wide modes a launch starts with.
     pub fn modes(self) -> ViewModes {
-        ViewModes { desaturate: self.desaturate, hide_media: self.hide_media, dark: self.dark, night: self.night }
+        ViewModes { desaturate: self.desaturate, hide_media: self.hide_media, dark: self.dark, night: self.night, dim: false }
     }
 
     /// Sets one default.
@@ -84,11 +87,14 @@ pub struct ViewModes {
     pub hide_media: bool,
     pub dark: bool,
     pub night: bool,
+    /// Images darkened and in black and white until pointed at
+    /// ([`DIM_CSS`]): the start page's backdrop only, never a [`Kind`].
+    pub dim: bool,
 }
 
 impl Default for ViewModes {
     fn default() -> Self {
-        ViewModes { desaturate: true, hide_media: true, dark: false, night: false }
+        ViewModes { desaturate: true, hide_media: true, dark: false, night: false, dim: false }
     }
 }
 
@@ -119,6 +125,20 @@ impl ViewModes {
         self
     }
 }
+
+/// Fixed style for dim (the start page's backdrop with Settings → General →
+/// New tab → Darken images): images, video and canvases are drawn in black
+/// and white at 35 % brightness, and in full when pointed at (also when the
+/// link around them is: pages often put `pointer-events: none` on the
+/// image itself), fading over 0.35 s. The backdrop then has no black and
+/// white or dark pages of its own (`src-tauri/src/scripts.rs`), so a
+/// picture pointed at is shown as it is.
+pub const DIM_CSS: &str = concat!(
+    "img,video,canvas,svg image,input[type=image]",
+    "{filter:grayscale(1) brightness(.35)!important;transition:filter .35s ease-out!important}",
+    ":is(img,video,canvas,svg image,input[type=image]):hover,a:hover :is(img,video,canvas,svg image)",
+    "{filter:none!important}"
+);
 
 /// Fixed style for desaturate. `filter` on the root element does not create
 /// a containing block for fixed-position content.
@@ -474,6 +494,13 @@ pub fn injections(modes: ViewModes) -> Vec<Injection> {
         });
         out.push(Injection { source: DARK_DETECT_JS.to_string(), at: InjectAt::DocumentEnd, all_frames: false });
     }
+    if modes.dim {
+        out.push(Injection {
+            source: style_js("__snorkle_dim", DIM_CSS, true, false),
+            at: InjectAt::DocumentStart,
+            all_frames: false,
+        });
+    }
     if modes.night {
         // Main frame only: frames are drawn inside it, under its layers.
         out.push(Injection {
@@ -493,6 +520,7 @@ pub fn apply_js(modes: ViewModes) -> String {
         + &style_js("__snorkle_no_images", NO_MEDIA_CSS, modes.hide_media, true)
         + &style_js("__snorkle_dark", DARK_CSS, modes.dark, false)
         + &style_js("__snorkle_night", NIGHT_CSS, modes.night, false)
+        + &style_js("__snorkle_dim", DIM_CSS, modes.dim, false)
         + dark
 }
 
@@ -504,6 +532,7 @@ pub fn plain_js() -> String {
     style_js("__snorkle_grayscale", GRAYSCALE_CSS, false, false)
         + &style_js("__snorkle_no_images", NO_MEDIA_CSS, false, true)
         + &style_js("__snorkle_dark", DARK_CSS, false, false)
+        + &style_js("__snorkle_dim", DIM_CSS, false, false)
         + DARK_STOP_JS
 }
 

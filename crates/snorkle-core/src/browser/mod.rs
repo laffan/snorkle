@@ -43,7 +43,9 @@ mod spaces;
 mod groups;
 mod pins;
 mod preview;
+mod backdrop;
 
+pub use backdrop::{Backdrop, DEFAULT_BACKDROP_URL};
 pub use groups::{clean_group_name, TabGroup, MAX_GROUP_NAME_CHARS};
 pub use pins::{GESTURE_WINDOW_MS, MAX_DIVERTS};
 pub use spaces::{clean_research_name, valid_research_id, Research, ResearchView, MAX_RESEARCH};
@@ -329,6 +331,9 @@ pub struct ChromeState {
     /// The History preview's tab, while one is open (2026-11-24; it is not
     /// in `tabs`).
     pub preview: Option<TabId>,
+    /// Whether the start page's backdrop is on screen (2026-12-06): the
+    /// chrome then cuts its field and rows out of it.
+    pub backdrop: bool,
 }
 
 const CRASH_WINDOW_MS: u64 = 60_000;
@@ -366,6 +371,10 @@ pub struct Browser {
     next_group: u64,
     /// Research sessions (`spaces.rs`), oldest first.
     research: Vec<Research>,
+    /// The page behind new tabs (`backdrop.rs`; `None`: off), and whether
+    /// a start page was on screen for it at the last sync.
+    backdrop: Option<Backdrop>,
+    backdrop_wanted: bool,
 }
 
 /// Most closed tabs remembered for ⌘⇧T.

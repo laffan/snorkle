@@ -51,6 +51,15 @@
 .option > div { flex: 1; }
 .option > .seg { flex: 0 0 auto; }
 .option > .option-check { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+/* Settings → General → New tab (backdrop.js): the page's address, and the
+   rows that wait for Page behind new tabs. */
+.option.disabled { opacity: .5; }
+.option > .backdrop-url {
+  flex: 0 1 300px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field);
+  padding: 7px 10px; font-size: 14px;
+}
+.backdrop-msg:empty { display: none; }
+.backdrop-msg { color: var(--danger); margin-top: 4px; }
 label.option-title { display: block; }
 
 /* Night vision (Settings → General → Appearance; chrome/sidebar.js): the chrome

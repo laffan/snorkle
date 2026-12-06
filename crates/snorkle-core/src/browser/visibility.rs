@@ -18,14 +18,21 @@ impl Browser {
         if self.front_sheet().is_some_and(|(sheet, _)| self.tab(sheet).is_some_and(|t| t.notice.is_some())) {
             return Vec::new();
         }
-        self.on_screen_tabs().into_iter().filter(|(t, _)| self.showable(*t)).collect()
+        let mut shown: Vec<(TabId, Pane)> = self.on_screen_tabs().into_iter().filter(|(t, _)| self.showable(*t)).collect();
+        // The start page's backdrop, in the start page's pane.
+        if let (Some(b), Some(pane)) = (self.backdrop_tab(), self.start_page_pane()) {
+            if self.showable(b) && !shown.iter().any(|(_, p)| *p == pane) {
+                shown.push((b, pane));
+            }
+        }
+        shown
     }
 
     /// The tabs the user is on, with where each goes: the active tab, or
     /// its pair, or a popup sheet with its opener underneath (full width),
     /// whether or not the chrome covers them for now (an overlay, the
     /// History preview) and whether or not they have a page to show.
-    fn on_screen_tabs(&self) -> Vec<(TabId, Pane)> {
+    pub(super) fn on_screen_tabs(&self) -> Vec<(TabId, Pane)> {
         if let Some((sheet, opener)) = self.front_sheet() {
             return vec![(opener, Pane::Full), (sheet, Pane::Sheet)];
         }
@@ -47,6 +54,7 @@ impl Browser {
     }
 
     pub(super) fn sync_visibility(&mut self, out: &mut Vec<Effect>) {
+        self.ensure_backdrop(out);
         // The host lays out a pair's panes with its ratio: send it first.
         if let Some(s) = self.split_view().filter(|_| self.front_sheet().is_none()) {
             if s.ratio != self.shown_ratio {
@@ -91,7 +99,7 @@ impl Browser {
         let persistable: Vec<&Tab> = self
             .tabs
             .iter()
-            .filter(|t| !t.is_private() && !t.sheet && t.saved.is_none() && !t.preview)
+            .filter(|t| !t.is_private() && !t.sheet && t.saved.is_none() && !t.is_aside())
             .filter(|t| t.committed_url.as_ref().map(|u| matches!(u.scheme(), "http" | "https")).unwrap_or(false))
             .collect();
         let active = self.active.and_then(|a| persistable.iter().position(|t| t.id == a));
@@ -163,7 +171,7 @@ impl Browser {
 
     pub fn view(&self) -> ChromeState {
         ChromeState {
-            tabs: self.tabs.iter().filter(|t| !t.preview).map(|t| tab_view(t, &self.adblock_allowed)).collect(),
+            tabs: self.tabs.iter().filter(|t| !t.is_aside()).map(|t| tab_view(t, &self.adblock_allowed)).collect(),
             active: self.active,
             os: self.os,
             content_visible: !self.shown.is_empty(),
@@ -176,6 +184,7 @@ impl Browser {
             research: self.research_views(),
             groups: self.groups.clone(),
             preview: self.preview_tab(),
+            backdrop: self.backdrop_tab().is_some_and(|b| self.shown.iter().any(|(t, _)| *t == b)),
         }
     }
 }
