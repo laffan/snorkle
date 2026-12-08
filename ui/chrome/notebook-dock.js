@@ -383,3 +383,23 @@ function notebookTrack() {
 }
 
 $('notebook-btn').addEventListener('click', () => setNotebook(!notebookOpen));
+
+// The number of items in the notebook shown (owner request 2026-12-08):
+// its chips (links, quotes, clips, typed notes), not its strokes; red
+// past 10. The loaded notebook reports each change (wiring.js, `count`);
+// until it is loaded the stored one is counted natively.
+function setNotebookCount(n) {
+  const c = $('notebook-count');
+  c.hidden = !(n > 0);
+  c.textContent = n > 99 ? '99+' : String(n);
+  c.classList.toggle('many', n > 10);
+  $('notebook-btn').setAttribute('aria-label', n > 0 ? `Notebook, ${n} item${n === 1 ? '' : 's'}` : 'Notebook');
+}
+function loadNotebookCount() {
+  const space = notebookSpace;
+  setNotebookCount(0);
+  T.core.invoke('notebook_count', { space })
+    .then((n) => { if (space === notebookSpace && !notebook) setNotebookCount(n); })
+    .catch(() => {});
+}
+loadNotebookCount();

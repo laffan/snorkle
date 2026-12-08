@@ -346,8 +346,18 @@ function tabNode(t, pair) {
   return node;
 }
 
+// A time of day for focus mode's end (12-hour clock), with "tomorrow"
+// when it is not today.
+function focusTime(ms) {
+  const d = new Date(ms);
+  const t = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  return d.toDateString() === new Date().toDateString() ? t : `${t} tomorrow`;
+}
+
 function renderToolbar(tab) {
   $('back').disabled = !(tab && tab.can_go_back);
+  // Back's list belongs to the tab it was opened for (backlist.js).
+  if (typeof backListTab !== 'undefined' && backListTab !== null && (!tab || tab.id !== backListTab)) closeBackPop();
   $('forward').disabled = !(tab && tab.can_go_forward);
   const reload = $('reload');
   reload.textContent = '↻';
@@ -360,6 +370,7 @@ function renderToolbar(tab) {
   $('bookmark').querySelector('.label').textContent = pinTab ? (marked ? 'Pin Bookmarked' : 'Bookmark Pin') : marked ? 'Remove Bookmark' : 'Bookmark';
   $('bookmark').querySelector('.state').textContent = marked ? '\u2605' : '\u2606';
   $('block-site').disabled = !(tab && tab.url && tab.adblock);
+  $('focus-block-site').disabled = !(tab && tab.url && tab.adblock);
   $('open-in-app').disabled = !(tab && tab.url);
   $('unsplit').hidden = !state.split;
   $('sheet-close').hidden = !state.sheet;
@@ -462,9 +473,11 @@ function renderNotice(tab, n) {
       secondary.onclick = () => invoke('dismiss_notice', { tab: tab.id });
       break;
     case 'user_blocked':
-      // Settings → Blocked: the user's own message, in the middle of the tab.
+      // Settings → Blocked: the user's own message, in the middle of the
+      // tab. Focus mode's (2026-12-08): until when.
       title.textContent = n.message;
-      body.textContent = '';
+      body.textContent = !n.focus_until_ms ? ''
+        : n.focus_until_ms > Date.now() ? `This site is blocked until ${focusTime(n.focus_until_ms)}.` : 'Focus mode has ended.';
       detail.textContent = n.url;
       primary.hidden = true;
       break;

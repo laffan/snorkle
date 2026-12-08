@@ -164,7 +164,7 @@ function reportLayout(opts) {
   // beside the page (shrinking the content area), float over it as a
   // hole (the pill, its popup, toasts: the page is cut out there), or set
   // `overlay`, which hides the page.
-  const overlay = !!panel || modalOpen || !$('edit-modal').hidden || !$('copy-modal').hidden || (scriptsOpen && narrow) || (chatShown() && narrow) || (notebookShown() && narrow) || (narrow && sidebarShown);
+  const overlay = !!panel || modalOpen || !$('edit-modal').hidden || !$('copy-modal').hidden || !$('unblock-modal').hidden || focusModalOpen() || (scriptsOpen && narrow) || (chatShown() && narrow) || (notebookShown() && narrow) || (narrow && sidebarShown);
   // Docked right panels (site scripts; or the summary, the chat and the
   // notebook, one above the other when several are open) take the right of the
   // content area, full height, at the width the user dragged.
@@ -287,6 +287,32 @@ function placeCardEdges(rects) {
 // 8 bottom right). The find bar sits on the pill: its hole ends where the
 // pill's begins and only its top corners are rounded, so the two never
 // overlap (overlapping holes are merged into one rectangle).
+// iPadOS 26's window controls (close, minimise, full screen) sit over the
+// window's top left, where the pins are, and no app can hide them (owner
+// report 2026-12-08). The host measures how far down they reach (0 when
+// there are none: full screen, macOS) and the sidebar's contents start
+// below them (`--wc-top`, base.css). Measured again after the window
+// changes size or mode, and when the app comes back.
+let wcTimer = 0;
+function measureWindowControls() {
+  if (!iPadOS) return;
+  T.core.invoke('window_controls').then((top) => {
+    const v = Math.max(0, Math.min(120, Math.round(Number(top) || 0)));
+    document.documentElement.style.setProperty('--wc-top', v + 'px');
+  }).catch(() => {});
+}
+function measureWindowControlsSoon() {
+  if (!iPadOS) return;
+  clearTimeout(wcTimer);
+  // After the system has laid the window out in its new size.
+  wcTimer = setTimeout(measureWindowControls, 300);
+}
+if (iPadOS) {
+  measureWindowControls();
+  setTimeout(measureWindowControls, 1500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') measureWindowControlsSoon(); });
+}
+
 function floatingHoles() {
   const out = [];
   const hole = (e, c) => {
@@ -306,7 +332,7 @@ function floatingHoles() {
     if (f && pill) f.h = Math.max(1, pill.y - f.y);
     if (f) out.push(f);
   }
-  for (const id of ['actions-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'img-pop', 'toast', 'os-banner']) {
+  for (const id of ['actions-pop', 'back-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'img-pop', 'toast', 'os-banner']) {
     const e = $(id);
     if (e.hidden) continue;
     const h = hole(e, 15);

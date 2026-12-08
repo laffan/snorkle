@@ -134,11 +134,21 @@ impl Browser {
 
     /// Settings → Blocked changed (or the stored list was loaded): tabs
     /// showing a page that is now blocked are hidden behind the notice at
-    /// once. Pages no longer blocked stay behind theirs until reloaded.
+    /// once. Pages no longer blocked stay behind theirs until reloaded,
+    /// except focus mode's: once it is off (ended, or the time given is
+    /// past its end) its notices go, and each tab shows the page under its
+    /// notice (unless the main list blocks that one).
     pub fn set_blocklist(&mut self, list: BlockList) -> Vec<Effect> {
+        let focus_ended = !list.focus_active();
         self.blocklist = list;
         let ids: Vec<TabId> = self.tabs.iter().map(|t| t.id).collect();
         for id in ids {
+            if let Some(t) = self.tab_mut(id) {
+                let focus_notice = matches!(t.notice, Some(Notice::UserBlocked { focus_until_ms: Some(_), .. }));
+                if focus_ended && focus_notice {
+                    t.notice = None;
+                }
+            }
             self.block_if_listed(id);
         }
         let mut out = Vec::new();

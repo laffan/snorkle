@@ -406,6 +406,15 @@ impl ContentHost {
         }
     }
 
+    /// The tab's back list, nearest first (the back button's long-press
+    /// menu; `webkit/backlist.rs`). Empty for a tab with no view.
+    pub fn back_list(&self, tab: TabId) -> Vec<crate::BackItem> {
+        match self.views.get(&tab) {
+            Some(v) => unsafe { crate::webkit::backlist::items(crate::webkit::backlist::web_object(&*v.web)) },
+            None => Vec::new(),
+        }
+    }
+
     pub fn read_selection(&mut self, tab: TabId, done: crate::TextDone) {
         match self.views.get(&tab) {
             Some(v) => injection::read_now(self.mtm, &v.web, snorkle_core::selection::TEXT_JS, done),

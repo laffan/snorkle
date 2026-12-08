@@ -275,6 +275,23 @@ body.bar-attached .popup.actions-pop { bottom: calc(100% + 6px); }
 .blocked-list li.empty { border: 0; padding: 8px 0; }
 .blocked-list .pattern { flex: 1; min-width: 0; }
 .blocked-list .blocked-edit { padding: 6px 12px; font-size: 13px; }
+/* Focus mode (chrome/focus.js, 2026-12-08): its state in Settings →
+   Blocked, and the modal that starts it (for how long, or until when). */
+.focus-status .option-title { flex: 1; min-width: 0; }
+.focus-status .button { padding: 6px 12px; font-size: 13px; }
+.modal.focus-modal { width: min(440px, 100%); }
+.focus-modal .modal-head { margin-bottom: 4px; }
+.focus-seg { margin: 10px 0 12px; }
+.focus-seg button { font-size: 14px; padding: 6px 16px; }
+.focus-row { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.focus-num {
+  width: 3.2em; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--fg); padding: 7px 4px;
+}
+.focus-colon { font-size: 18px; font-weight: 600; }
+.focus-row .seg { margin-left: 6px; }
+.focus-ends { margin: 14px 0 0; font-size: 15px; font-weight: 600; }
+.focus-ends.bad { color: var(--muted); font-weight: 400; }
 
 /* The passage modal: the text is greyed out and each letter turns solid
    as it is typed; a wrong letter is shown inverted until it is deleted. */

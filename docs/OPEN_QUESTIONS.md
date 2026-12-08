@@ -1677,3 +1677,30 @@ hardware.
   Notebook", as the app's other menu items are capitalised.
 - **[gap] Removed:** Ask AI on a selection (the chat is still in the summary panel) and Define on
   a selection (Define on the new-tab page stays).
+
+## Back list, notebook count, iPad window controls, focus mode (2026-12-08)
+
+- **[verify] iPad window controls.** iPadOS 26 does not let an app hide the close, minimise and
+  tile buttons of a windowed scene (Apple's forums; `UISceneWindowingControlStyle` only changes
+  their style). The sidebar now starts below the area `edgeInsetsForLayoutRegion:` reports for
+  them (vertical corner adaptation, less the plain safe area). Not run on an iPad: whether the
+  inset is non-zero in a window and 0 in full screen, whether it updates on resize (the chrome
+  measures again on `resize` and on return to the foreground, not on every scene change), and
+  whether the forum-reported bug where the layout guide stays inset in full screen affects it. If
+  the measure comes back 0 in a window, a fixed offset for `html.ipados` is the fallback.
+- **[verify] WebKit back list by `msg_send!`.** `backForwardList`, `backList`, `itemAtIndex:` and
+  `goToBackForwardListItem:` are called without a binding crate's types; checked by clippy only.
+  Whether going back several steps to a page WebKit has evicted from its page cache reloads it as
+  a normal back navigation (it should, through `decidePolicyForNavigationAction`).
+- **[verify] Focus timer while suspended.** The end is wall-clock time and the watcher thread
+  checks it at most every 15 s; on iPadOS the thread does not run while the app is suspended, so
+  focus ends at the next check after the app returns (or the next block-list change), and blocked
+  tabs' notices clear then.
+- **[decide] Back list source.** The list is the tab's own back list (as in Safari and Chrome),
+  not the app's history across tabs.
+- **[decide] Passage for focus mode.** Ending focus mode early, and changing or removing a focus
+  pattern while it is on, need the same passage as the main list; while focus is off, focus
+  patterns change without it. Shortening a running focus period is refused; extending it is not.
+- **[decide] Notebook count.** Counts chips (links, quotes, clips, typed notes); hidden at 0; red
+  from 11 ("more than 10").
+

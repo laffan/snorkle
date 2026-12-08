@@ -309,6 +309,7 @@ function switchNotebookSpace(space) {
   nb.replaceChildren();
   nb.className = 'sheet';
   notebookSpace = space;
+  loadNotebookCount();
   notebookOpen = notebookOpenFor(space);
   chatOpen = pref(space ? 'aiOpen:' + space : 'aiOpen') === '1';
   if (chatOpen) archiveOpen = false;

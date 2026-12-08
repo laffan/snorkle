@@ -444,6 +444,15 @@ impl ContentHost {
         }
     }
 
+    /// The tab's back list, nearest first (the back button's long-press
+    /// menu; `webkit/backlist.rs`). Empty for a tab with no view.
+    pub fn back_list(&self, tab: TabId) -> Vec<crate::BackItem> {
+        match self.views.get(&tab) {
+            Some(v) => unsafe { crate::webkit::backlist::items(crate::webkit::backlist::web_object(&*v.web)) },
+            None => Vec::new(),
+        }
+    }
+
     /// Reads the selected text of `tab`'s page (C20; `selection::TEXT_JS`).
     pub fn read_selection(&mut self, tab: TabId, done: crate::TextDone) {
         match self.views.get(&tab) {

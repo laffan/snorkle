@@ -38,6 +38,8 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::close_tab,
         commands::activate_tab,
         commands::go_back,
+        commands::back_list,
+        commands::go_back_by,
         commands::go_forward,
         commands::reload,
         commands::stop,
@@ -82,6 +84,7 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::end_find,
         commands::focus_chrome,
         commands::hover_focus,
+        commands::window_controls,
         commands::set_appearance,
         commands::share_page,
         commands::image_action,
@@ -124,6 +127,11 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::add_blocked,
         commands::block_site,
         commands::edit_blocked,
+        commands::add_focus_blocked,
+        commands::focus_block_site,
+        commands::edit_focus_blocked,
+        commands::start_focus,
+        commands::end_focus,
         commands::set_blocked_message,
         commands::tab_icons,
         commands::set_swipe_navigation,
@@ -147,6 +155,7 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::cancel_conversation_capture,
         notebook::load_notebook,
         notebook::save_notebook,
+        notebook::notebook_count,
         notebook::notebook_clip,
         notebook::notebook_clip_words,
         notebook::notebook_picture,
@@ -366,7 +375,7 @@ fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::
     let shared = Shared::new(browser, store, emit);
     let _ = shared.browser().set_adblock_allowlist(allowlist);
     // Before the session is restored, so no blocked page is ever shown.
-    let _ = shared.browser().set_blocklist(snorkle_core::blocklist::BlockList::from_settings(blocked));
+    commands::load_blocklist(&shared, blocked);
     app.manage(shared.clone());
 
     let window = app.get_webview_window(CHROME_LABEL).ok_or("main window missing")?;

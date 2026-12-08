@@ -422,7 +422,7 @@ function openMenu() { menuOpen = true; $('menu-pop').hidden = false; document.bo
 function closeMenu() { menuOpen = false; $('menu-pop').hidden = true; syncMenuOpen(); }
 // Keeps the chrome fully opaque while any of its menus is open.
 function syncMenuOpen() {
-  const open = menuOpen || !$('vm-pop').hidden || !$('pin-pop').hidden || !$('actions-pop').hidden || findOpen || !$('confirm-pop').hidden;
+  const open = menuOpen || !$('vm-pop').hidden || !$('pin-pop').hidden || !$('actions-pop').hidden || !$('back-pop').hidden || findOpen || !$('confirm-pop').hidden;
   document.body.classList.toggle('menu-open', open);
 }
 

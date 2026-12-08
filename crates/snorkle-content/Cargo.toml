@@ -38,6 +38,7 @@ objc2-ui-kit = { version = "=0.3.2", features = [
   "UIViewController", "UIWindow", "UIActivity", "UIActivityViewController", "UIPresentationController",
   "UIPopoverPresentationController", "UIViewControllerTransitioning",
   "UIPasteboard", "UIDocumentPickerViewController", "UIHoverGestureRecognizer",
+  "UIViewLayoutRegion",
 ] }
 objc2-web-kit = { version = "=0.3.2", features = [
   "std", "block2", "objc2-core-foundation",

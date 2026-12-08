@@ -141,6 +141,11 @@ body.sb-flyout #sidebar {
   left: 8px; top: calc(8px + env(safe-area-inset-top)); bottom: calc(8px + env(safe-area-inset-bottom));
   padding: 0 0 0 env(safe-area-inset-left); border-radius: 10px;
 }
+/* iPadOS 26: below the window's controls, where it has them (--wc-top,
+   measured natively; chrome/layout.js, 2026-12-08). The flyout already
+   stands 8 pt down. */
+html.ipados #sidebar { padding-top: calc(env(safe-area-inset-top) + var(--wc-top, 0px)); }
+html.ipados body.sb-flyout #sidebar { padding-top: max(0px, calc(var(--wc-top, 0px) - 8px)); }
 body.sb-flyout.sb-hidden #sidebar { transform: translateX(calc(-100% - 8px)); }
 /* No shadows anywhere (owner request 2026-11-23): over the page, the
    sidebar is set off by a hairline instead. */
@@ -215,10 +220,9 @@ html.macos #titlebar { display: block; }
 html.macos body.sb-flyout #titlebar { display: none; }
 #side-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px 12px; }
 body.dragging #side-scroll { overflow-y: hidden; }
-/* Space between the pins, bookmarks and tabs; a rule between the
-   bookmarks and the tabs. */
+/* Space between the pins, bookmarks and tabs (no rule under the
+   bookmarks since 2026-12-08, owner request). */
 .side-gap { height: 0; margin: 8px 4px; }
-.side-gap.side-rule { height: 1px; margin: 10px 4px; background: var(--line); }
 /* The first row as far from the top as from the left (8 pt of the
    scroll area's padding, 2 of the grid's; 2026-11-24). */
 #pins { margin-top: 8px; }

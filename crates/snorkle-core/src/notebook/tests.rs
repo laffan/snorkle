@@ -197,3 +197,10 @@ fn notebook_is_rebuilt() {
         Some(r#"{"links":[],"notes":[],"pan":{"x":0.0,"y":0.0},"strokes":[],"version":1}"#)
     );
 }
+
+#[test]
+fn item_count_counts_chips_not_strokes() {
+    assert_eq!(item_count(r#"{"strokes":[{},{}],"notes":[{}],"links":[{},{},{}]}"#), 3);
+    assert_eq!(item_count(r#"{"strokes":[{}]}"#), 0);
+    assert_eq!(item_count("not json"), 0);
+}

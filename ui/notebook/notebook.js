@@ -16,7 +16,8 @@
   //   place() → { url, title } of the page shown (null: none, or private);
   //   goTo(target) — open a link's page; openLink(href) — a typed link;
   //   setClipMode(on) → Promise<boolean>; dragLink(phase, x, y, fromX, fromY)
-  //   → Promise<target|null> on 'end'.
+  //   → Promise<target|null> on 'end'; count(n) — the number of items
+  //   (chips, not strokes) after each change, for the notebook's button.
   function create(root, env) {
     let pad = emptyPad();
     let loaded = false;
@@ -29,6 +30,8 @@
     // once the pen has paused; at once when the app is put away.
     let saveTimer = 0;
     let pending = false;
+    // The number of items (chips, not strokes) for the notebook's button.
+    const reportCount = () => { if (env.count) env.count(pad.links.length); };
     // Returns the save (resolved once written), so an export can wait.
     function flush() {
       clearTimeout(saveTimer);
@@ -38,6 +41,7 @@
     }
     function saveSoon() {
       pending = true;
+      reportCount();
       clearTimeout(saveTimer);
       const wait = () => {
         const rest = penRestedMs();
@@ -519,6 +523,7 @@
       surface.setColor(color);
       setMap(map);
       renderBar();
+      reportCount();
       for (const f of waiting.splice(0)) f();
     });
     const waiting = [];

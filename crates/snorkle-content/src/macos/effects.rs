@@ -10,6 +10,7 @@ impl ContentHost {
         // (`View`'s drop).
         if let Effect::Load { tab, .. }
         | Effect::GoBack(tab)
+        | Effect::GoBackBy { tab, .. }
         | Effect::GoForward(tab)
         | Effect::Reload(tab)
         | Effect::Stop(tab) = effect
@@ -101,6 +102,11 @@ impl ContentHost {
                 Effect::GoBack(tab) => {
                     if let Some(v) = self.views.get(tab) {
                         v.web.goBack();
+                    }
+                }
+                Effect::GoBackBy { tab, steps } => {
+                    if let Some(v) = self.views.get(tab) {
+                        crate::webkit::backlist::go_back_by(crate::webkit::backlist::web_object(&*v.web), *steps);
                     }
                 }
                 Effect::GoForward(tab) => {
