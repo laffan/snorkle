@@ -609,6 +609,16 @@ fn link(v: &Value) -> Option<Value> {
     Some(Value::Object(out))
 }
 
+/// How many items a stored notebook holds, for the count on the notebook
+/// button (owner request 2026-12-08): its chips (links, quotes, clips and
+/// typed notes), not its strokes or the handwritten notes they make up.
+pub fn item_count(json: &str) -> usize {
+    serde_json::from_str::<Value>(json)
+        .ok()
+        .and_then(|v| v.get("links").and_then(Value::as_array).map(Vec::len))
+        .unwrap_or(0)
+}
+
 /// The notebook as the chrome sends it, checked and rebuilt (see the
 /// module docs): what is malformed is left out; `None` when the whole is
 /// not a notebook or is too large.

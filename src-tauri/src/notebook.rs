@@ -64,6 +64,21 @@ pub async fn load_notebook(s: S<'_>, space: Option<String>) -> Result<Option<Str
         .map_err(|_| "Couldn't read the notebook.".to_string())
 }
 
+/// How many items the stored notebook of `space` holds (`notebook::item_count`),
+/// for the notebook button's count while the notebook itself is not loaded.
+#[tauri::command]
+pub async fn notebook_count(s: S<'_>, space: Option<String>) -> Result<usize, String> {
+    if !known_space(&s, space.as_deref()) {
+        return Ok(0);
+    }
+    let shared = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        shared.store.as_ref().and_then(|st| st.notebook_in(space.as_deref())).map_or(0, |j| notebook::item_count(&j))
+    })
+    .await
+    .map_err(|_| "Couldn't read the notebook.".to_string())
+}
+
 /// Everyday browsing (`None`) or a research session the core has.
 fn known_space(s: &S<'_>, space: Option<&str>) -> bool {
     space.is_none_or(|id| s.browser().research().iter().any(|r| r.id == id))

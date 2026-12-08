@@ -59,6 +59,16 @@ pub use stub::{
 mod shortcuts;
 pub use shortcuts::*;
 
+/// An entry of a tab's back list (the back button's long-press menu,
+/// 2026-12-08; `webkit/backlist.rs`): its address as WebKit has it
+/// (unchecked; the command shows only its display form) and its title,
+/// cleaned and capped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackItem {
+    pub url: String,
+    pub title: String,
+}
+
 /// Links Snorkle's share extension queued for the app (iPadOS, owner
 /// request 2026-11-25; `ios/share.rs`), taken from the queue, unchecked:
 /// `snorkle_core::input::shared_links` checks them. Empty elsewhere (the

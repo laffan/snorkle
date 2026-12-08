@@ -4,6 +4,7 @@
 //! pieces (the `WKWebView` class, the main queue, popup bookkeeping) come
 //! from `crate::platform`.
 
+pub mod backlist;
 pub mod delegates;
 pub mod dialogs;
 pub mod downloads;

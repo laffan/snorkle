@@ -180,6 +180,25 @@ impl ContentHost {
         }
     }
 
+    /// How far down iPadOS 26's window controls (close, minimise, full
+    /// screen; top left of a windowed app) reach into the window, in
+    /// points: 0 where there are none (owner request 2026-12-08; the
+    /// chrome moves the sidebar's contents below them). UIKit says it by a
+    /// layout region that keeps clear of the window's corners: the top of
+    /// the safe area adapted vertically to the controls, less the plain
+    /// safe area's.
+    pub fn window_controls_top(&self) -> f64 {
+        use objc2_ui_kit::{UIViewLayoutRegion, UIViewLayoutRegionAdaptivityAxis};
+        let root = &self.root;
+        if !root.respondsToSelector(sel!(edgeInsetsForLayoutRegion:)) {
+            return 0.0;
+        }
+        let plain = UIViewLayoutRegion::safeAreaLayoutRegionWithCornerAdaptation(UIViewLayoutRegionAdaptivityAxis::None);
+        let clear = UIViewLayoutRegion::safeAreaLayoutRegionWithCornerAdaptation(UIViewLayoutRegionAdaptivityAxis::Vertical);
+        let top = root.edgeInsetsForLayoutRegion(&clear).top - root.edgeInsetsForLayoutRegion(&plain).top;
+        if top.is_finite() { top.clamp(0.0, 120.0) } else { 0.0 }
+    }
+
     /// Rounds the page panes (the main pane and the halves of a split) as
     /// the chrome's card (`crate::page_radius`); the sheet and History's
     /// preview keep their own corners. Panes on screen change at once.

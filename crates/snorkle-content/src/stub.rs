@@ -46,6 +46,10 @@ impl ContentHost {
         self.left = crate::clamp_inset(left, 1366.0);
     }
 
+    pub fn window_controls_top(&self) -> f64 {
+        0.0
+    }
+
     /// The page panes' corner radius (nothing to round without WebKit).
     pub fn set_page_radius(&mut self, radius: f64) {
         let _ = crate::page_radius(radius);
@@ -165,6 +169,10 @@ impl ContentHost {
     }
 
     pub fn share(&mut self, _url: &str, _from: (f64, f64, f64, f64)) {}
+
+    pub fn back_list(&self, _tab: TabId) -> Vec<crate::BackItem> {
+        Vec::new()
+    }
 
     pub fn copy_selection(&mut self, _tab: snorkle_core::tabs::TabId) {}
 

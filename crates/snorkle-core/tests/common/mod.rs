@@ -51,7 +51,21 @@ pub fn block(b: &mut Browser, patterns: &[&str]) -> Vec<Effect> {
     b.set_blocklist(BlockList::from_settings(BlockSettings {
         patterns: patterns.iter().map(|p| p.to_string()).collect(),
         message: "Not now.".into(),
+        ..Default::default()
     }))
+}
+
+/// Focus Blocked (2026-12-08): `patterns`, with focus mode on from `now_ms`
+/// until `until_ms` (wall clock, ms).
+pub fn focus_block(b: &mut Browser, patterns: &[&str], now_ms: u64, until_ms: u64) -> Vec<Effect> {
+    use snorkle_core::blocklist::{BlockList, BlockSettings};
+    let mut l = BlockList::from_settings(BlockSettings {
+        focus_patterns: patterns.iter().map(|p| p.to_string()).collect(),
+        focus_until_ms: until_ms,
+        ..Default::default()
+    });
+    l.set_clock(now_ms);
+    b.set_blocklist(l)
 }
 
 pub fn user_blocked(b: &Browser, tab: TabId) -> bool {

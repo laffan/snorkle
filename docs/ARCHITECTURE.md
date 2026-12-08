@@ -93,6 +93,15 @@ is filled with the notebook's own background (`IPAD_TOP_STRIP`, `html.ipados`; u
 round the panels themselves started 30 pt down, leaving a dark band). Pages still reach the top. A
 drag of the notebook's quote button begun there went to the system, which shrank the window out of
 full screen (owner report 2026-11-24).
+*Window controls (2026-12-08).* iPadOS 26 draws a windowed app's close, minimise and tile buttons
+at the top left and gives apps no way to hide them (a scene's `windowingControlStyle` only chooses
+their style, and tao owns the scene delegate). The sidebar's rows therefore start below them: the
+native layer measures the area they take (`ios::layout::window_controls_top`: the top inset of
+`edgeInsetsForLayoutRegion:` with `safeAreaLayoutRegionWithCornerAdaptation:` for the vertical axis,
+less the plain safe area's; 0 where the selector is missing, at most 120 pt), and the chrome sets
+it as `--wc-top` (`window_controls` command, measured at launch, 1.5 s later, on resize and on
+return to the foreground). In full screen the controls are hidden and the measure should be 0 (not run on an iPad; OPEN_QUESTIONS). The flyout
+sidebar gets the same offset less its own 8 pt inset.
 
 **Data at rest.** macOS has no `NSFileProtectionComplete`; the profile and website data are in the
 user's Library (`~/Library/Application Support/<identifier>` and WebKit's stores), protected by
@@ -555,6 +564,20 @@ URL button is enabled only when the text matches. The core refuses the change un
 it receives is exact. This is a commitment device, not a security boundary (the file is in the
 app's container). The message is free to change.
 
+**Focus mode** (2026-12-08; same module and file: `focus_patterns`, `focus_until_ms`): a second
+list, "Focus Blocked", whose patterns block only while focus mode is on. Added the same way
+(Settings → Blocked → Focus Blocked, or ⋯ → Focus Block This Site, which adds the same
+registrable-domain pattern). Menu → Start Focus Mode… opens a modal that takes a duration (hours
+and minutes) or a 12-hour time of day (its next occurrence); the core refuses an end less than
+1 minute or more than 12 hours away (`MIN_FOCUS_MS`, `MAX_FOCUS_MS`) and, while focus is on, any
+end earlier than the current one (it can be extended, not shortened). Ending early, and changing
+or removing a focus pattern while focus is on, need the same passage as the main list; while focus
+is off focus patterns are edited freely. The end is wall-clock time (`wall_ms`), checked on every
+change and by a watcher thread (`settings::watch_focus`, ≤ 15 s between checks) that turns focus
+off at the end and clears focus notices. A page blocked by focus mode shows "Focus mode is on."
+and the end time; the main list is checked first, so a site on both lists shows the main notice.
+The menu item reads "Focus Mode Until <time>…" while it is on.
+
 Bookmarking a tab (⌘D, the ⋯ menu, or dragging it into the bookmarks) moves it into the
 bookmark: the tab becomes that bookmark's tab (`Browser::bind_launcher`) instead of a second tab
 appearing when the bookmark is opened. Un-bookmarking makes it an ordinary tab again.
@@ -851,6 +874,14 @@ edge; pointing at it (or tapping it, without a pointer) shows the sidebar as a p
 after the pointer leaves it, or on a tap outside or Escape. In narrow windows the tab opens the
 overlaid sidebar instead.
 
+**Back list** (2026-12-08): holding Back for 450 ms (or a right-click on it) lists the tab's
+earlier pages, newest first, at most 15 (`back_list`: WebKit's `backForwardList.backList`, read on
+the main thread, titles cleaned with `sanitize_page_text`, shown with the site as the display host
+and `textContent`). Choosing one sends `go_back_by(steps)`; the core clamps the steps to 1–15 and
+the host goes to `itemAtIndex:-steps` with `goToBackForwardListItem:` (`webkit/backlist.rs`,
+`Effect::GoBackBy`), so the block list and navigation policy apply as for any back navigation.
+Navigations the core cancels (blocked addresses) never reach WebKit, so they are not in the list.
+
 ## 5i. Notebook (2026-11-15)
 
 One notebook for every page, not bound to a tab: the notepad of laffan/zotero-helper
@@ -987,6 +1018,12 @@ open tab or in a new one, through the navigation policy. Nothing comes from priv
 command refuses them) and notes written while one is shown keep no address. The notebook is one
 file, `notebook.json` (≤ 64 MB), written a moment after each change once the pen pauses, and
 rebuilt field by field in Rust on every write and read (`snorkle_core::notebook::clean`).
+
+
+**Count on the Notebook button** (2026-12-08): the number of items in the current notebook
+(chips: links, quotes, clips and typed notes; not strokes or handwriting), from
+`notebook::item_count` through `notebook_count` at launch and on a session switch, and from the
+open notebook on every save. Hidden at 0, "99+" above 99, red above 10.
 
 ## 5j. Summary view (2026-11-16)
 

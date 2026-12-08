@@ -117,6 +117,15 @@ impl Browser {
         }
         self.simple(id, Effect::GoBack(id), true)
     }
+    /// An entry of the back button's long-press menu (owner request
+    /// 2026-12-08): `steps` entries back in WebKit's back list, which the
+    /// menu lists. Unlike Back, a notice is not simply dismissed (the
+    /// entry chosen is a page of the list, not the one under the notice);
+    /// the navigation is decided like any history navigation.
+    pub fn go_back_by(&mut self, id: TabId, steps: u16) -> Vec<Effect> {
+        let steps = steps.clamp(1, MAX_BACK_STEPS);
+        self.simple(id, Effect::GoBackBy { tab: id, steps }, false)
+    }
     pub fn go_forward(&mut self, id: TabId) -> Vec<Effect> {
         self.simple(id, Effect::GoForward(id), false)
     }

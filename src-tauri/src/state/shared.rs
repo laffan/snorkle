@@ -221,6 +221,7 @@ impl Shared {
                 | Effect::DestroyView { tab, .. }
                 | Effect::ShowView { tab, .. }
                 | Effect::SetZoom { tab, .. }
+                | Effect::GoBackBy { tab, .. }
                 | Effect::Load { tab, .. } => Some(*tab),
                 Effect::HideView(t)
                 | Effect::GoBack(t)

@@ -86,6 +86,45 @@ pub fn go_back(s: S<'_>, tab: u64) {
     with_browser(&s, |b| b.go_back(TabId(tab), now_ms()));
 }
 
+/// An entry of the back button's long-press menu (owner request
+/// 2026-12-08): the page's title and its address in display form (the
+/// address itself never reaches the chrome from here).
+#[derive(Serialize)]
+pub struct BackEntry {
+    title: String,
+    host: String,
+}
+
+/// The tab's back list, nearest first, at most
+/// `snorkle_core::browser::MAX_BACK_STEPS` entries (`webkit/backlist.rs`).
+/// Entry `i` is `i + 1` steps back ([`go_back_by`]).
+#[tauri::command]
+pub async fn back_list(tab: u64) -> Result<Vec<BackEntry>, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    snorkle_content::dispatch_main(move || with_host(|h| { let _ = tx.send(h.back_list(TabId(tab))); }));
+    let items = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(2)).ok())
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    Ok(items
+        .into_iter()
+        .take(usize::from(snorkle_core::browser::MAX_BACK_STEPS))
+        .map(|i| {
+            let host = Url::parse(&i.url).ok().map(|u| url_display::display(&u)).map_or_else(String::new, |d| {
+                if d.subdomain.is_empty() { d.registrable } else { format!("{}.{}", d.subdomain, d.registrable) }
+            });
+            BackEntry { title: i.title, host }
+        })
+        .collect())
+}
+
+/// Goes `steps` entries back at once (1 is Back), as the policy allows.
+#[tauri::command]
+pub fn go_back_by(s: S<'_>, tab: u64, steps: u16) {
+    with_browser(&s, |b| b.go_back_by(TabId(tab), steps));
+}
+
 #[tauri::command]
 pub fn go_forward(s: S<'_>, tab: u64) {
     with_browser(&s, |b| b.go_forward(TabId(tab)));

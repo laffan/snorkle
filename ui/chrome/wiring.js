@@ -21,6 +21,7 @@ function createNotebook() {
     setClipMode,
     dragLink,
     drop: dropOnNotebook,
+    count: (n) => { if (space === notebookSpace) setNotebookCount(n); },
   });
   return notebook;
 }
@@ -43,7 +44,7 @@ applyNotebook();
 if (notebookOpen) ensureNotebook();
 
 
-$('back').addEventListener('click', withTab((t) => invoke('go_back', { tab: t.id })));
+$('back').addEventListener('click', withTab((t) => { if (!backHeld()) invoke('go_back', { tab: t.id }); }));
 $('forward').addEventListener('click', withTab((t) => invoke('go_forward', { tab: t.id })));
 $('reload').addEventListener('click', withTab((t) => invoke('reload', { tab: t.id })));
 $('menu-new-tab').addEventListener('click', () => openNewTab(false));
@@ -96,6 +97,7 @@ $('se-delete').addEventListener('click', () => { if (editingDomain) deleteScript
 document.addEventListener('pointerdown', (ev) => {
   if (menuOpen && !$('menu-pop').contains(ev.target) && ev.target !== $('menu')) closeMenu();
   if (!$('vm-pop').hidden && !$('vm-pop').contains(ev.target)) closeVmPop();
+  if (backPopOpen() && !$('back-pop').contains(ev.target) && ev.target !== $('back')) closeBackPop();
   if (!$('pin-pop').hidden && !$('pin-pop').contains(ev.target)) closePinPop();
   if (!$('img-pop').hidden && !$('img-pop').contains(ev.target)) hideImageMenu();
   if (!$('actions-pop').hidden && !$('actions').contains(ev.target)) setActions(false);
@@ -110,11 +112,13 @@ document.addEventListener('keydown', (ev) => {
   else if (historyOpen && $('sidebar').contains(document.activeElement)) setHistory(false);
   else if (!$('copy-modal').hidden) closePageCopy();
   else if (unblock) closeUnblock();
+  else if (focusModalOpen()) closeFocusModal();
   else if (confirmAction) closeConfirm();
   else if (capture) endCapture(true);
   else if (findOpen) closeFind();
   else if (flyoutMode() && sidebarShown) setSidebar(false);
   else if (!$('actions-pop').hidden) setActions(false);
+  else if (backPopOpen()) closeBackPop();
   else if (!$('pin-pop').hidden) closePinPop();
   else if (!$('img-pop').hidden) hideImageMenu();
   else if (menuOpen) closeMenu();
@@ -159,6 +163,7 @@ window.addEventListener('resize', () => {
   applyNotebook();
   $('scripts-pop').classList.toggle('dock', scriptsOpen && !narrow);
   applySidebar();
+  measureWindowControlsSoon();
 });
 const savedWidth = parseFloat(pref('sidebarWidth') || '');
 if (savedWidth) setSidebarWidth(savedWidth);

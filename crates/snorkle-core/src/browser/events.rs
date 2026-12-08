@@ -297,7 +297,18 @@ impl Browser {
     }
 
     pub(super) fn user_blocked_notice(&self, u: &Url) -> Notice {
-        Notice::UserBlocked { message: self.blocklist.message().to_string(), url: shown_url(u) }
+        match (self.blocklist.blocked_by(u), self.blocklist.focus_until_ms()) {
+            (Some(BlockedBy::Focus), Some(until)) => Notice::UserBlocked {
+                message: crate::blocklist::FOCUS_MESSAGE.to_string(),
+                url: shown_url(u),
+                focus_until_ms: Some(until),
+            },
+            _ => Notice::UserBlocked {
+                message: self.blocklist.message().to_string(),
+                url: shown_url(u),
+                focus_until_ms: None,
+            },
+        }
     }
 
     /// Puts the block notice on a tab whose committed page is on the list

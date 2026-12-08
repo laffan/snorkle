@@ -148,6 +148,12 @@ impl ContentHost {
         }
     }
 
+    /// iPadOS 26's window controls (`ios/layout.rs`); a Mac window's
+    /// buttons show only on hover over the sidebar's corner.
+    pub fn window_controls_top(&self) -> f64 {
+        0.0
+    }
+
     /// Rounds the page panes (the main pane and the halves of a split) as
     /// the chrome's card (`crate::page_radius`); the sheet and History's
     /// preview keep their own corners. Panes on screen change at once.

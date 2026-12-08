@@ -121,10 +121,14 @@ pub enum Notice {
         url: String,
     },
     /// The address is on the user's block list (Settings → Blocked):
-    /// `message` is theirs, shown in the middle of the tab.
+    /// `message` is theirs, shown in the middle of the tab. Blocked by
+    /// focus mode instead (Focus Blocked, 2026-12-08): `focus_until_ms` is
+    /// when it ends (ms since the Unix epoch), for the chrome to show.
     UserBlocked {
         message: String,
         url: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        focus_until_ms: Option<u64>,
     },
     LoadError {
         url: String,

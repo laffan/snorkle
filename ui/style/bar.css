@@ -45,6 +45,14 @@
 .actions-pop .state { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .actions-pop button.has-script .state { color: var(--fg); font-weight: 700; }
 .actions-pop button:disabled { opacity: .45; }
+/* Holding Back (owner request 2026-12-08): the tab's earlier pages,
+   nearest first, above the pill's left end, over the page (a hole). */
+.popup.back-pop { left: -6px; right: auto; bottom: calc(100% + 10px); min-width: 240px; max-width: min(380px, calc(100vw - 24px)); z-index: 5; max-height: 60vh; overflow-y: auto; }
+.back-pop button { justify-content: flex-start; align-items: baseline; gap: 10px; }
+.back-pop .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back-pop .state { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.back-pop .empty { padding: 9px 12px; color: var(--muted); font-size: 13px; }
+body.bar-attached .popup.back-pop { bottom: calc(100% + 6px); }
 /* Page zoom row: − level + (the level resets to 100 %). */
 .zoom-row { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; }
 .zoom-row .label { flex: 1; }
@@ -101,6 +109,14 @@
 #toolbar .icon svg { max-width: 18px; max-height: 18px; }
 @media (any-hover: hover) { #toolbar .icon:not(:disabled):hover { color: var(--hover-ink); background: var(--g-hover); } }
 #toolbar .icon[aria-pressed="true"] { color: var(--fg); background: var(--g-wash); }
+/* The notebook's item count (owner request 2026-12-08: chips, not
+   strokes), on the button's top right; red past 10. */
+#notebook-btn .nb-count {
+  position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  background: var(--bar); color: var(--muted); font-size: 10px; font-weight: 600; line-height: 15px; text-align: center;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+#notebook-btn .nb-count.many { color: #ff3b30; }
 /* Retina screens: the pill's border is one device pixel (a CSS pixel is
    two there; 2026-11-23). */
 @media (min-resolution: 2dppx) {

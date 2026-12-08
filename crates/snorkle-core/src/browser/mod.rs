@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 use url::Url;
 
-use crate::blocklist::BlockList;
+use crate::blocklist::{BlockList, BlockedBy};
 use crate::input::{self, InputError, Interpretation, SearchEngine};
 use crate::os::OsSupport;
 use crate::policy::{self, BlockReason, Decision, Frame, HttpExceptions, Request, Source};
@@ -91,6 +91,12 @@ pub enum Effect {
         url: Url,
     },
     GoBack(TabId),
+    /// Go `steps` entries back in the tab's back list at once (the back
+    /// button's long-press menu; 1 is Back).
+    GoBackBy {
+        tab: TabId,
+        steps: u16,
+    },
     GoForward(TabId),
     Reload(TabId),
     Stop(TabId),
@@ -370,6 +376,9 @@ pub struct Browser {
 
 /// Most closed tabs remembered for ⌘⇧T.
 pub const MAX_CLOSED_TABS: usize = 50;
+/// The most entries the back button's long-press menu lists (and so the
+/// furthest `Browser::go_back_by` goes).
+pub const MAX_BACK_STEPS: u16 = 15;
 
 
 fn classify(kind: NavKind) -> Source {

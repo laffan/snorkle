@@ -325,6 +325,28 @@ fn adding_a_pattern_hides_open_pages_at_once() {
 }
 
 #[test]
+fn focus_mode_blocks_its_list_until_it_ends_then_its_notices_go() {
+    const NOW: u64 = 1_800_000_000_000;
+    const HOUR: u64 = 3_600_000;
+    let mut b = browser(4);
+    focus_block(&mut b, &["reddit\\.com"], NOW, NOW + HOUR);
+    let (t, _) = open_and_load(&mut b, "https://a.example/", 0);
+    let (v, _) = b.decide_navigation(t, &u("https://www.reddit.com/"), Frame::Main, NavKind::LinkActivated, 1);
+    assert_eq!(v, Verdict::Cancel);
+    assert!(matches!(
+        notice(&b, t),
+        Some(Notice::UserBlocked { focus_until_ms: Some(until), .. }) if until == NOW + HOUR
+    ));
+    // Not on the main list: off, nothing is blocked, and the notice goes
+    // (the page under it shows).
+    let out = focus_block(&mut b, &["reddit\\.com"], NOW + HOUR, NOW + HOUR);
+    assert_eq!(notice(&b, t), None);
+    assert!(out.contains(&Effect::ShowView { tab: t, pane: Pane::Full }));
+    let (v, _) = b.decide_navigation(t, &u("https://www.reddit.com/"), Frame::Main, NavKind::LinkActivated, 2);
+    assert_eq!(v, Verdict::Allow);
+}
+
+#[test]
 fn url_bar_attachment_is_per_tab_and_restored() {
     let mut b = browser(4);
     let (first, _) = open_and_load(&mut b, "https://a.example/", 0);

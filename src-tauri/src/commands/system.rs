@@ -62,6 +62,22 @@ pub async fn hover_focus(on: bool) -> Result<bool, String> {
         .map_err(|_| "Request failed.".to_string())
 }
 
+/// How far down iPadOS 26's window controls reach into the window, in
+/// points (0: none, and on macOS; `ContentHost::window_controls_top`), so
+/// the chrome keeps the sidebar's contents below them (2026-12-08).
+#[tauri::command]
+pub async fn window_controls() -> f64 {
+    let (tx, rx) = std::sync::mpsc::channel();
+    snorkle_content::dispatch_main(move || {
+        let mut top = 0.0;
+        with_host(|h| top = h.window_controls_top());
+        let _ = tx.send(top);
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(0.0))
+        .await
+        .unwrap_or(0.0)
+}
+
 /// Page zoom from the ⋯ menu (`step`: in, out or reset). The core picks
 /// the level; the content host applies it to the tab's web view.
 #[tauri::command]

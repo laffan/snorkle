@@ -7,7 +7,7 @@
 // matching pages from loading. Adding a pattern is immediate. Changing or
 // removing one first asks for a passage, typed out in full each time;
 // the core refuses the change unless it receives the passage exactly.
-let blocked = { patterns: [], message: '', default_message: '', passage: '' };
+let blocked = { patterns: [], message: '', default_message: '', passage: '', focus_patterns: [], focus_until_ms: null, max_focus_ms: 12 * 3600000 };
 
 function loadBlocked() {
   T.core.invoke('get_blocked').then((b) => { blocked = b; renderBlocked(); }).catch((e) => toast(String(e)));
@@ -29,6 +29,8 @@ function renderBlocked() {
   const m = $('blocked-message');
   if (document.activeElement !== m) m.value = blocked.message;
   m.placeholder = blocked.default_message;
+  // Focus Blocked and focus mode (focus.js).
+  if (typeof renderFocus === 'function') renderFocus();
 }
 
 function addBlocked() {
@@ -54,12 +56,18 @@ $('blocked-message').addEventListener('input', () => { $('blocked-message-state'
 // added at the end or the last one deleted is accepted, so pasting,
 // dropping, dictation, predictive text and moving the caret change
 // nothing.
-let unblock = null; // { pattern, typed, passage }
+// `kind`: 'list' (Settings → Blocked), 'focus' (Focus Blocked: the
+// passage only while focus mode is on, focus.js) or 'end-focus' (ending
+// focus mode early: the passage, then it ends).
+let unblock = null; // { pattern, typed, passage, kind }
 const UNBLOCK_ALLOWED = new Set(['insertText', 'deleteContentBackward']);
 
-function openUnblock(pattern) {
-  unblock = { pattern, typed: '', passage: blocked.passage };
+function openUnblock(pattern, kind = 'list') {
+  unblock = { pattern, typed: '', passage: blocked.passage, kind };
+  const ending = kind === 'end-focus';
+  $('unblock-pattern').parentElement.firstChild.textContent = ending ? 'Focus mode ' : 'Pattern ';
   $('unblock-pattern').textContent = pattern;
+  $('unblock-go').textContent = ending ? 'End Focus Mode' : 'Edit/Remove URL';
   $('unblock-step-type').hidden = false;
   $('unblock-step-edit').hidden = true;
   $('unblock-msg').textContent = '';
@@ -70,6 +78,13 @@ function openUnblock(pattern) {
   input.value = '';
   renderUnblock();
   $('unblock-modal').hidden = false;
+  reportLayout();
+  // Focus Blocked while focus mode is off: no passage.
+  if (kind === 'focus' && !blocked.focus_until_ms) {
+    unblock.typed = unblock.passage = '';
+    showUnblockEdit();
+    return;
+  }
   input.focus();
 }
 
@@ -77,6 +92,7 @@ function closeUnblock() {
   unblock = null;
   $('unblock-input').value = '';
   $('unblock-modal').hidden = true;
+  reportLayout();
 }
 
 function renderUnblock() {
@@ -136,16 +152,25 @@ $('unblock-cancel').addEventListener('click', closeUnblock);
 $('unblock-cancel2').addEventListener('click', closeUnblock);
 $('unblock-go').addEventListener('click', () => {
   if (!unblock || unblock.typed !== unblock.passage) return;
+  if (unblock.kind === 'end-focus') {
+    T.core.invoke('end_focus', { passage: unblock.typed })
+      .then((b) => { blocked = b; closeUnblock(); renderBlocked(); toast('Focus mode ended.'); })
+      .catch((e) => { $('unblock-msg').textContent = String(e); });
+    return;
+  }
+  showUnblockEdit();
+});
+function showUnblockEdit() {
   $('unblock-step-type').hidden = true;
   $('unblock-step-edit').hidden = false;
   const edit = $('unblock-edit');
   edit.value = unblock.pattern;
   edit.focus();
-});
+}
 function finishUnblock(replacement) {
   if (!unblock) return;
   const args = { pattern: unblock.pattern, replacement, passage: unblock.typed };
-  T.core.invoke('edit_blocked', args)
+  T.core.invoke(unblock.kind === 'focus' ? 'edit_focus_blocked' : 'edit_blocked', args)
     .then((b) => { blocked = b; closeUnblock(); renderBlocked(); })
     .catch((e) => { $('unblock-msg').textContent = String(e); });
 }
