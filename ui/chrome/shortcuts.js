@@ -144,7 +144,9 @@ function closeTabShortcut() {
 // cancelled, when another confirmation or tab takes its place, and kept
 // open by clicks elsewhere). With an anchor in a sidebar that is showing,
 // it sits just right of the sidebar beside that row (2026-11-15) instead
-// of above the pill.
+// of above the pill. `input` (2026-12-06): a text field after the text,
+// focused, with `placeholder`; `run` reads it from `confirm-input` (↩
+// runs it too, Escape cancels, dialogs.js).
 function askConfirm(text, ok, tab, run, alt = null, opts = {}) {
   if (confirmAction) closeConfirm(!confirmAction.dialog);
   confirmAction = {
@@ -160,9 +162,19 @@ function askConfirm(text, ok, tab, run, alt = null, opts = {}) {
   $('confirm-cancel').textContent = opts.cancelLabel || 'Cancel';
   $('confirm-alt').hidden = !alt;
   $('confirm-alt').textContent = alt ? alt.label : '';
+  const input = $('confirm-input');
+  input.hidden = !opts.input;
+  if (opts.input) {
+    input.value = '';
+    input.placeholder = opts.input.placeholder || '';
+    input.spellcheck = true;
+    input.setAttribute('autocapitalize', 'sentences');
+    input.setAttribute('autocorrect', 'on');
+  }
   $('confirm-pop').hidden = false;
   placeConfirm();
-  $(alt ? 'confirm-alt' : 'confirm-ok').focus();
+  if (opts.input) focusInput(input, true);
+  else $(alt ? 'confirm-alt' : 'confirm-ok').focus();
   syncMenuOpen();
   reportLayout();
 }
@@ -198,7 +210,13 @@ function closeConfirm(dismissed = true) {
   $('confirm-pop').classList.remove('anchored', 'page-dialog');
   $('confirm-alt').hidden = true;
   $('confirm-cancel').hidden = false;
-  $('confirm-input').hidden = true;
+  const input = $('confirm-input');
+  input.hidden = true;
+  // Back to what a page's prompt wants (askConfirm's field changes these).
+  input.placeholder = '';
+  input.spellcheck = false;
+  input.setAttribute('autocapitalize', 'off');
+  input.removeAttribute('autocorrect');
   syncMenuOpen();
   reportLayout();
   if (dismissed && was && was.cancel) was.cancel();

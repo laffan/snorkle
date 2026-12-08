@@ -235,6 +235,9 @@ pub struct Tab {
     /// The History preview's tab (2026-11-24, `Browser::open_preview`):
     /// never listed, saved, reopened, written to history or made active.
     pub preview: bool,
+    /// The start page's backdrop (2026-12-06, `browser::backdrop`): the
+    /// same as the preview's, shown behind a new tab's start page.
+    pub backdrop: bool,
 }
 
 /// A Save for Later archive shown in a tab (2026-11-09): which saved item,
@@ -342,11 +345,19 @@ impl Tab {
             diverted_ms: Vec::new(),
             home: None,
             preview: false,
+            backdrop: false,
         }
     }
 
     pub fn is_private(&self) -> bool {
         self.profile == Profile::Private
+    }
+
+    /// A tab the browser keeps for itself (the History preview, the start
+    /// page's backdrop): never listed, saved, reopened, written to history
+    /// or made active.
+    pub fn is_aside(&self) -> bool {
+        self.preview || self.backdrop
     }
 }
 

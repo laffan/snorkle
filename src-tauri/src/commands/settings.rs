@@ -1,6 +1,34 @@
-//! Settings → Blocked, tab favicons, passkeys.
+//! Settings → Blocked, the page behind new tabs, tab favicons, passkeys.
 
 use super::*;
+
+// ---- Settings → General → New tab ------------------------------------------
+
+/// The page behind new tabs (2026-12-06, `snorkle_core::browser::backdrop`):
+/// on or off, its address (as typed in the bar; `None` or blank: the
+/// default page, `DEFAULT_BACKDROP_URL`, kept here since the chrome holds
+/// no remote addresses) and whether its images are darkened until pointed
+/// at. Sent at launch and when changed. Refused unless the address is an
+/// http(s) page. Returns the address in effect, for Settings to show.
+#[tauri::command]
+pub fn set_backdrop(s: S<'_>, on: bool, url: Option<String>, dim: bool) -> Result<String, String> {
+    use snorkle_core::browser::{Backdrop, DEFAULT_BACKDROP_URL};
+    use snorkle_core::input::{interpret, Interpretation, DEFAULT_SEARCH};
+    let raw = url.as_deref().map(str::trim).filter(|u| !u.is_empty()).unwrap_or(DEFAULT_BACKDROP_URL);
+    let page = match interpret(raw, &DEFAULT_SEARCH) {
+        Ok(Interpretation::Url(u)) if matches!(u.scheme(), "http" | "https") => u,
+        _ => return Err("Enter a web address (https://…) for the page behind new tabs.".into()),
+    };
+    let shown = page.to_string();
+    let backdrop = on.then_some(Backdrop { url: page, dim });
+    // The backdrop's view modes are installed before its page is made, so
+    // its first load already has them (both run on the main thread, in
+    // order).
+    let effects = s.browser().set_backdrop(backdrop);
+    crate::scripts::apply(&s, true);
+    s.run(effects);
+    Ok(shown)
+}
 
 // ---- Settings → Blocked ----------------------------------------------------
 

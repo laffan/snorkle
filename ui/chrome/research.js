@@ -234,8 +234,10 @@ async function sendResearchTabsHome(r) {
 // the first shown when it is opened. A long selection's session gets a
 // short name from the AI too (unless renamed meanwhile). Its row pulses
 // until the tabs are in. Without a service, or when planning fails, the
-// session gets one search for the selection.
-function researchSelection(tab, text) {
+// session gets one search for the selection. `question` (2026-12-06,
+// selection.js): what the reader asked to know about it, blank for none;
+// the plan answers it from five angles.
+function researchSelection(tab, text, question = '') {
   T.core.invoke('start_research', { tab, text }).then((start) => {
     researchPlanning.add(start.id);
     renderResearchList(state && state.space);
@@ -246,6 +248,7 @@ function researchSelection(tab, text) {
       space: start.id,
       tab,
       text,
+      question: question.trim() || null,
       provider: ai ? ai.p : null,
       model: ai ? ai.id : null,
       provisional: start.provisional ? start.name : null,

@@ -1678,6 +1678,33 @@ hardware.
 - **[gap] Removed:** Ask AI on a selection (the chat is still in the summary panel) and Define on
   a selection (Define on the new-tab page stays).
 
+## Research asks first; a page behind new tabs (2026-12-06)
+
+- **[decide] Page behind new tabs is off by default.** The request asked for a setting that
+  defaults to the Public Domain Image Archive's infinite view; read as "the address defaults to
+  it", with the option itself off until turned on. Darken images is off by default too. Turning
+  either on by default is a one-line change each (`pref('backdrop')` / `pref('backdropDim')` in
+  `ui/chrome/backdrop.js`).
+- **[decide] Darken images and the app-wide modes.** With Darken images on, the backdrop is not
+  put in black and white or dark pages by the app-wide modes, so a picture pointed at shows in
+  colour; with it off, the app-wide black and white and dark pages apply to the backdrop as to
+  any page. Hide images and video never applies to it (a wall of grey boxes).
+- **[verify] On a device.** Nothing has run in WebKit: the backdrop's view in the start page's
+  pane with the field cut out of it (holes); dragging to pan the infinite view and the click that
+  ends a drag (the site cancels it; the app does not use the pin guard, which would take it); a
+  tap on a picture opening its page in the start page's tab; iPadOS's tap-to-focus on the
+  backdrop's container (refused by the core: it is never made active); keyboard focus moving from
+  the field to the page when the page is clicked. On iPad there is no hover without a pointer, so
+  Darken images leaves pictures dark until tapped (which also opens them). Checked here: the core
+  (`browser_backdrop.rs`), the style's presence, and the chrome's holes in Chromium with a
+  stubbed bridge.
+- **[gap] Memory.** While hidden the backdrop is one more live web view under the live-view
+  budget (on a 2-view iPad it competes with the last tab used); it is discarded like any
+  background tab and loaded again for the next start page.
+- **[verify] Research's question.** The confirmation's field asks for the keyboard with
+  `focus_chrome` as the start page's does, after the selection menu took the selection; on iPad
+  the page's selection may be cleared when the chrome takes focus (the text was already read).
+
 ## Back list, notebook count, iPad window controls, focus mode (2026-12-08)
 
 - **[verify] iPad window controls.** iPadOS 26 does not let an app hide the close, minimise and

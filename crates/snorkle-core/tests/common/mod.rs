@@ -3,8 +3,8 @@
 #![allow(dead_code, unused_imports)]
 
 pub use snorkle_core::browser::{
-    AfterCreate, Browser, Effect, NavErrorKind, NavKind, Pane, PopupStyle, SplitOrientation, SplitView, Verdict,
-    GESTURE_WINDOW_MS, MAX_DIVERTS,
+    AfterCreate, Backdrop, Browser, Effect, NavErrorKind, NavKind, Pane, PopupStyle, SplitOrientation, SplitView,
+    Verdict, DEFAULT_BACKDROP_URL, GESTURE_WINDOW_MS, MAX_DIVERTS,
 };
 pub use snorkle_core::os::{OsSupport, OsVersion};
 pub use snorkle_core::policy::Frame;

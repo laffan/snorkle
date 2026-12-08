@@ -514,15 +514,20 @@ pub struct ResearchDone {
 /// each becomes a tab of session `space`: a search the app builds
 /// ([`ai::research_search_url`]), not loaded until chosen. With
 /// `provisional` (the name a long selection gave the session) the session
-/// takes the model's short name, unless it was renamed meanwhile. Without
-/// a service (`provider`/`model` `None`), or when the request or its reply
-/// fails, the session gets one search for the selection.
+/// takes the model's short name, unless it was renamed meanwhile.
+/// `question` (2026-12-06) is the reader's answer to "What would you like
+/// to know about it?", blank for none; it steers the plan. Without a
+/// service (`provider`/`model` `None`), or when the request or its reply
+/// fails, the session gets one search for the selection (after the
+/// question, when there is one).
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn research_tabs(
     s: S<'_>,
     space: String,
     tab: u64,
     text: String,
+    question: Option<String>,
     provider: Option<Provider>,
     model: Option<String>,
     provisional: Option<String>,
@@ -531,6 +536,7 @@ pub async fn research_tabs(
         return Err("That research session is gone.".into());
     }
     let text = snorkle_core::selection::clean_text(&text).ok_or("Select some text to research.")?;
+    let question = ai::clean_question(question.as_deref());
     let (title, url) = {
         let b = s.browser();
         let t = b.tab(snorkle_core::tabs::TabId(tab));
@@ -541,13 +547,14 @@ pub async fn research_tabs(
         (t.map(|t| t.title.clone()).unwrap_or_default(), url)
     };
     let plan = match (provider, model) {
-        (Some(p), Some(model)) => research_plan(&s, p, &model, &text, &title, &url).await,
+        (Some(p), Some(model)) => research_plan(&s, p, &model, &text, question.as_deref(), &title, &url).await,
         _ => Err("Add an AI service in Settings → AI to plan research tabs.".to_string()),
     };
     let (angles, short, error) = match plan {
         Ok(plan) => (plan.angles, plan.name, None),
         Err(e) => {
-            let one = ai::ResearchAngle { title: ai::selection_name(&text), query: text.clone() };
+            let query = ai::fallback_query(&text, question.as_deref());
+            let one = ai::ResearchAngle { title: ai::selection_name(&text), query };
             (vec![one], String::new(), Some(e))
         }
     };
@@ -574,11 +581,12 @@ async fn research_plan(
     p: Provider,
     model: &str,
     text: &str,
+    question: Option<&str>,
     title: &str,
     url: &str,
 ) -> Result<ai::ResearchPlan, String> {
     let key = key(p)?;
-    let req = ai::research_request(p, &key, model, text, title, url)?;
+    let req = ai::research_request(p, &key, model, text, question, title, url)?;
     let (status, body) = send(s, p, Some(model), &format!("research plan ({model})"), req).await?;
     ai::parse_research(p, status, &body)
 }

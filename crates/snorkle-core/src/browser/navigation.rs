@@ -279,6 +279,12 @@ impl Browser {
         // opens in a new tab instead (`pins.rs`), and so (2026-11-30) does
         // a page's own navigation right after a real click or key press
         // there (a post opened from a button's handler with `location`).
+        // The start page's backdrop keeps its page (`backdrop.rs`).
+        if frame == Frame::Main && !own_load {
+            if let Some(verdict) = self.backdrop_navigation(id, url, kind, now, &mut out) {
+                return (verdict, out);
+            }
+        }
         let pin_link = frame == Frame::Main
             && !own_load
             && (kind == NavKind::LinkActivated || (kind == NavKind::Other && self.pin_script_navigation(id, now)));
@@ -363,6 +369,14 @@ impl Browser {
     ) -> (Option<TabId>, Vec<Effect>) {
         let mut out = Vec::new();
         let Some(op) = self.tab(opener) else { return (None, out) };
+        // The start page's backdrop opens no windows: a link to one opens
+        // in the start page's tab (`backdrop.rs`).
+        if op.backdrop {
+            if let Some(url) = url {
+                self.open_from_backdrop(opener, url, now, &mut out);
+            }
+            return (None, out);
+        }
         // The popup and its opener both stay live; never exceed the budget.
         if !self.os.allows_browsing() || self.budget.max_live < 2 {
             return (None, out);

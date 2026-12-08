@@ -135,6 +135,7 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::set_blocked_message,
         commands::tab_icons,
         commands::set_swipe_navigation,
+        commands::set_backdrop,
         commands::set_open_app_links,
         commands::open_in_app,
         commands::save_for_later,
