@@ -1731,3 +1731,28 @@ hardware.
 - **[decide] Notebook count.** Counts chips (links, quotes, clips, typed notes); hidden at 0; red
   from 11 ("more than 10").
 
+
+## Notebook: zoom, list; minimap and scroll link removed (2026-12-09)
+
+Checked in Chromium (Playwright) against a stub of the app; nothing run on an iPad or a Mac.
+
+- **[verify] Trackpad pinch in WKWebView.** The notebook listens to WebKit's `gesturechange` and to
+  wheel events with `ctrlKey` (reports differ on which current Safari sends; a 2024 report says
+  Safari 18 sends the wheel). Once a gesture event is heard, `ctrlKey` wheels are ignored, so a
+  WebKit that sends both zooms once per pinch, but the very first pinch of a session could zoom
+  twice if its wheels arrive before `gesturestart`. Not checked: whether the chrome's WKWebView on
+  macOS delivers either while its own magnification is off, and whether ⌃-scroll with a mouse
+  (also a `ctrlKey` wheel) should zoom (it does now, until a gesture is heard).
+- **[verify] Finger pinch on iPadOS.** Pointer events for two touches; the gesture events iPadOS
+  also sends are ignored while fingers are down. A second finger arriving after the first has been
+  held still for 0.5 s finds a lasso already begun (as before) and does not pinch.
+- **[decide] Zoom range and reset.** 25 %–400 %, kept per notebook (`pan.z`); a label shows the
+  zoom when it is not 100 % and a press on it resets it. No keyboard shortcut (⌘+ / ⌘− stay the
+  page's).
+- **[decide] What the list shows and where a press goes.** Chips only (links, quotes, clips, typed
+  notes), as the button's count; handwriting is not listed. A press opens the item's page; only a
+  typed note with no page is shown on the pad. The list does not follow the search field.
+- **[fixed] Taps on handwriting threw.** `touches` (notebook/base.js) called `strokeBox` from
+  ink.js's closure, out of its scope; a tap or double tap on a pad with
+  strokes, and the eraser, threw a ReferenceError (going to a note's page, typing a note by double
+  tap). It now takes it from `SnorkleNb`.

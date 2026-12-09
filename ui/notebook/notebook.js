@@ -2,13 +2,11 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { ICONS, RED_INK, SVG_NS, WRITING_PAUSE_MS, capture, createMinimap, createSurface, darkCopy, el, emptyPad, icon, pageOf, penRestedMs, pref, setPref } = NB;
+  const { ICONS, RED_INK, SVG_NS, WRITING_PAUSE_MS, capture, createItemList, createSurface, darkCopy, el, emptyPad, icon, pageOf, penRestedMs, pref, setPref } = NB;
 
   // ---- the notebook: its bar over the canvas (NotepadBody.tsx) ----------------------------------
 
   const COLOR_KEY = 'nbPenColor';
-  const MAP_KEY = 'nbMap';
-  const FOLLOW_KEY = 'nbFollow';
   const SAVE_MS = 600;
 
   // `root`: the panel to fill. `env` (from chrome/wiring.js):
@@ -22,7 +20,6 @@
     let pad = emptyPad();
     let loaded = false;
     let surface = null;
-    let minimap = null;
     let visit = 0;
     let lastPage = '';
 
@@ -83,8 +80,9 @@
       b.appendChild(svg);
       return b;
     };
-    const mapBtn = toolBtn(ICONS.map(), 'Show a minimap of the whole notebook', 'Minimap');
-    const followBtn = toolBtn(ICONS.follow(), 'Follow the page shown: the notebook shows what was written about it', 'Follow the page');
+    // The list (2026-12-09; until then a minimap and a scroll link that
+    // followed the page shown were here).
+    const listBtn = toolBtn(ICONS.list(), 'List the links, quotes, clips and notes in the notebook', 'List');
     const searchBtn = toolBtn(ICONS.search(), 'Search the notebook (⌘F here)', 'Search the notebook');
     const grab = el('div', 'notepad-bar-grab');
     const modes = el('div', 'notepad-modes');
@@ -108,7 +106,7 @@
     const undoBtn = toolBtn(ICONS.undo(), 'Undo (⌘Z)', 'Undo');
     undoBtn.classList.add('notepad-undo');
     undoBtn.disabled = true;
-    capsule.append(fromPages, mapBtn, followBtn, searchBtn, grab, modes, undoBtn);
+    capsule.append(fromPages, listBtn, searchBtn, grab, modes, undoBtn);
     bar.appendChild(capsule);
 
     // Search (2026-11-16): a field under the bar; ↩ / ⇧↩ (or the arrows)
@@ -143,22 +141,26 @@
     searchRow.append(searchInput, searchCount, searchPrev, searchNext, searchClose);
 
     const main = el('div', 'notepad-main');
-    const mapBox = el('div', 'notepad-minimap');
+    const listBox = el('div', 'notepad-list');
     const canvas = el('div', 'notepad-canvas');
     const trash = el('button', 'notepad-trash');
     trash.type = 'button';
     trash.title = 'Clear the notebook';
     trash.setAttribute('aria-label', 'Clear the notebook');
     trash.appendChild(ICONS.trashBig());
-    main.append(canvas, trash);
+    // The scale, while it is not 100 % (pinch); a press sets it back.
+    const zoomBtn = el('button', 'notepad-zoom');
+    zoomBtn.type = 'button';
+    zoomBtn.title = 'Back to 100 %';
+    zoomBtn.hidden = true;
+    main.append(canvas, trash, zoomBtn);
     root.append(bar, searchRow, main);
 
     // --- state of the bar
     let tool = 'pen';
     let borrowed = false;
     let color = pref(COLOR_KEY, '') === RED_INK ? RED_INK : '';
-    let map = pref(MAP_KEY, '0') === '1';
-    let followOn = pref(FOLLOW_KEY, '0') === '1';
+    let list = null;
     let clipping = false;
     let confirming = null;
 
@@ -169,26 +171,47 @@
       on(redBtn, shown === 'pen' && color === RED_INK);
       on(eraserBtn, shown === 'eraser');
       on(lassoBtn, shown === 'lasso');
-      mapBtn.classList.toggle('active', map);
-      mapBtn.setAttribute('aria-pressed', String(map));
-      followBtn.classList.toggle('active', followOn);
-      followBtn.setAttribute('aria-pressed', String(followOn));
+      listBtn.classList.toggle('active', !!list);
+      listBtn.setAttribute('aria-pressed', String(!!list));
       clipBtn.classList.toggle('active', clipping);
       clipBtn.setAttribute('aria-pressed', String(clipping));
       undoBtn.disabled = !(surface && surface.canUndo());
     }
 
-    function setMap(onOff) {
-      map = onOff;
-      setPref(MAP_KEY, onOff ? '1' : '0');
-      if (minimap) { minimap.destroy(); minimap = null; }
-      main.classList.toggle('with-map', onOff);
-      if (onOff) {
-        main.prepend(mapBox);
-        if (surface) minimap = createMinimap(mapBox, surface, () => pad);
-      } else mapBox.remove();
+    // The list over the canvas (notebook/list.js), kept up to date with
+    // the pad while it is open.
+    let unwatchList = null;
+    function setList(on) {
+      if (on === !!list || (on && !surface)) return;
+      if (on) {
+        list = createItemList(listBox, {
+          pad: () => pad,
+          goTo: (t) => env.goTo(t),
+          show: (l) => { setList(false); surface.showItem(l); },
+          remove: (l) => surface.removeLink(l),
+        });
+        list.render();
+        unwatchList = surface.watch((what) => { if (what === 'content' && list) list.render(); });
+        main.appendChild(listBox);
+        closeConfirm();
+      } else {
+        if (unwatchList) unwatchList();
+        unwatchList = null;
+        list = null;
+        listBox.remove();
+        listBox.replaceChildren();
+      }
+      main.classList.toggle('listing', on);
       renderBar();
     }
+
+    function showZoom(z) {
+      const pct = Math.round(z * 100);
+      zoomBtn.hidden = pct === 100;
+      zoomBtn.textContent = `${pct} %`;
+      zoomBtn.setAttribute('aria-label', `Zoom ${pct} %; back to 100 %`);
+    }
+    zoomBtn.addEventListener('click', () => { if (surface) surface.zoomTo(1); });
 
     function pickColor(c) {
       color = c;
@@ -204,14 +227,7 @@
     eraserBtn.addEventListener('click', () => surface && surface.setTool('eraser'));
     lassoBtn.addEventListener('click', () => surface && surface.setTool('lasso'));
     undoBtn.addEventListener('click', () => surface && surface.undo());
-    mapBtn.addEventListener('click', () => setMap(!map));
-    followBtn.addEventListener('click', () => {
-      followOn = !followOn;
-      setPref(FOLLOW_KEY, followOn ? '1' : '0');
-      renderBar();
-      const p = env.place();
-      if (followOn && surface && p) surface.follow(p.url);
-    });
+    listBtn.addEventListener('click', () => setList(!list));
 
     function showCount(r) {
       const q = searchInput.value.trim();
@@ -517,11 +533,12 @@
         toolChanged: (t) => { tool = t; renderBar(); },
         lassoBorrowed: (b) => { borrowed = b; renderBar(); },
         searchChanged: (r) => { if (!searchRow.hidden) showCount(r); },
+        zoomChanged: showZoom,
         toast: (m) => env.toast(m),
         flush,
       });
       surface.setColor(color);
-      setMap(map);
+      showZoom(surface.zoom());
       renderBar();
       reportCount();
       for (const f of waiting.splice(0)) f();
@@ -544,13 +561,12 @@
 
     return {
       // The page shown changed (another page, or another tab): a stroke
-      // after it starts a new note; the pad follows it, if asked to.
+      // after it starts a new note.
       pageChanged(url) {
         const page = pageOf(url || '');
         if (page === lastPage) return;
         lastPage = page;
         visit++;
-        if (followOn && page) whenReady(() => surface.follow(page));
       },
       // Clip mode ended in the page (a clip made there, Escape), or the
       // page changed under it.

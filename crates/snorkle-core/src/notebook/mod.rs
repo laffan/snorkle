@@ -476,6 +476,10 @@ fn id(v: Option<&Value>) -> Option<String> {
     (!s.is_empty() && s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).then(|| s.to_string())
 }
 
+/// The notebook's zoom limits (`pan.z`), as the chrome's (notebook/zoom.js).
+const MIN_ZOOM: f64 = 0.25;
+const MAX_ZOOM: f64 = 4.0;
+
 fn num(v: Option<&Value>, max: f64) -> Option<f64> {
     v?.as_f64().filter(|n| n.is_finite() && n.abs() <= max)
 }
@@ -638,6 +642,9 @@ pub fn clean(json: &str) -> Option<String> {
     let pan = serde_json::json!({
         "x": pan.and_then(|p| num(p.get("x"), 1e7)).unwrap_or(0.0),
         "y": pan.and_then(|p| num(p.get("y"), 1e7)).unwrap_or(0.0),
+        // The zoom (pinch, 2026-12-09): 1 is as written; kept within the
+        // chrome's own limits (notebook/zoom.js, MIN_ZOOM..MAX_ZOOM).
+        "z": pan.and_then(|p| num(p.get("z"), 1e3)).filter(|z| *z > 0.0).map_or(1.0, |z| z.clamp(MIN_ZOOM, MAX_ZOOM)),
     });
     let out = serde_json::json!({ "version": 1, "strokes": strokes, "notes": notes, "links": links, "pan": pan });
     let text = serde_json::to_string(&out).ok()?;

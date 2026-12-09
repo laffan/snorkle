@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { SVG_NS, bounds, capture, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadSearch, createTextNotes, dropEmpty, el, itemsText, newId, pageOf, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches } = NB;
+  const { SVG_NS, capture, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadClipboard, createPadSearch, createTextNotes, clampZoom, dropEmpty, el, newId, panAbout, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches, watchTrackpadZoom } = NB;
 
   // ---- the canvas (surface.ts) ------------------------------------------------------------
 
@@ -16,6 +16,7 @@
   const ERASE_PX = 10;
   const ERASER_BUTTON = 32;
   const GLIDE_MS = 350;
+  const GRID_PX = 20; // notebook.css, .notepad-canvas background-size
 
   function createSurface(host, env) {
     const layer = el('div', 'notepad-layer');
@@ -34,7 +35,11 @@
     let current = null;
     let tool = 'pen';
     let color = '';
-    let pan = { ...env.pad().pan };
+    let pan = { x: env.pad().pan.x, y: env.pad().pan.y };
+    // The scale the pad is drawn at (pinch; notebook/zoom.js): a point of
+    // the pad at (x, y) shows at (x·zoom + pan.x, y·zoom + pan.y).
+    let zoom = clampZoom(env.pad().pan.z);
+    const savePan = () => { env.pad().pan = { x: pan.x, y: pan.y, z: zoom }; };
     // The view's last known size (the panel may be hidden when something
     // arrives from a page).
     let seen = { w: host.clientWidth || 320, h: host.clientHeight || 480 };
@@ -44,34 +49,19 @@
     let panFrame = 0;
     const showPan = () => {
       panFrame = 0;
-      ink.setPan(pan.x, pan.y);
-      layer.style.transform = under.style.transform = `translate(${pan.x}px, ${pan.y}px)`;
+      ink.setPan(pan.x, pan.y, zoom);
+      layer.style.transform = under.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
       host.style.backgroundPosition = `${pan.x}px ${pan.y}px`;
+      host.style.backgroundSize = `${GRID_PX * zoom}px ${GRID_PX * zoom}px`;
+      host.style.setProperty('--nb-zoom', String(zoom));
       tell('view');
     };
     const applyPan = () => { if (!panFrame) panFrame = requestAnimationFrame(showPan); };
 
-    // Following the page shown (the scroll link): a glide to what was
-    // written about it (follow.ts, for addresses instead of PDF pages).
+    // A glide of the pan (to a search's match, to a new item, to an item
+    // chosen in the list).
     let glide = 0;
     function stopGlide() { cancelAnimationFrame(glide); glide = 0; }
-    function follow(url) {
-      const page = pageOf(url);
-      if (!page || g) return;
-      const pad = env.pad();
-      let top = null;
-      const take = (x, y) => { if (top === null || y < top.y) top = { x, y }; };
-      for (const n of pad.notes) {
-        if (pageOf(n.url) !== page) continue;
-        for (const s of pad.strokes) if (s.note === n.id) { const b = strokeBox(s); take(b[0], b[1]); }
-      }
-      for (const l of pad.links) if (pageOf(l.target.url) === page) take(l.x, l.y);
-      if (!top) return;
-      const w = host.clientWidth || seen.w;
-      const to = { x: pan.x, y: Math.round(40 - top.y) };
-      if (top.x + pan.x < 0 || top.x + pan.x > w - 40) to.x = Math.round(20 - top.x);
-      glideTo(to);
-    }
 
     // The pan eased to `to` (350 ms; a press stops it), then kept.
     function glideTo(to) {
@@ -84,7 +74,7 @@
         pan = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
         showPan();
         if (k < 1) glide = requestAnimationFrame(stepGlide);
-        else { glide = 0; env.pad().pan = { ...pan }; env.changed(); }
+        else { glide = 0; savePan(); env.changed(); }
       };
       glide = requestAnimationFrame(stepGlide);
     }
@@ -92,7 +82,7 @@
     let origin = null;
     const toCanvas = (cx, cy) => {
       const r = origin || host.getBoundingClientRect();
-      return [cx - r.left - pan.x, cy - r.top - pan.y];
+      return [(cx - r.left - pan.x) / zoom, (cy - r.top - pan.y) / zoom];
     };
 
     const dropEmptyNotes = () => dropEmpty(env.pad());
@@ -117,6 +107,7 @@
       tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy),
       edit: (l) => texts.edit(l),
       toast: (m) => (env.toast ? env.toast(m) : undefined),
+      zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
       quoteAt: (target, at) => (api ? api.addLink(target, null, at) : null),
     });
@@ -126,6 +117,7 @@
       layer,
       pad: env.pad,
       pan: () => pan,
+      zoom: () => zoom,
       place: env.place,
       chipOf: (id) => chips.get(id),
       add: (l) => {
@@ -148,7 +140,7 @@
 
     // Search in the pad: notebook/search.js (the closure's state it reads is
     // passed in; `pan` changes, so it is read through a function).
-    const padSearch = createPadSearch({ env, chips, layer, labels, ink, host, pan: () => pan, glideTo });
+    const padSearch = createPadSearch({ env, chips, layer, labels, ink, host, pan: () => pan, zoom: () => zoom, glideTo });
     const { setSearch, stepSearch, endSearch, refreshSearch } = padSearch;
 
     function drawLabels() {
@@ -217,9 +209,10 @@
       if (!chip) return;
       const w = chip.offsetWidth || 120;
       const h = chip.offsetHeight || 30;
-      const right = vw - pan.x - 8;
-      if (link.x + w > right) link.x = Math.round(Math.max(-pan.x + 8, right - w));
-      if (link.x < -pan.x + 8) link.x = Math.round(-pan.x + 8);
+      const left = -pan.x / zoom + 8;
+      const right = (vw - pan.x) / zoom - 8;
+      if (link.x + w > right) link.x = Math.round(Math.max(left, right - w));
+      if (link.x < left) link.x = Math.round(left);
       const boxes = env.pad().links.filter((l) => l !== link).map((l) => {
         const c = chips.get(l.id);
         return [l.x, l.y, l.x + (c ? c.offsetWidth : 120), l.y + (c ? c.offsetHeight : 30)];
@@ -251,28 +244,30 @@
         bottom = Math.max(bottom, b);
         if (!lowest || b > lowest.b) lowest = { x: l.x, b };
       }
-      const x = lowest ? lowest.x : Math.max(20, 24 - pan.x);
-      return [Math.round(x), Math.round(bottom === -Infinity ? 40 - pan.y : bottom + STACK_GAP)];
+      const x = lowest ? lowest.x : Math.max(20, (24 - pan.x) / zoom);
+      return [Math.round(x), Math.round(bottom === -Infinity ? (40 - pan.y) / zoom : bottom + STACK_GAP)];
     }
     // The pad panned so a stacked item shows: glided to it while the pad
     // is shown (only if it is not in view already), set for next time
     // while it is not.
     function showStacked(link, shown, vw, vh) {
-      const [w, h] = linkChips.sizes([[link, chips.get(link.id)]]).get(link.id) || [120, 40];
+      const [w, h] = (linkChips.sizes([[link, chips.get(link.id)]]).get(link.id) || [120, 40]).map((v) => v * zoom);
+      const [x, y] = [link.x * zoom, link.y * zoom];
       const to = { ...pan };
-      if (link.x + to.x < 8 || link.x + Math.min(w, vw - 16) + to.x > vw - 8) to.x = Math.round(20 - link.x);
-      if (link.y + h + to.y > vh - 16) to.y = Math.round(vh - 16 - h - link.y);
-      if (link.y + to.y < 16) to.y = Math.round(Math.max(16, vh * 0.35 - h / 2) - link.y);
+      if (x + to.x < 8 || x + Math.min(w, vw - 16) + to.x > vw - 8) to.x = Math.round(20 - x);
+      if (y + h + to.y > vh - 16) to.y = Math.round(vh - 16 - h - y);
+      if (y + to.y < 16) to.y = Math.round(Math.max(16, vh * 0.35 - h / 2) - y);
       if (to.x === pan.x && to.y === pan.y) return;
       if (shown) { glideTo(to); return; }
       pan = to;
-      env.pad().pan = { ...pan };
+      savePan();
       showPan();
     }
 
     function render() {
       lasso.clear();
-      pan = { ...env.pad().pan };
+      pan = { x: env.pad().pan.x, y: env.pad().pan.y };
+      zoom = clampZoom(env.pad().pan.z);
       drawLabels();
       cancelAnimationFrame(panFrame);
       showPan();
@@ -288,7 +283,7 @@
 
     function eraseAt(x, y, step) {
       const pad = env.pad();
-      const hit = pad.strokes.filter((s) => touches(s, x, y, ERASE_PX));
+      const hit = pad.strokes.filter((s) => touches(s, x, y, ERASE_PX / zoom));
       if (!hit.length) return;
       step.strokes.push(...hit);
       pad.strokes = pad.strokes.filter((s) => !hit.includes(s));
@@ -314,6 +309,9 @@
     function onDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const pen = e.pointerType === 'pen';
+      if (e.pointerType === 'touch') fingers.add(e.pointerId);
+      // A second finger while one pans: a pinch.
+      if (g && g.kind === 'pan' && g.touch && e.pointerType === 'touch' && e.pointerId !== g.id) { startPinch(e); return; }
       if (g) {
         if (pen || performance.now() - heardAt > STALE_MS) end(g, 'pointercancel', g.last[0], g.last[1]);
         else return;
@@ -325,7 +323,7 @@
       origin = host.getBoundingClientRect();
       heardAt = performance.now();
       if (e.pointerType !== 'touch') penDown(me);
-      const press = { id: e.pointerId, from: [e.clientX, e.clientY], last: [e.clientX, e.clientY], t0: heardAt, hold: 0 };
+      const press = { id: e.pointerId, from: [e.clientX, e.clientY], last: [e.clientX, e.clientY], t0: heardAt, hold: 0, touch: e.pointerType === 'touch' };
       const [x, y] = toCanvas(e.clientX, e.clientY);
       let cleared = false;
       if (lasso.has()) {
@@ -358,6 +356,7 @@
     }
 
     function onMove(e) {
+      if (g && g.kind === 'pinch') { pinchMove(e); return; }
       if (!g || e.pointerId !== g.id) return;
       heardAt = performance.now();
       penHeard(heardAt);
@@ -372,7 +371,7 @@
         pan = { x: pan.x + dx, y: pan.y + dy };
         applyPan();
       } else if (g.kind === 'lasso') lasso.extend(x, y);
-      else if (g.kind === 'move') lasso.drag(e.clientX - g.from[0], e.clientY - g.from[1]);
+      else if (g.kind === 'move') lasso.drag((e.clientX - g.from[0]) / zoom, (e.clientY - g.from[1]) / zoom);
       else if (g.kind === 'erase') eraseAt(x, y, g.step);
       else {
         const n = g.pts.length;
@@ -385,7 +384,7 @@
     function noteAt(cx, cy) {
       const [x, y] = toCanvas(cx, cy);
       const pad = env.pad();
-      for (let i = pad.strokes.length - 1; i >= 0; i--) if (touches(pad.strokes[i], x, y, HIT_PX)) return pad.strokes[i].note;
+      for (let i = pad.strokes.length - 1; i >= 0; i--) if (touches(pad.strokes[i], x, y, HIT_PX / zoom)) return pad.strokes[i].note;
       return null;
     }
 
@@ -404,8 +403,55 @@
     }
 
     function onUp(e) {
-      if (g && e.pointerId === g.id) end(g, e.type, e.clientX, e.clientY);
+      fingers.delete(e.pointerId);
+      if (g && g.kind === 'pinch' ? g.at.has(e.pointerId) : g && e.pointerId === g.id) end(g, e.type, e.clientX, e.clientY);
     }
+
+    // ---- zoom: two fingers pinch (here), a trackpad pinches (zoom.js) ----
+    const fingers = new Set();
+    function setZoom(nz, vx, vy) {
+      nz = clampZoom(nz);
+      if (nz === zoom) return;
+      pan = panAbout(pan, zoom, nz, vx, vy);
+      zoom = nz;
+      applyPan();
+      if (env.zoomChanged) env.zoomChanged(zoom);
+    }
+    // The point of the pad under the two fingers' middle stays under it.
+    function startPinch(e) {
+      e.preventDefault();
+      capture(host, e.pointerId);
+      clearTimeout(g.hold);
+      const at = new Map([[g.id, g.last], [e.pointerId, [e.clientX, e.clientY]]]);
+      const [a, b] = [...at.values()];
+      g = { kind: 'pinch', at, last: g.last, from: g.from, t0: g.t0, hold: 0, d0: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), z0: zoom };
+    }
+    function pinchMove(e) {
+      if (!g.at.has(e.pointerId)) return;
+      heardAt = performance.now();
+      g.at.set(e.pointerId, [e.clientX, e.clientY]);
+      g.last = [e.clientX, e.clientY];
+      const [a, b] = [...g.at.values()];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const r = origin || host.getBoundingClientRect();
+      if (!g.mid) g.mid = mid;
+      // The pan follows the middle as it moves (two-finger pan), then the
+      // scale changes about it.
+      pan = { x: pan.x + mid[0] - g.mid[0], y: pan.y + mid[1] - g.mid[1] };
+      g.mid = mid;
+      setZoom(g.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / g.d0, mid[0] - r.left, mid[1] - r.top);
+      applyPan();
+    }
+    const zoomDone = () => { stopGlide(); savePan(); env.changed(); };
+    const trackpad = watchTrackpadZoom(host, {
+      zoomBy(f, cx, cy) {
+        stopGlide();
+        const r = host.getBoundingClientRect();
+        setZoom(zoom * f, cx - r.left, cy - r.top);
+      },
+      touching: () => fingers.size > 0,
+      ended: zoomDone,
+    });
 
     function end(done, type, cx, cy) {
       if (g !== done) return;
@@ -414,6 +460,7 @@
       clearTimeout(done.hold);
       penUp(me);
       const tap = type === 'pointerup' && Math.hypot(cx - done.from[0], cy - done.from[1]) < TAP_PX && performance.now() - done.t0 < LASSO_HOLD_MS;
+      if (done.kind === 'pinch') { zoomDone(); return; }
       if (done.kind === 'lasso') {
         lasso.finish();
         if (done.borrowed && env.lassoBorrowed) env.lassoBorrowed(false);
@@ -421,7 +468,7 @@
       }
       if (done.kind === 'move') {
         if (tap) lasso.clear();
-        else lasso.drop(cx - done.from[0], cy - done.from[1]);
+        else lasso.drop((cx - done.from[0]) / zoom, (cy - done.from[1]) / zoom);
         return;
       }
       if (done.kind === 'erase') {
@@ -469,11 +516,12 @@
     }
 
     function onWheel(e) {
+      if (trackpad.onWheel(e)) return;
       e.preventDefault();
       stopGlide();
       pan = { x: pan.x - e.deltaX, y: pan.y - e.deltaY };
       applyPan();
-      env.pad().pan = { ...pan };
+      savePan();
       env.changed();
     }
 
@@ -494,10 +542,30 @@
 
     render();
 
+    // Copy and paste of the lasso's items: notebook/clipboard.js.
+    const clipboard = createPadClipboard({
+      env, lasso, ink, history, drawLabels,
+      view: () => ({ x: -pan.x / zoom, y: -pan.y / zoom, w: (host.clientWidth || seen.w) / zoom, h: (host.clientHeight || seen.h) / zoom }),
+    });
+
     const api = {
       render,
-      follow,
       tool: () => tool,
+      zoom: () => zoom,
+      // The scale set about the middle of the view (the zoom button: 1).
+      zoomTo(nz) {
+        stopGlide();
+        setZoom(nz, (host.clientWidth || seen.w) / 2, (host.clientHeight || seen.h) / 2);
+        zoomDone();
+      },
+      // An item chosen in the list: the pad glides to it (its top left a
+      // little in from the view's).
+      showItem(l) {
+        if (!env.pad().links.includes(l)) return;
+        glideTo({ x: Math.round(24 - l.x * zoom), y: Math.round(40 - l.y * zoom) });
+      },
+      // An item deleted from the list (one undo brings it back).
+      removeLink(l) { if (env.pad().links.includes(l)) removeItems([], [l]); },
       setTool,
       setColor(c) {
         color = c;
@@ -518,7 +586,7 @@
         const shown = host.clientWidth > 0 && host.clientHeight > 0;
         const vw = shown ? host.clientWidth : seen.w;
         const vh = shown ? host.clientHeight : seen.h;
-        const half = clip ? Math.max(80, Math.min(clip.w, vw * 0.7)) / 2 : 90;
+        const half = clip ? Math.max(80, Math.min(clip.w, (vw / zoom) * 0.7)) / 2 : 90;
         const link = { id: newId('link'), x: 0, y: 0, target };
         if (clip) { link.image = clip.image; if (clip.imageDark) link.imageDark = clip.imageDark; link.w = Math.round(half * 2); }
         const dropped = shown && at;
@@ -578,54 +646,7 @@
         env.changed();
       },
       commitText: () => texts.commit(),
-      // Copy (2026-11-16): the selected strokes (with their notes) and
-      // links, as data to paste back in, and as plain text for other apps.
-      copyItems() {
-        const sel = lasso.selected();
-        if (!sel.strokes.length && !sel.links.length) return null;
-        const noteIds = new Set(sel.strokes.map((st) => st.note));
-        const items = JSON.parse(JSON.stringify({
-          strokes: sel.strokes,
-          notes: env.pad().notes.filter((n) => noteIds.has(n.id)),
-          links: sel.links,
-        }));
-        return { items, text: itemsText(sel.links) || 'Handwriting from the Snorkle notebook' };
-      },
-      cutItems() {
-        const c = this.copyItems();
-        if (c) lasso.remove();
-        return c;
-      },
-      // Items copied before: placed `step` × 24 px down and right of where
-      // they were while that is in view, else at the view's top left; new
-      // ids; selected, to be moved at once. One undo takes them away.
-      pasteItems(items, step) {
-        const pad = env.pad();
-        let box = [Infinity, Infinity, -Infinity, -Infinity];
-        const grow = (b) => { box = [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])]; };
-        for (const st of items.strokes) grow(bounds(st.points));
-        for (const l of items.links) grow([l.x, l.y, l.x + (l.w || 120), l.y + (l.h || 40)]);
-        if (!Number.isFinite(box[0])) return;
-        const v = { x: -pan.x, y: -pan.y, w: host.clientWidth || seen.w, h: host.clientHeight || seen.h };
-        const inView = box[0] >= v.x && box[1] >= v.y && box[0] < v.x + v.w - 40 && box[1] < v.y + v.h - 40;
-        const dx = inView ? 24 * step : Math.round(v.x + 30 - box[0]);
-        const dy = inView ? 24 * step : Math.round(v.y + 40 - box[1]);
-        const ids = new Map();
-        const notes = items.notes.map((n) => { const id = newId('note'); ids.set(n.id, id); return { ...n, id, createdMs: Date.now() }; });
-        const strokes = items.strokes.map((st) => {
-          if (!ids.has(st.note)) { const id = newId('note'); ids.set(st.note, id); notes.push({ id, createdMs: Date.now() }); }
-          return { ...st, id: newId('s'), note: ids.get(st.note), points: st.points.map((p, i) => Math.round((p + (i % 2 ? dy : dx)) * 10) / 10) };
-        });
-        const links = items.links.map((l) => ({ ...l, id: newId(l.text !== undefined ? 'text' : 'link'), x: Math.round(l.x + dx), y: Math.round(l.y + dy), fixed: undefined }));
-        pad.notes.push(...notes);
-        pad.strokes.push(...strokes);
-        pad.links.push(...links);
-        history.push({ kind: 'paste', strokes: strokes.map((x) => x.id), links: links.map((x) => x.id), notes: notes.map((x) => x.id) });
-        ink.redraw();
-        drawLabels();
-        lasso.selectItems(strokes, links);
-        env.changed();
-      },
+      ...clipboard,
       typeAt: (cx, cy, text) => texts.typeAt(cx, cy, text),
       // Text from elsewhere: a web address becomes a link, other text a
       // typed note, near the view's top left.
@@ -634,20 +655,6 @@
         const at = { x: r.left + 30, y: r.top + 40 };
         if (/^https?:\/\/\S+$/i.test(text)) this.addLink({ kind: 'page', url: text, title: text });
         else this.addText(text, { kind: 'page' }, at, true);
-      },
-      view: () => ({ x: -pan.x, y: -pan.y, w: host.clientWidth, h: host.clientHeight }),
-      linkBoxes: () => env.pad().links.map((l) => {
-        const c = chips.get(l.id);
-        const col = l.text !== undefined ? '#8a857d' : l.image ? '#9a958d' : l.target.kind === 'quote' ? '#ffd400' : RED_INK;
-        return { x: l.x, y: l.y, w: c ? c.offsetWidth : 120, h: c ? c.offsetHeight : 24, color: col };
-      }),
-      panTo(x, y, done) {
-        stopGlide();
-        pan = { x: Math.round(host.clientWidth / 2 - x), y: Math.round(host.clientHeight / 2 - y) };
-        applyPan();
-        if (!done) return;
-        env.pad().pan = { ...pan };
-        env.changed();
       },
       watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
       closeMenus() { linkChips.closeMenu(); lasso.clear(); },

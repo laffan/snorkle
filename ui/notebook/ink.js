@@ -37,6 +37,8 @@
     let w = 0;
     let h = 0;
     let pan = { x: 0, y: 0 };
+    // The scale the pad is drawn at (notebook/zoom.js).
+    let zoom = 1;
     let lifted = null;
     let lift = { x: 0, y: 0 };
     // While a search shows matches: the notes drawn in full (others faint).
@@ -73,7 +75,8 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const tx = Math.round(pan.x * dpr);
       const ty = Math.round(pan.y * dpr);
-      const [vx0, vy0, vx1, vy1] = [-pan.x - 4, -pan.y - 4, w - pan.x + 4, h - pan.y + 4];
+      const k = dpr * zoom;
+      const [vx0, vy0, vx1, vy1] = [-pan.x / zoom - 4, -pan.y / zoom - 4, (w - pan.x) / zoom + 4, (h - pan.y) / zoom + 4];
       let color = null;
       let width = -1;
       for (const s of strokes()) {
@@ -84,7 +87,7 @@
         if (box[2] + ox < vx0 || box[0] + ox > vx1 || box[3] + oy < vy0 || box[1] + oy > vy1) continue;
         if (s.color !== color || s.width !== width) style((color = s.color), (width = s.width));
         ctx.globalAlpha = keep && !keep.has(s.note) ? 0.2 : 1;
-        ctx.setTransform(dpr, 0, 0, dpr, tx + ox * dpr, ty + oy * dpr);
+        ctx.setTransform(k, 0, 0, k, tx + ox * k, ty + oy * k);
         ctx.stroke(path);
       }
       ctx.globalAlpha = 1;
@@ -98,7 +101,7 @@
       ctx.stroke(outline(live.pts));
     }
 
-    const penTransform = () => ctx.setTransform(dpr, 0, 0, dpr, Math.round(pan.x * dpr), Math.round(pan.y * dpr));
+    const penTransform = () => ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, Math.round(pan.x * dpr), Math.round(pan.y * dpr));
 
     function redraw() {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -118,9 +121,10 @@
     fit();
 
     return {
-      setPan(x, y) {
-        if (x === pan.x && y === pan.y) return;
+      setPan(x, y, z = 1) {
+        if (x === pan.x && y === pan.y && z === zoom) return;
         pan = { x, y };
+        zoom = z;
         cancelAnimationFrame(frame);
         draw();
       },

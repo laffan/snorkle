@@ -79,7 +79,9 @@
       const w = host.clientWidth;
       const ht = host.clientHeight;
       if (!h || !w || !ht) return;
-      const [x0, y0, x1, y1] = h.box;
+      // The match's box as shown (the pad is drawn at ctx.zoom()).
+      const z = ctx.zoom();
+      const [x0, y0, x1, y1] = h.box.map((v) => v * z);
       const inView = x0 + ctx.pan().x >= 0 && x1 + ctx.pan().x <= w && y0 + ctx.pan().y >= 0 && y1 + ctx.pan().y <= ht;
       if (inView) return;
       const cx = (x0 + x1) / 2;
@@ -95,7 +97,7 @@
       search.terms = terms;
       search.hits = terms.length ? findHits() : [];
       // The first match from the top of the view down, else the first.
-      const top = -ctx.pan().y;
+      const top = -ctx.pan().y / ctx.zoom();
       const next = search.hits.findIndex((h) => h.box[3] >= top);
       search.at = search.hits.length ? (next >= 0 ? next : 0) : -1;
       paintSearch();

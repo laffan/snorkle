@@ -16,15 +16,17 @@
 // right-clicked) for a menu with Delete (and Edit for a typed note); quotes
 // and clips are sized by a dotted grip and fixed by a pin (then drawn under
 // the ink, to be written over). Undo takes back each change; the trash can
-// clears the pad once confirmed. The map shows the whole pad small.
+// clears the pad once confirmed. Two fingers (or a trackpad) pinch it to
+// zoom (2026-12-09); the list names every link, quote, clip and typed note.
+// (The map, which showed the whole pad small, was taken out 2026-12-09.)
 //
 // What differs, for web pages instead of a PDF: a note remembers the page
 // (address and title) it was written beside, shown small above it (the
 // site) instead of "p. 12"; a tap goes back to that page. The quote button,
 // dragged onto a page, quotes the sentence there (a link with a text
 // fragment); the scissors turn on clip mode in the page (a drag there clips
-// it). The scroll link follows the page shown: the pad glides to what was
-// written about it. The pad's pictures are JPEGs the app drew itself from
+// it). (Until 2026-12-09 a scroll link followed the page shown, gliding the
+// pad to what was written about it.) The pad's pictures are JPEGs the app drew itself from
 // its own web view (never a page's image bytes); the dark copy of each is
 // made here, as zotero-helper's `darkPagesCopy`.
 //
@@ -81,8 +83,9 @@
     eraser: () => icon([['path', { d: 'M6.2 13.5L2.4 9.7a1 1 0 0 1 0-1.4l5.9-5.9a1 1 0 0 1 1.4 0l3.8 3.8a1 1 0 0 1 0 1.4l-6 5.9z' }], ['path', { d: 'M5 7.1l4.9 4.9' }], ['path', { d: 'M6.2 13.5h7.3' }]], 14, { 'stroke-width': '1.6' }),
     lasso: () => icon([['ellipse', { cx: '8.5', cy: '6.3', rx: '5.5', ry: '3.8', 'stroke-dasharray': '2.2 1.8' }], ['path', { d: 'M5.2 9.4c-1 .9-1 2.2 0 2.8.9.6.9 1.6.1 2.3' }]], 14),
     search: () => icon([['circle', { cx: '7', cy: '7', r: '4.6' }], ['path', { d: 'M10.4 10.4L14 14' }]], 16, { 'stroke-width': '1.7' }),
-    map: () => icon([['path', { d: 'M1.8 3.8l4-1.6 4.4 1.6 4-1.6v10l-4 1.6-4.4-1.6-4 1.6z' }], ['path', { d: 'M5.8 2.2v10M10.2 3.8v10' }]], 17),
-    follow: () => icon([['path', { d: 'M8 1.8v12.4' }], ['path', { d: 'M5.6 4.2L8 1.8l2.4 2.4' }], ['path', { d: 'M5.6 11.8L8 14.2l2.4-2.4' }], ['path', { d: 'M5.2 7h5.6M5.2 9h5.6' }]], 17),
+    list: () => icon([['path', { d: 'M5.8 4h8M5.8 8h8M5.8 12h8' }], ['circle', { cx: '2.6', cy: '4', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '8', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '12', r: '.6', fill: 'currentColor' }]], 16, { 'stroke-width': '1.6' }),
+    note: () => icon([['path', { d: 'M3 2.5h7l3 3v8H3z' }], ['path', { d: 'M5.5 7.5h5M5.5 10h3.5' }]], 12, { 'stroke-width': '1.4' }),
+    picture: () => icon([['rect', { x: '2', y: '3', width: '12', height: '10', rx: '1.5' }], ['circle', { cx: '5.7', cy: '6.4', r: '1.1' }], ['path', { d: 'M2.5 11.5l3.5-3 2.5 2 2-1.6 3 2.6' }]], 12, { 'stroke-width': '1.4' }),
     undo: () => icon([['path', { d: 'M5.5 3.5L2.5 6.5l3 3' }], ['path', { d: 'M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7' }]], 16, { 'stroke-width': '2' }),
     tick: () => {
       const s = icon([['path', { d: 'M22 55L42 78L82 25', 'vector-effect': 'non-scaling-stroke' }]], 10);
@@ -120,7 +123,7 @@
 
   // ---- the pen's activity (zotero-helper's lib/penActivity.ts) ---------------
   //
-  // While the pen writes, what can wait (the save, the minimap's redraw)
+  // While the pen writes, what can wait (the save)
   // waits for it to pause.
   const WRITING_PAUSE_MS = 1800;
   const pens = new Set();
@@ -189,7 +192,8 @@
   }
 
   function touches(s, x, y, reach) {
-    const [x0, y0, x1, y1] = strokeBox(s);
+    // strokeBox comes later (notebook/ink.js): taken from NB when called.
+    const [x0, y0, x1, y1] = NB.strokeBox(s);
     if (x < x0 - reach || x > x1 + reach || y < y0 - reach || y > y1 + reach) return false;
     return distanceTo(s.points, x, y) <= reach;
   }

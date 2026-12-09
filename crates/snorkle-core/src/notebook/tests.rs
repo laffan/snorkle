@@ -161,7 +161,7 @@ fn notebook_is_rebuilt() {
             { "id": "l-9", "x": 1, "y": 2, "target": { "kind": "quote", "url": "https://e.com/", "text": "Q",
               "links": [{ "url": "https://f.example/a" }], "at": [1, 2, 3, 4] } },
         ],
-        "pan": { "x": 10, "y": "no" },
+        "pan": { "x": 10, "y": "no", "z": 9 },
         "extra": "dropped",
     });
     let out: Value = serde_json::from_str(&clean(&input.to_string()).unwrap()).unwrap();
@@ -189,12 +189,16 @@ fn notebook_is_rebuilt() {
     assert_eq!(links[3]["target"]["at"], serde_json::json!([1.0, 2.0, 3.0, 4.0]));
     assert!(links[1]["target"].get("links").is_none() && links[1]["target"].get("at").is_none());
     assert!(links[4]["target"].get("links").is_none() && links[4]["target"].get("at").is_none());
-    assert_eq!(out["pan"], serde_json::json!({ "x": 10.0, "y": 0.0 }));
+    assert_eq!(
+        out["pan"],
+        serde_json::json!({ "x": 10.0, "y": 0.0, "z": 4.0 }),
+        "the zoom is kept within its limits"
+    );
     assert!(out.get("extra").is_none());
     assert!(clean("[]").is_none() && clean("nope").is_none());
     assert_eq!(
         clean("{}").as_deref(),
-        Some(r#"{"links":[],"notes":[],"pan":{"x":0.0,"y":0.0},"strokes":[],"version":1}"#)
+        Some(r#"{"links":[],"notes":[],"pan":{"x":0.0,"y":0.0,"z":1.0},"strokes":[],"version":1}"#)
     );
 }
 

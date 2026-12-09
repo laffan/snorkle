@@ -9,7 +9,7 @@
 'use strict';
 
 (() => {
-  const NOTEBOOK = ['base', 'ink', 'markdown', 'chips', 'lasso', 'texts', 'search', 'surface', 'minimap', 'notebook'];
+  const NOTEBOOK = ['base', 'ink', 'markdown', 'chips', 'lasso', 'texts', 'search', 'clipboard', 'zoom', 'surface', 'dark', 'list', 'notebook'];
   const CHROME = [
     'core', 'render', 'later', 'downloads', 'history', 'items', 'groups', 'research', 'drag', 'sidebar', 'settings', 'backdrop', 'layout', 'modes', 'backlist', 'focus',
     'ai', 'archive', 'notebook-dock', 'console', 'palette', 'shortcuts', 'dialogs', 'find', 'keys', 'selection', 'wiring',

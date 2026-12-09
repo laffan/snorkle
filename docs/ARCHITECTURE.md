@@ -890,16 +890,34 @@ One notebook for every page, not bound to a tab: the notepad of laffan/zotero-he
 notebook docks right of the page with the other right panels (remembered open or closed; ⌘⇧\
 shows or hides it, 2026-11-25). Since 2026-11-25 it is drawn in the sidebar's colour, and its bar is
 one capsule drawn as the URL bar is (the bar's colour, a hairline border, round ends) with no line
-under it: the quote button and the scissors (plain tools, no longer an orange pill), the minimap,
-the scroll link, search, a switch of ink / red / eraser / lasso, and undo; there is no close button
+under it: the quote button and the scissors (plain tools, no longer an orange pill), the list
+(2026-12-09, below; until then the minimap and the scroll link were here), search, a switch of
+ink / red / eraser / lasso, and undo; there is no close button
 (the Notebook button and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
 stroke costs the same on a full pad), a finger or a wheel pans, a press held still draws a lasso
 (framed selection, Delete, drag to move, ⌫, Escape), two taps type a note in Markdown (headings,
 bold, italic, links, highlights, quotes, tasks, lists), links are chips (dragged, tapped to go,
 held for Delete / Edit, sized by a grip, fixed by a pin under the ink), undo takes back each
 change, and the trash can clears it after asking. A note remembers the page it was written beside
-(its site shows small above it; a tap goes there); the scroll link makes the pad glide to what was
-written about the page shown. Not ported: the floating window, auto-shift, Pencil double-tap.
+(its site shows small above it; a tap goes there). Not ported: the floating window, auto-shift,
+Pencil double-tap. **Removed 2026-12-09** (owner request): the minimap (the whole pad small, down
+the left) and the scroll link (the pad glided to what was written about the page shown).
+**Zoom** (2026-12-09): two fingers pinch the pad (the point between them stays under them, and
+moving them together pans), and so does a trackpad: WebKit's `gesturestart`/`gesturechange` events,
+or a wheel event with `ctrlKey` as other engines send it; once a gesture event has been heard,
+wheels with `ctrlKey` are ignored so one pinch cannot zoom twice, and gesture events are ignored
+while fingers are on the screen (on iPadOS a finger pinch sends both). 25 % to 400 %. The whole pad
+scales (ink, chips, typed notes, labels, the dot grid); new items, pastes, search and drags work in
+the pad's own units. The zoom is kept with the pan (`pan.z`, clamped to the same limits by
+`notebook::clean`, 1 when absent); while it is not 100 % a small label at the canvas's lower right
+shows it, and a press sets it back to 100 % about the middle of the view (`ui/notebook/zoom.js`).
+**List** (2026-12-09): the list button lays a list over the canvas of every link, quote, clip and
+typed note (what the Notebook button counts; not handwriting), top to bottom as they lie on the pad:
+an icon for the kind, the title (a quote's words, a typed note's first line without its Markdown
+marks, a clip's page title) and the site. A press on a row opens its page as the chip would; a typed
+note written beside no page closes the list and glides the pad to it. A trash can at the row's
+right (shown on hover or focus, always on touch-only devices) deletes the item, which Undo brings
+back. It follows the pad while open (`ui/notebook/list.js`; textContent only).
 **Search** (2026-11-16, not in zotero-helper): the magnifier in the bar, or ⌘F while the notebook
 has the focus (⌘G / ⌘⇧G step; elsewhere they still find in the page), opens a field under the bar.
 It finds typed notes' and quotes' words and, for every item including handwritten notes, the title

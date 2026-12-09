@@ -80,12 +80,13 @@
     function create(cx, cy, text = '') {
       const r = env.host.getBoundingClientRect();
       const pan = env.pan();
+      const z = env.zoom();
       const p = env.place();
-      const room = r.right - cx - EDGE_PX;
+      const room = (r.right - cx - EDGE_PX) / z;
       begin({
         link: null,
-        x: Math.round(cx - r.left - pan.x),
-        y: Math.round(cy - r.top - pan.y),
+        x: Math.round((cx - r.left - pan.x) / z),
+        y: Math.round((cy - r.top - pan.y) / z),
         target: { kind: 'page', url: p && p.url, title: p && p.title },
         w: room < TEXT_MAX_W ? Math.round(Math.max(TEXT_MIN_W, room)) : undefined,
       }, text);

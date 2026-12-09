@@ -82,9 +82,10 @@
         capture(grip, ev.pointerId);
         const from = { x: ev.clientX, y: ev.clientY, w: e.offsetWidth, h: e.offsetHeight };
         const was = { w: l.w, h: l.h };
+        const z = env.zoom();
         const move = (mv) => {
-          l.w = Math.round(Math.max(MIN_W, Math.min(MAX_W, from.w + mv.clientX - from.x)));
-          if (!l.image && !text) l.h = Math.round(Math.max(MIN_H, from.h + mv.clientY - from.y));
+          l.w = Math.round(Math.max(MIN_W, Math.min(MAX_W, from.w + (mv.clientX - from.x) / z)));
+          if (!l.image && !text) l.h = Math.round(Math.max(MIN_H, from.h + (mv.clientY - from.y) / z));
           applySize(l, e);
           if (text) e.style.width = `${l.w}px`;
         };
@@ -344,6 +345,7 @@
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         const on = ev.target instanceof Element ? ev.target : null;
         const from = { x: ev.clientX, y: ev.clientY, lx: l.x, ly: l.y };
+        const z = env.zoom();
         let moved = false;
         let held = false;
         const hold = setTimeout(() => { held = true; linkMenu(l, e); }, HOLD_MS);
@@ -353,8 +355,8 @@
           moved ||= Math.hypot(mv.clientX - from.x, mv.clientY - from.y) > CHIP_TAP_PX;
           if (moved) clearTimeout(hold);
           if (!moved) return;
-          l.x = from.lx + mv.clientX - from.x;
-          l.y = from.ly + mv.clientY - from.y;
+          l.x = Math.round(from.lx + (mv.clientX - from.x) / z);
+          l.y = Math.round(from.ly + (mv.clientY - from.y) / z);
           e.style.left = `${l.x}px`;
           e.style.top = `${l.y}px`;
         };
