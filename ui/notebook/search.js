@@ -22,7 +22,7 @@
     const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const where = (url) => String(url || '').replace(/^[a-z]+:\/\/(www\.)?/i, '');
     const clipLinks = (l) => (Array.isArray(l.target.links) ? l.target.links : []).flatMap((k) => [k && k.title, k && where(k.url)]);
-    const linkWords = (l) => fold([l.text, l.target.text, l.target.title, where(l.target.url), ...clipLinks(l)].filter(Boolean).join(' '));
+    const linkWords = (l) => fold([l.text, l.target.headline, l.target.text, l.target.title, where(l.target.url), ...clipLinks(l)].filter(Boolean).join(' '));
     const noteWords = (n) => fold([n.title, where(n.url)].filter(Boolean).join(' '));
 
     function noteBox(id) {

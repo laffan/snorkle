@@ -37,12 +37,15 @@ pub struct ClipLink {
 }
 
 /// What [`region_text_js`] read in a clip's region, checked: its text
-/// (cleaned and capped; may be empty), its links (at most
+/// (cleaned and capped; may be empty), its headline (2026-12-09: the
+/// words set largest in it, headings and bold weighted up, for the
+/// notebook's list; one line, cleaned, may be empty), its links (at most
 /// [`MAX_CLIP_LINKS`], no address twice) and its box in the page's
 /// document ([`clip_box`]).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Region {
     pub text: String,
+    pub headline: String,
     pub links: Vec<ClipLink>,
     pub at: Option<[f64; 4]>,
 }
@@ -56,7 +59,14 @@ pub fn parse_region(text: &str) -> Option<Region> {
     let v: Value = serde_json::from_str(text).ok()?;
     let o = v.as_object()?;
     let t = crate::ai::clean_multiline(o.get("t")?.as_str()?, MAX_REGION_CHARS);
-    Some(Region { text: t, links: clip_links(o.get("l")), at: clip_box(o.get("at")) })
+    let headline = headline(o.get("h").and_then(Value::as_str).unwrap_or(""));
+    Some(Region { text: t, headline, links: clip_links(o.get("l")), at: clip_box(o.get("at")) })
+}
+
+/// A clip's headline, as the page reports it or the notebook stores it:
+/// one line of page text, cleaned, at most [`MAX_LINK_TITLE_CHARS`].
+pub(super) fn headline(h: &str) -> String {
+    sanitize_page_text(&h.replace(['\n', '\r', '\t'], " "), MAX_LINK_TITLE_CHARS)
 }
 
 /// A clip's links, as the page reports them (`[[address, text], ...]`) or

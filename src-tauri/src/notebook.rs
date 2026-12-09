@@ -114,10 +114,12 @@ pub async fn save_notebook(s: S<'_>, notebook: String, space: Option<String>) ->
 /// which come later (2026-11-16: the clip is not held back for them).
 /// `links`: the links laid out in it, shown under it; `at`: its box in the
 /// page's document, to go back to ([`notebook_clip_back`]; 2026-11-25).
+/// `headline`: the words set largest in it (2026-12-09), the list's title.
 #[derive(serde::Serialize)]
 pub struct Clip {
     image: String,
     text: String,
+    headline: String,
     words: u64,
     links: Vec<notebook::ClipLink>,
     at: Option<[f64; 4]>,
@@ -213,7 +215,7 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
     // not arrive can be traced.
     shared.log(Level::Debug, Some(tab), &format!("notebook clip: {w:.0}x{h:.0} at {x:.0},{y:.0} (view {vw:.0})"));
     tauri::async_runtime::spawn_blocking(move || {
-        let notebook::Region { text: page, links, at } = region_text(tab, (x, y, w, h));
+        let notebook::Region { text: page, headline, links, at } = region_text(tab, (x, y, w, h));
         let msg = format!("notebook clip: page text {} chars, {} links", page.chars().count(), links.len());
         shared.log(Level::Debug, Some(tab), &msg);
         snorkle_content::dispatch_main(move || with_host(|h| h.plain_page(tab, true)));
@@ -247,7 +249,7 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
             let extra = q.len().saturating_sub(WORDS_KEPT);
             q.drain(..extra);
         }
-        Ok(Clip { image, text, words, links, at })
+        Ok(Clip { image, text, headline, words, links, at })
     })
     .await
     .map_err(|_| "This part of the page can't be clipped.".to_string())?
@@ -298,7 +300,7 @@ pub async fn notebook_picture(s: S<'_>, data: String) -> Result<Clip, String> {
             let extra = q.len().saturating_sub(WORDS_KEPT);
             q.drain(..extra);
         }
-        Ok(Clip { image, text: String::new(), words, links: Vec::new(), at: None })
+        Ok(Clip { image, text: String::new(), headline: String::new(), words, links: Vec::new(), at: None })
     })
     .await
     .map_err(|_| "This picture can't be added to the notebook.".to_string())?

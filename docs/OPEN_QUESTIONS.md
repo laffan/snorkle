@@ -1756,3 +1756,22 @@ Checked in Chromium (Playwright) against a stub of the app; nothing run on an iP
   ink.js's closure, out of its scope; a tap or double tap on a pad with
   strokes, and the eraser, threw a ReferenceError (going to a note's page, typing a note by double
   tap). It now takes it from `SnorkleNb`.
+
+## List thumbnails and headlines, native copy, focus-blocked items (2026-12-09, second round)
+
+- **[verify] Native copy.** `copy_text` writes plain text with `NSPasteboard`
+  `setString:forType:` (`public.utf8-plain-text`) and `UIPasteboard` `setString:`. Type-checked
+  only. The owner reported that the item menu's Copy URL did nothing; the cause was not reproduced
+  (assumed: WebKit refusing `navigator.clipboard.writeText` in the chrome's web view).
+- **[verify] Selection menu's Copy.** The menu over selected page text still uses WebKit's own
+  `copy:` (`copy_selection`), unchanged this round. If that is the Copy that fails, the fix is to
+  copy the text read for the menu (C20, at most 2,000 characters) with `copy_text` instead.
+- **[decide] Where a clip's row goes.** When a clip's headline is one of its links' words, the
+  list opens that link (the story) instead of the page the clip was made on (the feed). The clip's
+  chip on the pad still goes back to where it was clipped.
+- **[decide] The headline rule.** The block of text set in the largest type in the clipped
+  region (bold ×1.1, inside h1–h3 ×1.2; at least 8 characters; first of equals). Clips made before
+  2026-12-09 have none and use their links' words or text lines (15 characters, 3 words). Checked
+  on a synthetic feed card in Chromium, not on Substack itself.
+- **[decide] Focus-blocked items.** Only focus mode greys out pins and bookmarks; ones blocked by
+  the main list stay as they were (they open the block page).

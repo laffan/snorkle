@@ -86,7 +86,13 @@ fn titles_and_region_text() {
     let text = |s: &str| parse_region(s).map(|r| r.text);
     assert_eq!(text(r#"{"t":" Line one\n\n\n\nLine two "}"#).as_deref(), Some("Line one\n\nLine two"));
     assert_eq!(text(r#"{"t":""}"#).as_deref(), Some(""));
-    assert_eq!(parse_region(r#"{"t":"x"}"#), Some(Region { text: "x".into(), links: vec![], at: None }));
+    assert_eq!(
+        parse_region(r#"{"t":"x"}"#),
+        Some(Region { text: "x".into(), headline: String::new(), links: vec![], at: None })
+    );
+    // 2026-12-09: the headline, one clean line.
+    let h = parse_region(r#"{"t":"x","h":" The \u202eBig\n Story "}"#).unwrap().headline;
+    assert_eq!(h, "The Big Story");
     assert!(parse_region(&format!(r#"{{"t":"{}"}}"#, "a".repeat(MAX_REGION_BYTES))).is_none());
     assert!(parse_region(r#"{"l":[]}"#).is_none() && parse_region("[]").is_none());
 }
@@ -157,9 +163,9 @@ fn notebook_is_rebuilt() {
             { "id": "l-7", "x": 1, "y": 2, "target": { "kind": "quote", "text": "  " } },
             { "id": "l-8", "x": 1, "y": 2, "image": jpeg, "target": { "kind": "clip", "url": "https://e.com/",
               "links": [{ "url": "https://f.example/a", "title": "F\u{202e}" }, { "url": "data:text/html,x", "title": "no" }, ["https://g.example/", "G"]],
-              "at": [1, 2, 3, 4] } },
+              "at": [1, 2, 3, 4], "headline": " Head\u{202e}line\n " } },
             { "id": "l-9", "x": 1, "y": 2, "target": { "kind": "quote", "url": "https://e.com/", "text": "Q",
-              "links": [{ "url": "https://f.example/a" }], "at": [1, 2, 3, 4] } },
+              "links": [{ "url": "https://f.example/a" }], "at": [1, 2, 3, 4], "headline": "H" } },
         ],
         "pan": { "x": 10, "y": "no", "z": 9 },
         "extra": "dropped",
@@ -189,6 +195,9 @@ fn notebook_is_rebuilt() {
     assert_eq!(links[3]["target"]["at"], serde_json::json!([1.0, 2.0, 3.0, 4.0]));
     assert!(links[1]["target"].get("links").is_none() && links[1]["target"].get("at").is_none());
     assert!(links[4]["target"].get("links").is_none() && links[4]["target"].get("at").is_none());
+    // A clip's headline (2026-12-09), one clean line; nothing else has one.
+    assert_eq!(links[3]["target"]["headline"], "Headline");
+    assert!(links[4]["target"].get("headline").is_none());
     assert_eq!(
         out["pan"],
         serde_json::json!({ "x": 10.0, "y": 0.0, "z": 4.0 }),

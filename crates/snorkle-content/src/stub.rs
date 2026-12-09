@@ -176,6 +176,11 @@ impl ContentHost {
 
     pub fn copy_selection(&mut self, _tab: snorkle_core::tabs::TabId) {}
 
+    /// No system pasteboard off iOS and macOS: nothing is copied.
+    pub fn copy_text(&mut self, _text: &str) -> bool {
+        false
+    }
+
     /// No pictures are drawn off iOS and macOS.
     pub fn render_picture(&mut self, _html: String, _size: (f64, f64), done: crate::ThumbDone) {
         done(None);

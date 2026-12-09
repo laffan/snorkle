@@ -231,8 +231,11 @@ function endClipMode() {
 }
 
 // What a clip carries besides its picture and text (2026-11-25): the links
-// laid out in it (shown under it) and its box in its page (to go back to).
+// laid out in it (shown under it) and its box in its page (to go back to);
+// since 2026-12-09 its headline (the words set largest in it), the list's
+// title for it.
 function clipExtras(target, clip) {
+  if (typeof clip.headline === 'string' && clip.headline.trim()) target.headline = clip.headline.trim().slice(0, 200);
   if (Array.isArray(clip.links) && clip.links.length) target.links = clip.links;
   if (Array.isArray(clip.at) && clip.at.length === 4) target.at = clip.at;
   return target;

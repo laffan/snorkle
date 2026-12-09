@@ -243,7 +243,7 @@
     function copyClipText(l) {
       const text = clipText(l);
       if (!text) { env.toast('No text was found in this clip.'); return; }
-      navigator.clipboard.writeText(text).then(() => env.toast('Text copied.'), () => env.toast('Could not copy (clipboard unavailable).'));
+      env.copyText(text, 'Text copied.');
     }
 
     // The clip's picture (as the page showed it), as a PNG: the clipboard

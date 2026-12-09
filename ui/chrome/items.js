@@ -138,6 +138,8 @@ function renderPins() {
     grid.appendChild(node);
   });
   if (state) renderLauncherSelection();
+  // focus.js comes later: not there yet while the scripts are loading.
+  if (typeof markFocusBlocked === 'function') markFocusBlocked();
 }
 
 // Item menu (right-click or ⌘-click on a pin or bookmark, right-click on
@@ -177,7 +179,7 @@ $('item-copy').addEventListener('click', () => {
   const p = pinMenu;
   closePinPop();
   if (!p || !p.url) return;
-  navigator.clipboard.writeText(itemPageUrl(p)).then(() => toast('Address copied.'), () => toast('Could not copy (clipboard unavailable).'));
+  copyText(itemPageUrl(p), 'Address copied.');
 });
 // Back to the address the item was saved with, in its own tab.
 $('item-original').addEventListener('click', () => {
@@ -364,4 +366,5 @@ function renderBookmarks() {
   if (state) { renderLauncherSelection(); renderToolbar(activeTab()); }
   refreshTabIcons(false);
   afterRender();
+  if (typeof markFocusBlocked === 'function') markFocusBlocked();
 }

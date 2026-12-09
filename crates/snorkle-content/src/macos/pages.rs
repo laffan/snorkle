@@ -406,6 +406,17 @@ impl ContentHost {
         }
     }
 
+    /// Plain text from the chrome on the system pasteboard (2026-12-09:
+    /// the chrome's Copy URL and the notebook's copies; WebKit's
+    /// `navigator.clipboard` refused them in the chrome's web view).
+    pub fn copy_text(&mut self, text: &str) -> bool {
+        let pasteboard = NSPasteboard::generalPasteboard();
+        pasteboard.clearContents();
+        // NSPasteboardTypeString's value, so no extern static is read.
+        let kind = NSString::from_str("public.utf8-plain-text");
+        unsafe { msg_send![&*pasteboard, setString: &*NSString::from_str(text), forType: &*kind] }
+    }
+
     /// The tab's back list, nearest first (the back button's long-press
     /// menu; `webkit/backlist.rs`). Empty for a tab with no view.
     pub fn back_list(&self, tab: TabId) -> Vec<crate::BackItem> {

@@ -145,6 +145,26 @@ pub fn get_blocked(s: S<'_>) -> BlockedState {
     blocked_state(&list)
 }
 
+/// Which of `urls` (pins' and bookmarks' saved addresses) focus mode
+/// blocks now (owner request 2026-12-09: they show greyed out and cannot be
+/// opened while it lasts). In the same order; false for what does not parse
+/// and past the first 500. Reveals nothing the chrome does not already hold
+/// (it has the lists and the addresses); the matching stays in Rust.
+#[tauri::command]
+pub fn focus_blocked(s: S<'_>, urls: Vec<String>) -> Vec<bool> {
+    use snorkle_core::blocklist::BlockedBy;
+    let mut list = s.browser().blocklist().clone();
+    list.set_clock(wall_ms());
+    urls.iter()
+        .enumerate()
+        .map(|(i, u)| {
+            i < 500
+                && u.len() <= 8192
+                && Url::parse(u).is_ok_and(|url| list.blocked_by(&url) == Some(BlockedBy::Focus))
+        })
+        .collect()
+}
+
 fn pattern_arg(p: &str) -> Result<(), String> {
     if p.len() > 4 * snorkle_core::blocklist::MAX_PATTERN_LEN {
         return Err("That pattern is too long.".into());

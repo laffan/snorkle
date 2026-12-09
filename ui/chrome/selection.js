@@ -148,7 +148,7 @@ $('img-copy-url').addEventListener('click', () => {
   if (!imageMenu) return;
   const url = imageMenu.url;
   hideImageMenu();
-  navigator.clipboard.writeText(url).then(() => toast('Image address copied.'), () => toast('Could not copy (clipboard unavailable).'));
+  copyText(url, 'Image address copied.');
 });
 
 // Copy: the page's committed address (from Rust's DisplayUrl). With ⌥
@@ -179,7 +179,7 @@ $('copy-url').addEventListener('click', (ev) => {
     sendPageToNotebook(t);
     return;
   }
-  navigator.clipboard.writeText(t.url.full).then(() => toast('Address copied.'), () => toast('Could not copy (clipboard unavailable).'));
+  copyText(t.url.full, 'Address copied.');
 });
 
 // The page shown goes to the notebook as a link (⌥-click on the copy

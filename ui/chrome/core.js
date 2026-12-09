@@ -19,6 +19,17 @@
 const T = window.__TAURI__;
 const invoke = (cmd, args) => T.core.invoke(cmd, args).catch((e) => toast(String(e)));
 const $ = (id) => document.getElementById(id);
+// Plain text on the system clipboard (2026-12-09): natively (`copy_text`),
+// since WebKit's navigator.clipboard refused writes in the chrome's web
+// view (owner report: Copy URL did nothing); the web API only where the
+// app has no pasteboard (the Linux preview). `done`: the toast on success.
+function copyText(text, done) {
+  const failed = () => toast('Could not copy (clipboard unavailable).');
+  return T.core.invoke('copy_text', { text: String(text) }).then(() => { if (done) toast(done); }, () => {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { failed(); return; }
+    return navigator.clipboard.writeText(String(text)).then(() => { if (done) toast(done); }, failed);
+  });
+}
 // macOS (no touch points; an iPad, also in desktop mode, has them): no
 // title bar, so the sidebar keeps a strip for the window buttons, and the
 // web engine's version is Safari's.

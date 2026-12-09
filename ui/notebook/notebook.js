@@ -7,6 +7,7 @@
   // ---- the notebook: its bar over the canvas (NotepadBody.tsx) ----------------------------------
 
   const COLOR_KEY = 'nbPenColor';
+  const BIG_KEY = 'nbListBig';
   const SAVE_MS = 600;
 
   // `root`: the panel to fill. `env` (from chrome/wiring.js):
@@ -15,9 +16,18 @@
   //   goTo(target) — open a link's page; openLink(href) — a typed link;
   //   setClipMode(on) → Promise<boolean>; dragLink(phase, x, y, fromX, fromY)
   //   → Promise<target|null> on 'end'; count(n) — the number of items
-  //   (chips, not strokes) after each change, for the notebook's button.
+  //   (chips, not strokes) after each change, for the notebook's button;
+  //   copyText(text, done) → Promise — plain text on the system clipboard
+  //   (natively; toasts `done`, or that it failed).
   function create(root, env) {
     let pad = emptyPad();
+    // Plain text on the clipboard: the chrome's, else the web API's.
+    const copyOut = (text, done) => {
+      if (env.copyText) return env.copyText(text, done);
+      const fail = () => env.toast('Could not copy (clipboard unavailable).');
+      if (!navigator.clipboard) { fail(); return Promise.resolve(); }
+      return navigator.clipboard.writeText(text).then(() => { if (done) env.toast(done); }, fail);
+    };
     let loaded = false;
     let surface = null;
     let visit = 0;
@@ -83,6 +93,13 @@
     // The list (2026-12-09; until then a minimap and a scroll link that
     // followed the page shown were here).
     const listBtn = toolBtn(ICONS.list(), 'List the links, quotes, clips and notes in the notebook', 'List');
+    // Attached to it while the list shows (2026-12-09): clips as
+    // thumbnails, or whole, as wide as the notebook (remembered).
+    const bigBtn = toolBtn(ICONS.expand(), 'Show clips whole', 'Show clips whole');
+    bigBtn.classList.add('notepad-list-big');
+    bigBtn.hidden = true;
+    const listPair = el('span', 'notepad-list-pair');
+    listPair.append(listBtn, bigBtn);
     const searchBtn = toolBtn(ICONS.search(), 'Search the notebook (⌘F here)', 'Search the notebook');
     const grab = el('div', 'notepad-bar-grab');
     const modes = el('div', 'notepad-modes');
@@ -106,7 +123,7 @@
     const undoBtn = toolBtn(ICONS.undo(), 'Undo (⌘Z)', 'Undo');
     undoBtn.classList.add('notepad-undo');
     undoBtn.disabled = true;
-    capsule.append(fromPages, listBtn, searchBtn, grab, modes, undoBtn);
+    capsule.append(fromPages, listPair, searchBtn, grab, modes, undoBtn);
     bar.appendChild(capsule);
 
     // Search (2026-11-16): a field under the bar; ↩ / ⇧↩ (or the arrows)
@@ -161,6 +178,7 @@
     let borrowed = false;
     let color = pref(COLOR_KEY, '') === RED_INK ? RED_INK : '';
     let list = null;
+    let listBig = pref(BIG_KEY, '0') === '1';
     let clipping = false;
     let confirming = null;
 
@@ -173,6 +191,11 @@
       on(lassoBtn, shown === 'lasso');
       listBtn.classList.toggle('active', !!list);
       listBtn.setAttribute('aria-pressed', String(!!list));
+      listPair.classList.toggle('open', !!list);
+      bigBtn.hidden = !list;
+      bigBtn.classList.toggle('active', listBig);
+      bigBtn.setAttribute('aria-pressed', String(listBig));
+      bigBtn.title = listBig ? 'Show clips as thumbnails' : 'Show clips whole, as wide as the notebook';
       clipBtn.classList.toggle('active', clipping);
       clipBtn.setAttribute('aria-pressed', String(clipping));
       undoBtn.disabled = !(surface && surface.canUndo());
@@ -189,6 +212,7 @@
           goTo: (t) => env.goTo(t),
           show: (l) => { setList(false); surface.showItem(l); },
           remove: (l) => surface.removeLink(l),
+          big: () => listBig,
         });
         list.render();
         unwatchList = surface.watch((what) => { if (what === 'content' && list) list.render(); });
@@ -228,6 +252,12 @@
     lassoBtn.addEventListener('click', () => surface && surface.setTool('lasso'));
     undoBtn.addEventListener('click', () => surface && surface.undo());
     listBtn.addEventListener('click', () => setList(!list));
+    bigBtn.addEventListener('click', () => {
+      listBig = !listBig;
+      setPref(BIG_KEY, listBig ? '1' : '0');
+      if (list) list.render();
+      renderBar();
+    });
 
     function showCount(r) {
       const q = searchInput.value.trim();
@@ -443,7 +473,7 @@
         if (!c) return;
         e.preventDefault();
         copied = { ...c, n: 0 };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c.text).catch(() => {});
+        copyOut(c.text, '');
       } else if (k === 'v') {
         catcher = el('textarea', 'notepad-paste-catcher');
         catcher.setAttribute('aria-hidden', 'true');
@@ -535,6 +565,7 @@
         searchChanged: (r) => { if (!searchRow.hidden) showCount(r); },
         zoomChanged: showZoom,
         toast: (m) => env.toast(m),
+        copyText: copyOut,
         flush,
       });
       surface.setColor(color);

@@ -84,6 +84,7 @@
     lasso: () => icon([['ellipse', { cx: '8.5', cy: '6.3', rx: '5.5', ry: '3.8', 'stroke-dasharray': '2.2 1.8' }], ['path', { d: 'M5.2 9.4c-1 .9-1 2.2 0 2.8.9.6.9 1.6.1 2.3' }]], 14),
     search: () => icon([['circle', { cx: '7', cy: '7', r: '4.6' }], ['path', { d: 'M10.4 10.4L14 14' }]], 16, { 'stroke-width': '1.7' }),
     list: () => icon([['path', { d: 'M5.8 4h8M5.8 8h8M5.8 12h8' }], ['circle', { cx: '2.6', cy: '4', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '8', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '12', r: '.6', fill: 'currentColor' }]], 16, { 'stroke-width': '1.6' }),
+    expand: () => icon([['path', { d: 'M9.5 2.5h4v4M6.5 13.5h-4v-4' }], ['path', { d: 'M13.5 2.5L9 7M2.5 13.5L7 9' }]], 14, { 'stroke-width': '1.6' }),
     note: () => icon([['path', { d: 'M3 2.5h7l3 3v8H3z' }], ['path', { d: 'M5.5 7.5h5M5.5 10h3.5' }]], 12, { 'stroke-width': '1.4' }),
     picture: () => icon([['rect', { x: '2', y: '3', width: '12', height: '10', rx: '1.5' }], ['circle', { cx: '5.7', cy: '6.4', r: '1.1' }], ['path', { d: 'M2.5 11.5l3.5-3 2.5 2 2-1.6 3 2.6' }]], 12, { 'stroke-width': '1.4' }),
     undo: () => icon([['path', { d: 'M5.5 3.5L2.5 6.5l3 3' }], ['path', { d: 'M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7' }]], 16, { 'stroke-width': '2' }),

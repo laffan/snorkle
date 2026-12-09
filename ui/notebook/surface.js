@@ -107,6 +107,7 @@
       tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy),
       edit: (l) => texts.edit(l),
       toast: (m) => (env.toast ? env.toast(m) : undefined),
+      copyText: (text, done) => env.copyText(text, done),
       zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
       quoteAt: (target, at) => (api ? api.addLink(target, null, at) : null),

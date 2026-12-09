@@ -426,3 +426,6 @@ body.resizing-right, body.resizing { cursor: col-resize; }
 }
 .popup button { text-align: left; padding: 9px 12px; border-radius: 8px; display: flex; justify-content: space-between; gap: 16px; transition: background-color .14s ease-out; }
 @media (any-hover: hover) { .popup button:not(:disabled):hover { background: var(--g-hover); } }
+/* The item menu (right-click on a pin, bookmark or tab): no border (owner
+   request 2026-12-09). */
+.popup.pin-pop { border: 0; }

@@ -127,6 +127,32 @@ pub fn copy_selection(tab: u64) {
     snorkle_content::dispatch_main(move || with_host(|h| h.copy_selection(TabId(tab))));
 }
 
+/// The most text `copy_text` takes (bytes).
+const MAX_COPY_BYTES: usize = 1 << 20;
+
+/// Copy (2026-12-09): plain text the chrome hands over (an address from
+/// the item menu, a clip's text, the notebook's copied items) put on the
+/// system pasteboard natively. Chrome-only like every command; nothing is
+/// read back. `Err` when it is too long, or no pasteboard took it (Linux).
+#[tauri::command]
+pub async fn copy_text(text: String) -> Result<(), String> {
+    if text.len() > MAX_COPY_BYTES {
+        return Err("That is too long to copy.".into());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    snorkle_content::dispatch_main(move || with_host(|h| {
+        let _ = tx.send(h.copy_text(&text));
+    }));
+    let ok = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(4)))
+        .await
+        .map_err(|_| "Could not copy.".to_string())?;
+    if ok.unwrap_or(false) {
+        Ok(())
+    } else {
+        Err("Could not copy.".into())
+    }
+}
+
 /// A keyboard shortcut for the settings editor.
 #[derive(Serialize)]
 pub struct ShortcutInfo {

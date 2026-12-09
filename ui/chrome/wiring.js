@@ -12,6 +12,7 @@ function createNotebook() {
   notebook = window.SnorkleNotebook.create($('notebook'), {
     invoke: (cmd, args) => T.core.invoke(cmd, own(cmd) ? { ...(args || {}), space } : args),
     toast,
+    copyText,
     place: () => {
       const t = activeTab();
       return t && t.url && !t.private ? { url: t.url.full, title: t.title || '' } : null;

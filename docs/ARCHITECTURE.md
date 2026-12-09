@@ -576,7 +576,12 @@ is off focus patterns are edited freely. The end is wall-clock time (`wall_ms`),
 change and by a watcher thread (`settings::watch_focus`, ≤ 15 s between checks) that turns focus
 off at the end and clears focus notices. A page blocked by focus mode shows "Focus mode is on."
 and the end time; the main list is checked first, so a site on both lists shows the main notice.
-The menu item reads "Focus Mode Until <time>…" while it is on.
+The menu item reads "Focus Mode Until <time>…" while it is on. While it is on, pins and bookmarks
+whose saved address it blocks are greyed out (35 % opacity) and their buttons disabled
+(2026-12-09); right-click still opens their item menu and they can still be dragged. The chrome asks
+`focus_blocked` (addresses in, booleans out; matching stays in `BlockList::blocked_by`) after the
+pins or bookmarks are drawn and whenever focus mode or its list changes (`focus.js`,
+`markFocusBlocked`).
 
 Bookmarking a tab (⌘D, the ⋯ menu, or dragging it into the bookmarks) moves it into the
 bookmark: the tab becomes that bookmark's tab (`Browser::bind_launcher`) instead of a second tab
@@ -595,7 +600,11 @@ smaller; sites that serve an enlarged layout to a narrow iPad window get their w
 **Pins and bookmarks:** opening one returns to its tab as it was left (since 2026-11-03; before,
 it always loaded the item's page again). Right-click on one (⌘-click on a pin) opens its menu: Copy URL (the page its tab shows, or the saved
 address if it has no tab), Edit… and Return to Original URL (its tab loads the saved address);
-tabs get the same menu on right-click without Return to Original URL. Since 2026-11-24 the menu also
+tabs get the same menu on right-click without Return to Original URL. The menu has no border
+(2026-12-09). Copy URL (and the URL bar's copy button, Copy Address, the console and the notebook's
+copies) puts the text on the system pasteboard natively (`copy_text`, 2026-12-09) instead of
+through `navigator.clipboard`, which did nothing in the chrome's web view (owner report); the web
+API is kept only as the fallback where the app has no pasteboard (Linux). Since 2026-11-24 the menu also
 has the group actions, Remove and Send to (§5l, §5m), and ⌘-click on a bookmark or tab chooses it
 instead (§5m). **Edit** (2026-11-09) is one
 dialog for tabs, pins and bookmarks: title, URL and an emoji shown instead of the favicon (typed, or
@@ -913,9 +922,18 @@ the pad's own units. The zoom is kept with the pan (`pan.z`, clamped to the same
 shows it, and a press sets it back to 100 % about the middle of the view (`ui/notebook/zoom.js`).
 **List** (2026-12-09): the list button lays a list over the canvas of every link, quote, clip and
 typed note (what the Notebook button counts; not handwriting), top to bottom as they lie on the pad:
-an icon for the kind, the title (a quote's words, a typed note's first line without its Markdown
-marks, a clip's page title) and the site. A press on a row opens its page as the chip would; a typed
-note written beside no page closes the list and glides the pad to it. A trash can at the row's
+a 44 pt thumbnail (a clip's picture, cropped from its top left; for the rest an icon of the kind),
+the title (up to two lines: a quote's words, a typed note's first line without its Markdown marks, a
+clip's headline, below) and the site. A press on a row opens its page as the chip would; a typed
+note written beside no page closes the list and glides the pad to it. While the list shows, a toggle
+joined to the list button (one pill) expands clips to their whole picture, as wide as the notebook,
+under their title (remembered, `nbListBig`). **A clip's title** (owner report: clips from a feed all
+read as its site): since 2026-12-09 a clip keeps a headline read with its region (C23: the text block
+in the region set in the largest type, bold and h1–h3 weighted up; ≤ 200 characters, one line,
+`target.headline`); clips made before take the first of their links, then of their text's lines,
+that reads like a headline (15 characters and 3 words or more, not the page's title), else the
+page's title. When the headline is the words of one of the clip's links (a story card's own link),
+the row shows that link's site and opens it, rather than the page the clip was made on. A trash can at the row's
 right (shown on hover or focus, always on touch-only devices) deletes the item, which Undo brings
 back. It follows the pad while open (`ui/notebook/list.js`; textContent only).
 **Search** (2026-11-16, not in zotero-helper): the magnifier in the bar, or ⌘F while the notebook

@@ -276,13 +276,17 @@ function link(a,whole){var u=String(a.href||'');if(!/^https?:/i.test(u)||u.lengt
 var lt=String(a.innerText||a.textContent||'').split('\n').map(function(w){return w.trim();}).filter(Boolean)[0]||'',im;
 if(!lt){im=a.querySelector('img[alt]');lt=a.getAttribute('aria-label')||(im?im.alt:'')||a.title||'';}links.push([u,String(lt).replace(/\s+/g,' ').trim().slice(0,200)]);}
 function add(v,bk){out.push((last&&bk!==last?'\n':'')+v);last=bk;len+=v.length;}
+var hd='',hdS=0,hb=null,hbS=0,hbT='',hn=0;
+function hsc(t){var p=t.parentElement;if(!p)return 0;var c=getComputedStyle(p),f=parseFloat(c.fontSize)||0,w=parseInt(c.fontWeight,10)||400;return f*(w>=600?1.1:1)*(p.closest('h1,h2,h3')?1.2:1);}
+function hfin(){var v=hbT.replace(/\s+/g,' ').trim();if(v.length>=8&&hbS>hdS){hdS=hbS;hd=v;}}
 if(root){var up=root.closest?root.closest('a[href]'):null;if(up)link(up,true);if(root.tagName==='IMG'&&root.alt)add(root.alt,root);}
 var tw=document.createTreeWalker(root||document.body||document.documentElement,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{acceptNode:function(e){return e.nodeType===1&&/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(e.tagName)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;}}),t;
 while((t=tw.nextNode())&&n<40000&&(len<4000||links.length<20)){n++;
 if(t.nodeType===1){if(t.tagName==='A'&&links.length<20)link(t);if(len<4000&&t.tagName==='IMG'&&t.alt&&hit(t.getBoundingClientRect()))add(t.alt,t);continue;}
 if(len>=4000)continue;var v=t.nodeValue;if(!v||!v.trim())continue;rg.selectNodeContents(t);var rs=rg.getClientRects(),on=false;for(var i=0;i<rs.length;i++)if(hit(rs[i])){on=true;break;}
-if(!on)continue;add(v,blockOf(t));}
-return JSON.stringify({t:out.join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').slice(0,4000),l:links,at:[Math.round(x+scrollX),Math.round(y+scrollY),Math.round(wd),Math.round(ht)]});};
+if(!on)continue;var bk=blockOf(t);add(v,bk);if(hn<400){hn++;if(bk!==hb){hfin();hb=bk;hbS=0;hbT='';}hbS=Math.max(hbS,hsc(t));hbT+=v;}}
+hfin();
+return JSON.stringify({t:out.join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').slice(0,4000),h:hd.slice(0,200),l:links,at:[Math.round(x+scrollX),Math.round(y+scrollY),Math.round(wd),Math.round(ht)]});};
 nb.back=function(x,y,wd,ht){var top=Math.max(0,y-Math.max(16,(innerHeight-ht)/3)),left=x<scrollX||x+wd>scrollX+innerWidth?Math.max(0,x-16):scrollX;window.scrollTo(left,top);
 var f=el({position:'absolute',left:x+'px',top:y+'px',width:wd+'px',height:ht+'px','z-index':Z,'pointer-events':'none',margin:'0',padding:'0',border:'2px dashed #ff3b30','box-sizing':'border-box','border-radius':'3px',background:'rgba(255,59,48,.06)',opacity:'1',transition:'opacity .6s'});
 setTimeout(function(){at(f,'opacity','0');},1400);setTimeout(function(){f.remove();},2100);};
@@ -601,6 +605,11 @@ fn link(v: &Value) -> Option<Value> {
         }
         if let Some(b) = clip_box(t.get("at")) {
             target.insert("at".into(), serde_json::json!(b));
+        }
+        // Its headline (2026-12-09), for the list.
+        let h = region::headline(t.get("headline").and_then(Value::as_str).unwrap_or(""));
+        if !h.is_empty() {
+            target.insert("headline".into(), Value::String(h));
         }
     }
     // A clip has its picture; a quote its words.

@@ -186,6 +186,11 @@ body.dragging .droplist:empty { min-height: 44px; }
   transition: background-color .14s ease-out;
 }
 .pin.drag-src { opacity: .35; }
+/* Pins and bookmarks focus mode blocks (2026-12-09; focus.js): faint and
+   not opened; right-click (the item menu) and dragging still work, so a
+   press goes past the disabled button to the row. */
+.pin.focus-blocked, .bm.focus-blocked { opacity: .35; }
+.pin.focus-blocked > .open, .bm.focus-blocked > .open { pointer-events: none; cursor: default; }
 .pin.active { background: var(--s-live); }
 @media (any-hover: hover) { .pin:not(.active):hover { background: var(--s-wash); } }
 /* Unpin appears only while the pointer is over the pin (touch-only

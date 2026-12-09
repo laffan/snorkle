@@ -80,6 +80,8 @@ fn args(cmd: &str) -> serde_json::Value {
             json!({ "url": "https://example.com/a.png", "action": "copy", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0 })
         }
         "notebook_picture" => json!({ "data": "iVBORw0KGgo=" }),
+        "copy_text" => json!({ "text": "x" }),
+        "focus_blocked" => json!({ "urls": ["https://example.com/"] }),
         "start_research" => json!({ "tab": 1, "text": "x" }),
         "set_backdrop" => json!({ "on": false, "url": null, "dim": false }),
         "research_tabs" => json!({ "space": "r1", "tab": 1, "text": "x", "question": null, "provider": null, "model": null, "provisional": null }),

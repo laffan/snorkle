@@ -37,6 +37,7 @@ function renderFocus() {
   if (on) focusEndTimer = setTimeout(loadFocus, Math.min(blocked.focus_until_ms - Date.now() + 1500, 2 ** 31 - 1));
   renderFocusSection();
   if (focusModalOpen()) renderFocusModal();
+  markFocusBlocked();
 }
 
 // ---- Settings → Blocked → Focus Blocked --------------------------------------
@@ -313,3 +314,31 @@ $('focus-block-site').addEventListener('click', withTab((t) => {
 // The menu shows whether it is on; asked at launch and when the menu opens.
 $('menu').addEventListener('click', () => loadFocus());
 loadFocus();
+
+// ---- pins and bookmarks while focus mode is on -------------------------------
+//
+// Owner request 2026-12-09: a pin or bookmark whose address focus mode
+// blocks is greyed out and cannot be opened until it ends (the core says
+// which: `focus_blocked`, so the matching stays in Rust). Its item menu
+// still opens (right-click), to edit, unpin or remove it. Called after the
+// pins and bookmarks are drawn (items.js) and whenever the lists or focus
+// mode change (renderFocus).
+let focusMarkGeneration = 0;
+function markFocusBlocked() {
+  const generation = ++focusMarkGeneration;
+  const nodes = [...document.querySelectorAll('#pins .pin[data-url], #bookmarks .bm[data-url]')];
+  const mark = (node, on) => {
+    if (node.classList.contains('focus-blocked') === on) return;
+    node.classList.toggle('focus-blocked', on);
+    const open = node.querySelector(':scope > button.open');
+    if (open) open.disabled = on;
+    const name = node.title || (open && open.title) || 'This page';
+    if (on) { node.dataset.title = node.title; node.title = `${name} is blocked during focus mode`; }
+    else if (node.dataset.title !== undefined) { node.title = node.dataset.title; delete node.dataset.title; }
+  };
+  if (!focusOn() || !nodes.length) { for (const n of nodes) mark(n, false); return; }
+  T.core.invoke('focus_blocked', { urls: nodes.map((n) => n.dataset.url) }).then((hits) => {
+    if (generation !== focusMarkGeneration) return;
+    nodes.forEach((n, i) => mark(n, !!(hits && hits[i])));
+  }).catch(() => {});
+}
