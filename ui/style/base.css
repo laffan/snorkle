@@ -301,7 +301,7 @@ body.dragging #side-scroll { overflow-y: hidden; }
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
 }
 .row-actions > button::before {
-  content: ""; position: absolute; left: 3px; top: 5px; width: 22px; height: 22px; border-radius: 50%;
+  content: ""; position: absolute; left: calc(50% - 11px); top: calc(50% - 11px); width: 22px; height: 22px; border-radius: 50%;
   background: var(--ink-07); z-index: -1; transition: background-color .14s ease-out;
 }
 .row-actions > button { isolation: isolate; }

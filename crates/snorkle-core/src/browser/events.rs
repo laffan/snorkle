@@ -8,6 +8,7 @@ impl Browser {
         if let Some(t) = self.tab_mut(id) {
             t.provisional = true;
             t.loading = true;
+            t.pdf_pending = None;
             // Any load after an offline copy's own replaces it. (A saved
             // copy's tab stays one: see `Tab::saved`.)
             if t.offline.is_some_and(|o| o.committed) {
@@ -26,6 +27,20 @@ impl Browser {
         if t.landing.is_some() {
             t.home = Some(url.clone());
         }
+        t.pdf = match t.pdf_pending.take() {
+            Some(pdf) => {
+                t.pdf_pages.retain(|u| *u != url);
+                if pdf {
+                    t.pdf_pages.push(url.clone());
+                    if t.pdf_pages.len() > crate::tabs::PDF_MEMORY {
+                        t.pdf_pages.remove(0);
+                    }
+                }
+                pdf
+            }
+            // No response (a back/forward cache load): as last seen.
+            None => t.pdf_pages.contains(&url),
+        };
         t.committed_url = Some(url);
         t.provisional = false;
         t.https = HttpsUpgrade::default();
@@ -193,6 +208,15 @@ impl Browser {
         }
         t.secure_content = only_secure;
         vec![Effect::NotifyChrome]
+    }
+
+    /// The main frame's response will be shown; `pdf` from its MIME type.
+    /// Applied at its commit.
+    pub fn on_main_document(&mut self, id: TabId, pdf: bool) -> Vec<Effect> {
+        if let Some(t) = self.tab_mut(id).filter(|t| t.provisional) {
+            t.pdf_pending = Some(pdf);
+        }
+        Vec::new()
     }
 
     /// `webViewWebContentProcessDidTerminate`. iOS kills WebContent

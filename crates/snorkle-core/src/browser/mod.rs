@@ -266,6 +266,8 @@ pub struct TabView {
     /// Page zoom in percent.
     pub zoom: u16,
     pub url_bar_attached: bool,
+    /// The page is a PDF: Download and Share over it (2026-12-10).
+    pub pdf: bool,
     /// Set while the tab shows a saved offline copy: when it was saved
     /// (Unix ms).
     pub offline_saved_ms: Option<u64>,
@@ -459,6 +461,7 @@ fn tab_view(t: &Tab, adblock_allowed: &BTreeSet<String>) -> TabView {
         launcher: t.launcher.clone(),
         zoom: t.zoom,
         url_bar_attached: t.url_bar_attached,
+        pdf: t.pdf && t.notice.is_none(),
         offline_saved_ms: t.offline.filter(|o| o.committed).map(|o| o.saved_ms),
         name: t.name.clone(),
         emoji: t.emoji.clone(),

@@ -164,6 +164,14 @@ pub struct Tab {
     pub can_go_forward: bool,
     /// WebKit `hasOnlySecureContent`.
     pub secure_content: bool,
+    /// The committed page is a PDF (its response's MIME type, 2026-12-10):
+    /// the chrome shows Download and Share over it.
+    pub pdf: bool,
+    /// What the main frame's response said, until it commits.
+    pub pdf_pending: Option<bool>,
+    /// Pages this tab has shown as PDFs, latest last (at most
+    /// [`PDF_MEMORY`]): a back/forward cache load has no response.
+    pub pdf_pages: Vec<Url>,
     pub last_active_ms: u64,
     pub https: HttpsUpgrade,
     pub notice: Option<Notice>,
@@ -275,6 +283,9 @@ pub struct OfflineCopy {
 /// Longest tab name the Edit dialog keeps (characters).
 pub const MAX_TAB_NAME_CHARS: usize = 300;
 
+/// How many PDF pages a tab remembers (`Tab::pdf_pages`).
+pub const PDF_MEMORY: usize = 16;
+
 /// Page scale levels, in percent (the steps of the ⋯ menu's − and +).
 pub const ZOOM_LEVELS: [u16; 9] = [50, 67, 75, 80, 90, 100, 110, 125, 150];
 pub const DEFAULT_ZOOM: u16 = 100;
@@ -321,6 +332,9 @@ impl Tab {
             can_go_back: false,
             can_go_forward: false,
             secure_content: false,
+            pdf: false,
+            pdf_pending: None,
+            pdf_pages: Vec::new(),
             last_active_ms: now_ms,
             https: HttpsUpgrade::default(),
             notice: None,

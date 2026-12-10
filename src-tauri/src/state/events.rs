@@ -141,6 +141,10 @@ impl ContentEvents for Events {
     fn secure_content(&self, tab: TabId, only_secure: bool) {
         self.apply(|b| b.on_secure_content(tab, only_secure));
     }
+
+    fn main_document(&self, tab: TabId, pdf: bool) {
+        self.apply(|b| b.on_main_document(tab, pdf));
+    }
     fn process_terminated(&self, tab: TabId) {
         self.apply(|b| b.on_process_terminated(tab, now_ms()));
     }

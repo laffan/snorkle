@@ -32,8 +32,8 @@ use std::rc::Rc;
 
 use block2::{Block, RcBlock};
 use objc2::rc::Retained;
-use objc2::runtime::NSObject;
-use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_foundation::{
     NSHTTPURLResponse, NSObjectProtocol, NSProgressReporting, NSString, NSTimer, NSURLAuthenticationChallenge,
     NSURLCredential, NSURLRequest, NSURLResponse, NSURLSessionAuthChallengeDisposition, NSURL, NSError,
@@ -124,6 +124,25 @@ pub fn attach(download: &WKDownload, tab: TabId, events: &Rc<dyn ContentEvents>)
     unsafe { download.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate))) };
     let key = download as *const WKDownload as usize;
     PENDING.with(|p| p.borrow_mut().insert(key, Active { download: download.retain(), _delegate: delegate }));
+}
+
+/// Download on a PDF's overlay (2026-12-10): asks `web` (a tab's
+/// `WKWebView`) to download `url`, the page it shows, with the page's own
+/// cookies and session, so the file comes back through [`attach`] like any
+/// other download. `false` when `ContentEvents::may_download` refuses or
+/// the system's WebKit cannot (`startDownloadUsingRequest:`, iPadOS 14.5 and
+/// macOS 11.3). Main thread.
+pub fn start_page(web: &AnyObject, tab: TabId, events: &Rc<dyn ContentEvents>, url: &url::Url) -> bool {
+    let can: bool = unsafe { msg_send![web, respondsToSelector: sel!(startDownloadUsingRequest:completionHandler:)] };
+    if !can || !events.may_download(tab, url) {
+        return false;
+    }
+    let Some(nsurl) = NSURL::URLWithString(&NSString::from_str(url.as_str())) else { return false };
+    let request = NSURLRequest::requestWithURL(&nsurl);
+    let events = events.clone();
+    let done = RcBlock::new(move |d: NonNull<WKDownload>| attach(unsafe { d.as_ref() }, tab, &events));
+    let _: () = unsafe { msg_send![web, startDownloadUsingRequest: &*request, completionHandler: &*done] };
+    true
 }
 
 /// Cancels a running download (the user pressed Cancel). WebKit then

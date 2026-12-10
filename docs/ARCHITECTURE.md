@@ -727,6 +727,16 @@ session only and deleted (cancelled if running) when the private session ends. F
 record (interrupted downloads, earlier private ones) are deleted when the app starts. A
 `target=_blank` link that turns out to be a download leaves its new tab empty.
 
+**PDFs (2026-12-10).** When the main frame's response will be shown, the navigation delegate
+reports whether its `MIMEType` is `application/pdf` (`ContentEvents::main_document`); the core
+applies it at the commit (`Tab::pdf`, `TabView::pdf`) and remembers up to 16 PDF addresses per tab
+for back/forward cache loads, which have no response. Over a PDF the chrome shows a small pill at
+the focused pane's top right (`ui/chrome/pdf.js`, cut out of the page as a hole): **Download**
+calls `download_page`, which has the tab's web view download its committed URL
+(`startDownloadUsingRequest:`, so with the page's cookies and session; `downloads::start_page`)
+after `may_download` agrees, and the file then takes the D1 path above; **Share** is
+`share_page`, the PDF's address on the share sheet.
+
 ## 5e. Docked panels
 
 Native page views sit above the chrome's webview, so the chrome cannot draw over a page except

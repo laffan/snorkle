@@ -171,6 +171,10 @@ define_class!(
                 .and_then(|h| h.valueForHTTPHeaderField(&NSString::from_str("Content-Disposition")))
                 .is_some_and(|v| v.to_string().trim_start().to_ascii_lowercase().starts_with("attachment"));
             if can_show && !attachment {
+                if unsafe { response.isForMainFrame() } {
+                    let pdf = r.MIMEType().is_some_and(|m| m.to_string().eq_ignore_ascii_case("application/pdf"));
+                    self.ivars().events.main_document(self.ivars().tab, pdf);
+                }
                 handler.call((WKNavigationResponsePolicy::Allow,));
                 return;
             }

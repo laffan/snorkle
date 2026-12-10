@@ -397,6 +397,15 @@ impl ContentHost {
         self.show_sharing(Retained::into_super(Retained::into_super(nsurl)), from);
     }
 
+    /// Download on a PDF's overlay (2026-12-10): the tab's web view
+    /// downloads `url` (its committed page, from the core) into the app's
+    /// downloads (`webkit/downloads.rs`). `false` when that is refused.
+    pub fn download_page(&mut self, tab: TabId, url: &url::Url) -> bool {
+        let Some(v) = self.views.get(&tab) else { return false };
+        let web = crate::webkit::backlist::web_object(&*v.web);
+        crate::webkit::downloads::start_page(web, tab, &self.events, url)
+    }
+
     /// Copy on the selection menu: the web view's own `copy:` (as ⌘C), so
     /// WebKit puts the page's selection on the pasteboard.
     pub fn copy_selection(&mut self, tab: TabId) {

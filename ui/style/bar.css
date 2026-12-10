@@ -121,7 +121,7 @@ body.bar-attached .popup.back-pop { bottom: calc(100% + 6px); }
    two there; 2026-11-23). */
 @media (min-resolution: 2dppx) {
   #toolbar.urlpill { border-width: .5px; }
-  body.bar-attached #toolbar.urlpill { border-width: .5px 0 0; }
+  body.bar-attached #toolbar.urlpill { border-width: 0; }
 }
 /* Reload: a smaller glyph and button, next to back and forward
    (2026-11-23). */
@@ -316,3 +316,14 @@ h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 28px; }
   border: 0; padding-left: 24px; z-index: 12;
   padding-right: max(20px, env(safe-area-inset-right));
 }
+
+/* Download and Share over a PDF (2026-12-10, chrome/pdf.js): a small
+   pill at the page pane's top right, cut out of the page. */
+.pdf-bar {
+  position: fixed; z-index: 25; display: flex; gap: 2px; padding: 3px;
+  border-radius: 12px; background: var(--ground); border: 1px solid var(--line);
+}
+.pdf-bar[hidden] { display: none; }
+.pdf-bar .icon { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 9px; color: var(--muted); transition: color .14s ease-out, background-color .14s ease-out; }
+@media (any-hover: hover) { .pdf-bar .icon:hover { color: var(--hover-ink); background: var(--g-hover); } }
+@media (min-resolution: 2dppx) { .pdf-bar { border-width: .5px; } }

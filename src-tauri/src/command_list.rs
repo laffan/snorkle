@@ -58,6 +58,7 @@ pub const COMMANDS: &[&str] = &[
     "window_controls",
     "set_appearance",
     "share_page",
+    "download_page",
     "image_action",
     "zoom_page",
     "set_url_bar_attached",

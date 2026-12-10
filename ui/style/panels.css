@@ -260,11 +260,13 @@ body.dragging .pin > .unpin { opacity: 0; pointer-events: none; }
 /* A full-width bar along the bottom of the page instead of the floating
    pill; the page ends above it (reported as the content area's bottom
    inset), so text fields at the bottom of pages stay clear. Toasts, the
-   find bar and the ⋯ popup still float above it, over the page. */
+   find bar and the ⋯ popup still float above it, over the page. No
+   background or top edge of its own (owner request 2026-12-10): the
+   window's ground runs on round the page. */
 body.bar-attached #chrome { padding: 0; }
 body.bar-attached #chrome > :not(#toolbar) { margin-left: 12px; margin-right: 12px; }
 body.bar-attached #toolbar.urlpill {
-  align-self: stretch; justify-content: center; border-radius: 0; border-width: 1px 0 0; box-shadow: none;
+  align-self: stretch; justify-content: center; border-radius: 0; border-width: 0; background: transparent; box-shadow: none;
   padding: 4px max(12px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   opacity: 1;
 }

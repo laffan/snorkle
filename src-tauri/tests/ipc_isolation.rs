@@ -76,6 +76,7 @@ fn args(cmd: &str) -> serde_json::Value {
         "scroll_to_summary" => json!({ "tab": 1, "blocks": [0, 3] }),
         "find_in_page" => json!({ "tab": 1, "query": "x", "step": "start" }),
         "share_page" => json!({ "tab": 1, "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0 }),
+        "download_page" => json!({ "tab": 1 }),
         "image_action" => {
             json!({ "url": "https://example.com/a.png", "action": "copy", "x": 0.0, "y": 0.0, "w": 10.0, "h": 10.0 })
         }

@@ -176,6 +176,11 @@ impl ContentHost {
 
     pub fn copy_selection(&mut self, _tab: snorkle_core::tabs::TabId) {}
 
+    /// No downloads off iOS and macOS.
+    pub fn download_page(&mut self, _tab: snorkle_core::tabs::TabId, _url: &url::Url) -> bool {
+        false
+    }
+
     /// No system pasteboard off iOS and macOS: nothing is copied.
     pub fn copy_text(&mut self, _text: &str) -> bool {
         false

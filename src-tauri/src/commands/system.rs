@@ -105,6 +105,32 @@ pub fn share_page(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64) -> Result<
     Ok(())
 }
 
+/// Download on a PDF's overlay (2026-12-10): the tab's web view downloads
+/// the PDF it shows (its committed URL, from the core, with the page's
+/// cookies) into Downloads, through the D1 download path. Only for a tab
+/// the core marks as showing a PDF.
+#[tauri::command]
+pub async fn download_page(s: S<'_>, tab: u64) -> Result<(), String> {
+    let url = s
+        .browser()
+        .tab(TabId(tab))
+        .filter(|t| t.pdf && t.notice.is_none())
+        .and_then(|t| t.committed_url.clone())
+        .ok_or("Open a PDF to download it.")?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    snorkle_content::dispatch_main(move || with_host(|h| {
+        let _ = tx.send(h.download_page(TabId(tab), &url));
+    }));
+    let ok = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(4)))
+        .await
+        .map_err(|_| "Could not download the PDF.".to_string())?;
+    if ok.unwrap_or(false) {
+        Ok(())
+    } else {
+        Err("Could not download the PDF.".into())
+    }
+}
+
 /// The text selected on the tab's page (channel C20), cleaned and capped,
 /// or `None`.
 #[tauri::command]

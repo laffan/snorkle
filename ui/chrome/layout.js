@@ -243,6 +243,7 @@ function reportLayout(opts) {
   s.style.bottom = sBottom + 'px';
   contentBox = { left, top, right, bottom };
   placeCardEdges(card && !overlay ? paneRects(split, top, left, right, bottom) : []);
+  if (typeof placePdfBar === 'function') placePdfBar(sTop, sRight, overlay);
   const holes = overlay ? [] : floatingHoles();
   // History's dialog shows its preview page over its body (history.js).
   const preview = previewRect();
@@ -332,9 +333,9 @@ function floatingHoles() {
     if (f && pill) f.h = Math.max(1, pill.y - f.y);
     if (f) out.push(f);
   }
-  for (const id of ['actions-pop', 'back-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'img-pop', 'toast', 'os-banner']) {
+  for (const id of ['actions-pop', 'back-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'img-pop', 'toast', 'os-banner', 'pdf-bar']) {
     const e = $(id);
-    if (e.hidden) continue;
+    if (!e || e.hidden) continue;
     const h = hole(e, 15);
     if (h) out.push(h);
   }

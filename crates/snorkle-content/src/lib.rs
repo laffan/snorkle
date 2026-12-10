@@ -303,6 +303,11 @@ pub trait ContentEvents: 'static {
     fn progress(&self, tab: TabId, fraction: f64);
     fn history_state(&self, tab: TabId, can_go_back: bool, can_go_forward: bool);
     fn secure_content(&self, tab: TabId, only_secure: bool);
+    /// The main frame's response will be shown, and whether it is a PDF
+    /// (`MIMEType` application/pdf; 2026-12-10). Comes between
+    /// `provisional_start` and `commit`; not sent for back/forward cache
+    /// loads.
+    fn main_document(&self, _tab: TabId, _pdf: bool) {}
     fn process_terminated(&self, tab: TabId);
     /// A page called `alert`, `confirm` or `prompt` (2026-11-30, channel
     /// C26). The page waits until `ContentHost::answer_page_dialog(ask, …)`

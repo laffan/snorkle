@@ -25,6 +25,9 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .rs-menu svg { width: 17px; height: 17px; }
 .rs-menu:hover { color: var(--fg); background: var(--field); }
 .rs-row > .row-actions > .rs-menu { width: 30px; height: 28px; }
+/* On its row it is a row action: only the round mark shows on hover
+   (base.css), centred on the button (2026-12-10). */
+.rs-row > .row-actions > .rs-menu:hover { background: none; }
 #research-head .rs-field, .group-rename {
   flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--field);
   border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; outline: none;

@@ -1775,3 +1775,24 @@ Checked in Chromium (Playwright) against a stub of the app; nothing run on an iP
   on a synthetic feed card in Chromium, not on Substack itself.
 - **[decide] Focus-blocked items.** Only focus mode greys out pins and bookmarks; ones blocked by
   the main list stay as they were (they open the block page).
+
+## PDF overlays, research menu circle, attached bar ground (2026-12-10)
+
+- **[verify] PDF detection.** Type-checked only. A PDF is recognised from the main frame's
+  response MIME type (`application/pdf`); one served as `application/octet-stream` with a `.pdf`
+  name becomes a download as before and gets no overlay. After a back/forward cache load the tab
+  goes by the addresses it has seen as PDFs (16 per tab).
+- **[verify] Download fetches again.** `download_page` asks WebKit to request the PDF's address
+  again (with the page's cookies), rather than writing the copy already shown. A PDF that was the
+  answer to a form post, or that changes per request, may differ or fail.
+- **[decide] Share sends the address.** Share puts the PDF's URL on the share sheet, like the
+  pill's share button, not the file. Sharing the file would mean downloading it first (as the
+  image menu does through a temporary file).
+- **[decide] Which pane.** In split view only the focused pane's PDF has the overlay.
+- The ≡ on a research session's row: its round hover mark was fixed at 3 pt from the button's
+  left edge (`.row-actions > button::before`) while the button is 40 pt wide there, so the mark
+  sat 6 pt left of the icon. Row actions now centre the mark on the button; the row ≡'s extra
+  rounded-rectangle hover background was removed. Checked in Chromium.
+- The attached URL bar no longer has its own background or top edge: the window's ground shows
+  through around the page.
+
