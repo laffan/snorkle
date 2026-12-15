@@ -1,17 +1,25 @@
 name: Release
 
-# Builds the macOS app (Apple silicon + Intel) and attaches the installers to a
-# GitHub Release.
+# Builds Snorkle for macOS as one universal .dmg (Apple silicon and Intel),
+# signed with the Developer ID certificate and notarized by Apple, and
+# attaches it to a GitHub Release as Snorkle.dmg.
 #
 # Run it from the Actions tab -> Release -> "Run workflow". The release tag
 # comes from the version in src-tauri/tauri.conf.json.
 #
-# The release is created as a draft. Review it on GitHub, then publish it.
-# There is deliberately no tag trigger: publishing a draft creates the tag, and
-# a tag trigger would then build and upload everything a second time.
+# A new version makes a draft release: review it, then publish it. If the
+# release for that version already exists, the files are replaced in it.
+# The website links to releases/latest/download/Snorkle.dmg, which is the
+# newest published (not draft) release.
 #
-# Builds are not signed with an Apple Developer certificate (no
-# APPLE_SIGNING_IDENTITY), so Gatekeeper blocks each new download once.
+# Secrets (Settings -> Secrets and variables -> Actions):
+#   APPLE_CERTIFICATE           Developer ID Application certificate, .p12, base64
+#   APPLE_CERTIFICATE_PASSWORD  password the .p12 was exported with
+#   APPLE_SIGNING_IDENTITY      "Developer ID Application: Name (TEAMID)"
+#   APPLE_API_ISSUER            App Store Connect API issuer ID
+#   APPLE_API_KEY               App Store Connect API key ID
+#   APPLE_API_KEY_P8            contents of that key's AuthKey_<ID>.p8 file
+#   KEYCHAIN_PASSWORD           any random string (a temporary keychain)
 
 on:
   workflow_dispatch:
@@ -23,20 +31,13 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-jobs:
-  release:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            args: --target aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin
-          - platform: macos-latest
-            args: --target x86_64-apple-darwin
-            rust-targets: x86_64-apple-darwin
+env:
+  APP: Snorkle
+  CONF: src-tauri/tauri.conf.json
 
-    runs-on: ${{ matrix.platform }}
+jobs:
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -47,72 +48,124 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust-targets }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      # The Cargo workspace is at the repository root, so target/ is too.
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: ". -> target"
-          key: ${{ matrix.args }}
+          key: universal
 
-      # Only the pinned Tauri CLI; the chrome UI (ui/) has no build step.
       - run: npm ci
 
-      - uses: tauri-apps/tauri-action@v0
+      # The certificate goes into a keychain made for this job, deleted at
+      # the end.
+      - name: Import the signing certificate
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/build.keychain"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$kc"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+          security find-identity -v -p codesigning "$kc"
+
+      - name: Write the App Store Connect API key
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      # Tauri signs the app (hardened runtime), sends it to Apple's notary
+      # service and staples the ticket, because these variables are set.
+      # tauri.conf.json runs the frontend build itself (beforeBuildCommand).
+      - name: Build, sign and notarize the app
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+
+      # The .dmg is signed and notarized too, so it opens without a warning.
+      - name: Sign, notarize and staple the .dmg
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          src=$(find . -path ./node_modules -prune -o \
+            -path '*/universal-apple-darwin/release/bundle/dmg/*.dmg' -print | head -n 1)
+          [ -n "$src" ] || { echo "No .dmg was built." >&2; exit 1; }
+          mkdir -p out
+          cp "$src" "out/$APP.dmg"
+          dmg="out/$APP.dmg"
+          codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+          result=$(xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" \
+            --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" \
+            --wait --output-format json)
+          echo "$result"
+          id=$(printf '%s' "$result" | jq -r .id)
+          status=$(printf '%s' "$result" | jq -r .status)
+          if [ "$status" != Accepted ]; then
+            xcrun notarytool log "$id" --key "$APPLE_API_KEY_PATH" \
+              --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"
+            exit 1
+          fi
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature -v "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/mnt" "$dmg"
+          spctl --assess --type execute -v "$RUNNER_TEMP/mnt/"*.app
+          hdiutil detach "$RUNNER_TEMP/mnt"
+
+      - uses: actions/upload-artifact@v4
         with:
-          # __VERSION__ is replaced with the version in tauri.conf.json.
-          tagName: v__VERSION__
-          releaseName: "Snorkle v__VERSION__"
-          releaseBody: |
-            ## Downloads
+          name: macos
+          path: out/*.dmg
+          if-no-files-found: error
 
-            - **macOS:** `AppleSilicon.dmg` for M-series Macs, `MacIntel.dmg` for Intel Macs. Needs macOS 15 or later.
+      - name: Remove the keychain and key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
 
-            ## Opening the app on macOS
-
-            These builds are not signed with an Apple Developer certificate, so macOS blocks them the first time. Drag the app to Applications, then run this once in Terminal:
-
-            ```
-            xattr -cr "/Applications/Snorkle.app"
-            ```
-
-            Unsigned builds keep AI keys in the login keychain, and macOS may ask to allow access to them after an update.
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
-
-  # Gives the release assets plain names and keeps two downloads.
-  rename-assets:
-    needs: release
-    runs-on: ubuntu-22.04
+  release:
+    needs: [macos]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Rename and prune release assets
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Create the draft release, or replace its files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          BASE: Snorkle
         run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          release_id=$(gh api "repos/$REPO/releases" --paginate \
-            --jq ".[] | select(.tag_name == \"v$version\") | .id" | head -n1)
-          gh api "repos/$REPO/releases/$release_id/assets" --paginate \
-            --jq '.[] | [.id, .name] | @tsv' |
-          while IFS="$(printf '\t')" read -r id name; do
-            case "$name" in
-              "$BASE-$version-"*) continue ;;  # already renamed
-              *_aarch64.dmg)    new="$BASE-$version-AppleSilicon.dmg" ;;
-              *_x64.dmg)        new="$BASE-$version-MacIntel.dmg" ;;
-              *)                new="" ;;
-            esac
-            if [ -z "$new" ]; then
-              echo "remove $name"
-              gh api -X DELETE "repos/$REPO/releases/assets/$id"
-            else
-              echo "$name -> $new"
-              gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" >/dev/null
-            fi
-          done
+          version=$(jq -r .version "$CONF")
+          tag="v$version"
+          ls -l out
+          cat > notes.md <<'EOF'
+          ## Downloads
+
+          - **macOS:** `Snorkle.dmg`, for Apple silicon and Intel Macs, macOS 15 or later. Signed and notarized by Apple: open it and drag the app to Applications.
+          EOF
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag exists: replacing its files."
+            gh release upload "$tag" out/* --clobber
+          else
+            gh release create "$tag" out/* --draft --target "$GITHUB_SHA" \
+              --title "$APP $version" --notes-file notes.md
+          fi
