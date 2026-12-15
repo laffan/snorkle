@@ -45,7 +45,7 @@ plutil -lint -s "$out/Contents/Info.plist"
 
 ent="$src/macos/ShareExtension.entitlements"
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  codesign --force --sign "$APPLE_SIGNING_IDENTITY" --options runtime --entitlements "$ent" "$out"
+  codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" --options runtime --entitlements "$ent" "$out"
 else
   codesign --force --sign - --entitlements "$ent" "$out"
 fi
