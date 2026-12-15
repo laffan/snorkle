@@ -72,6 +72,11 @@ jobs:
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$kc"
           security import "$RUNNER_TEMP/certificate.p12" -k "$kc" \
             -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          # Developer ID certificates are issued by Apple's G2 intermediate, which
+          # the runner lacks; without it the identity is not valid for codesign.
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$kc"
           security set-key-partition-list -S apple-tool:,apple:,codesign: \
             -s -k "$KEYCHAIN_PASSWORD" "$kc" >/dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
