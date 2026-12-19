@@ -71,7 +71,7 @@ Xcode's command-line tools and Rust 1.90+; Safari 26 or later (Safari 27 runs on
   (Safari → Settings → Advanced → "Show features for web developers"); the terminal prints
   `[snorkle] policy …` / `effect …` lines for every navigation decision.
 - `npm run tauri build`: an app bundle in `target/release/bundle/macos/`. The bundle
-  identifier is `com.laffan.snorkle` (`tauri.conf.json`); to sign, set `APPLE_SIGNING_IDENTITY`.
+  identifier is `io.natelaffan.snorklebrowser` (`tauri.conf.json`); to sign, set `APPLE_SIGNING_IDENTITY`.
   Unsigned and ad-hoc-signed builds keep AI keys in the login keychain instead of the
   data-protection keychain (`webkit/keychain.rs`), and macOS may ask to allow access after each
   rebuild.
@@ -120,7 +120,7 @@ can substitute for it. Three things must all hold:
 1. **Apple granted it** for the app's real bundle identifier: the developer account holder
    submits Apple's "Default browser entitlement request" form
    (developer.apple.com/contact/request/default-browser-entitlement), for the identifier in
-   `tauri.conf.json`, `com.laffan.snorkle`.
+   `tauri.conf.json`, `io.natelaffan.snorklebrowser`.
 2. **It is enabled for the App ID**: developer portal → Certificates, Identifiers & Profiles →
    Identifiers → the App ID → Additional Capabilities → Default Web Browser, so new provisioning
    profiles carry it.
@@ -150,12 +150,12 @@ link, or text with one in it). Choosing it sends the link to Snorkle, where it o
 and shows a small sheet with **Open Snorkle** to switch to it now. Both work with a free (Personal
 Team) developer account. Neither has been built or run yet (no Mac here); see `docs/OPEN_QUESTIONS.md`.
 
-- **iPad:** the link waits in an App Group (`group.com.laffan.snorkle`) and opens the next time
+- **iPad:** the link waits in an App Group (`group.io.natelaffan.snorklebrowser`) and opens the next time
   Snorkle comes to the front. Open Snorkle uses a workaround Apple does not document (share
   extensions have no supported way to open their app); if it fails, the link still waits.
   Needs the Xcode project generated with the share extension (Run on iPadOS, step 2) and the
   entitlements step (3), which now adds the App Group; Xcode registers the extension's identifier
-  (`com.laffan.snorkle.share`) and the group with automatic signing. The extension is signed with
+  (`io.natelaffan.snorklebrowser.share`) and the group with automatic signing. The extension is signed with
   the development team the project was generated with: set it before `ios init`.
 - **Mac:** the link is sent at once in the background (the app's own `snorkle://open-url` link), so
   the app it came from stays in front. Only bundled builds have the extension (`npm run tauri
@@ -177,7 +177,7 @@ Snorkle to use your passkeys.
 
 1. The **Account Holder** of an **organization** developer account (an individual membership does
    not qualify) fills in Apple's "macOS Browsers Passkeys" request form
-   (developer.apple.com/contact/request/macos-browsers-passkeys) for `com.laffan.snorkle`. Apple
+   (developer.apple.com/contact/request/macos-browsers-passkeys) for `io.natelaffan.snorklebrowser`. Apple
    checks it against its browser criteria (http/https declared, an address field at launch, pages
    shown as they are), which Snorkle is built to meet; it may ask where to download the app.
 2. Once granted: Certificates, Identifiers & Profiles → Identifiers → the App ID → enable the

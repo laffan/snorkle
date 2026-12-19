@@ -190,7 +190,7 @@ pub fn from_app_link(link: &Url) -> Option<Url> {
 /// defaults: a list of strings. The extension's Swift source
 /// (`src-tauri/ios/ShareExtension/ShareViewController.swift`) names the same
 /// two values.
-pub const SHARE_APP_GROUP: &str = "group.com.laffan.snorkle";
+pub const SHARE_APP_GROUP: &str = "group.io.natelaffan.snorklebrowser";
 pub const SHARED_LINKS_KEY: &str = "sharedLinks";
 /// The most links taken from the share extension's queue at once.
 pub const MAX_SHARED_LINKS: usize = 20;

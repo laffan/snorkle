@@ -8,7 +8,7 @@
 #   npm run macos:passkeys -- <args>    extra arguments go to `tauri build`
 #
 # Needs, on a Mac:
-# - Apple's grant for com.laffan.snorkle (the Account Holder of an
+# - Apple's grant for io.natelaffan.snorklebrowser (the Account Holder of an
 #   organization developer account asks with the "macOS Browsers Passkeys"
 #   form), enabled for the App ID;
 # - a Developer ID provisioning profile for the App ID that carries it, at
@@ -29,7 +29,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 key=com.apple.developer.web-browser.public-key-credential
-bundle_id=com.laffan.snorkle
+bundle_id=io.natelaffan.snorklebrowser
 profile="${SNORKLE_PROVISION_PROFILE:-src-tauri/macos/embedded.provisionprofile}"
 pb=/usr/libexec/PlistBuddy
 

@@ -646,7 +646,7 @@ platform (`src-tauri/share/`, Swift; `common/Links.swift` is built into both). E
 web link, or the first web link in shared text (http(s), a host, no credentials, ≤ 8 KB), and
 nothing else (no page content). Its sheet says the link was sent and offers Open Snorkle.
 - iPadOS: the extension adds the link to a list in the App Group's user defaults
-  (`group.com.laffan.snorkle`, key `sharedLinks`, the newest 20). The app takes the list when it
+  (`group.io.natelaffan.snorklebrowser`, key `sharedLinks`, the newest 20). The app takes the list when it
   becomes active (`UIApplicationDidBecomeActiveNotification`, `ContentEvents::app_active`) and at
   launch (`snorkle_content::take_shared_links`), checks each with `input::shared_links` (http(s), a
   host, no credentials, ≤ 8 KB, each once, at most 20) and opens them as links from other apps

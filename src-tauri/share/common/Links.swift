@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 
 /// The App Group the iPadOS extension leaves links in and the key they wait
 /// under: the same as `snorkle_core::input::{SHARE_APP_GROUP, SHARED_LINKS_KEY}`.
-let snorkleAppGroup = "group.com.laffan.snorkle"
+let snorkleAppGroup = "group.io.natelaffan.snorklebrowser"
 let snorkleQueueKey = "sharedLinks"
 /// The longest link taken (`snorkle_core::input::MAX_INPUT_LEN`).
 let maxLinkBytes = 8 * 1024
