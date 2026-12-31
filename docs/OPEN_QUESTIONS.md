@@ -1514,7 +1514,8 @@ The live sites were not reachable or not signed in from this environment.
   right panels any more, and the AI panel has no shortcut; the state that kept them hidden is gone.
   A custom binding saved for the old "Toggle Right Panel" no longer applies (its id changed): ⌘⇧\
   is back as the default.
-- **[decide] No close button in the notebook.** Its button in the URL bar and ⌘⇧\ close it. On an
+- **[fixed 2026-12-31: Show / Hide Notebook is in the sidebar's ☰ menu, on every tab] No close button in
+  the notebook.** Its button in the URL bar and ⌘⇧\ close it. On an
   empty tab the URL bar (with that button) is hidden, so on an iPad without a keyboard the notebook
   cannot be closed there until a page loads (before, its × could). Options: show the Notebook button
   on the start page, or keep a close button only there.
@@ -1730,7 +1731,7 @@ hardware.
 - **[decide] Passage for focus mode.** Ending focus mode early, and changing or removing a focus
   pattern while it is on, need the same passage as the main list; while focus is off, focus
   patterns change without it. Shortening a running focus period is refused; extending it is not.
-- **[decide] Notebook count.** Counts chips (links, quotes, clips, typed notes); hidden at 0; red
+- **[decide] Notebook count** (in the ☰ menu's item since 2026-12-31, never red). Counts chips (links, quotes, clips, typed notes); hidden at 0; red
   from 11 ("more than 10").
 
 
@@ -1847,9 +1848,9 @@ pages; the native code was type-checked and linted for both platforms.
   docked sidebar to share.
 - **[decide] The menu's border.** On 2026-12-09 the item menu lost its border on request. The new menu
   reaches over pages of any colour, so it has a hairline one again.
+- **[decide] No Notebook button in the URL bar** (owner request, 2026-12-31). The ☰ menu's Show / Hide
+  Notebook and ⌘⇧\ replace it, and the item count is in that menu item, so it is not in view all the
+  time as it was. With the sidebar hidden there is nothing to rest a drag on to open the notebook.
 - **[verify] Menus on a device:** touch and hold on tabs, pins and bookmarks (450 ms), that WebKit's own
   callout does not show too, `AccentColor` in the chrome's web view (else the fallback blue), and the
   keyboard's return to the page after Escape.
-- **[known] `focus.js` at launch.** Its first `loadFocus()` runs before the later scripts are in; if the
-  answer arrives in between, it fails without a word and the ⋯ menu's Focus Mode label is only right
-  once the menu is pressed. Seen in the mock, where answers are instant; older than this round.

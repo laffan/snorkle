@@ -27,8 +27,7 @@ function applyNotebook() {
   nb.classList.toggle('full', full);
   $('notebook-resize').hidden = !notebookOpen || full;
   document.body.classList.toggle('nb-docked', notebookOpen && !full);
-  $('notebook-btn').setAttribute('aria-pressed', String(notebookOpen));
-  $('notebook-btn').classList.toggle('on', notebookOpen);
+  labelNotebook();
   if (!notebook) return;
   notebook.setFull(full);
   if (notebookOpen && !was) requestAnimationFrame(() => { if (notebook) notebook.shown(); });
@@ -460,8 +459,9 @@ function droppedPicture(file) {
     .catch((e) => { toast(String(e && e.message ? e.message : e)); return null; })
     .finally(() => clearTimeout(slow));
 }
-// A drag resting on the notebook's button opens it, to drop into.
-$('notebook-btn').addEventListener('dragenter', (e) => { e.preventDefault(); if (!notebookInView()) setNotebook(true); });
+// Closed, a drag over the sidebar's bottom bar opens it, just above there,
+// to drop into.
+$('side-bottom').addEventListener('dragenter', (e) => { if (!notebookOpen) { e.preventDefault(); setNotebook(true); } });
 
 // The page shown changes: a stroke after it starts a new note, the
 // notebook may follow it, and clip mode ends in the page left.
@@ -477,19 +477,27 @@ function notebookTrack() {
   notebook.pageChanged(t && t.url && !t.private ? t.url.full : '');
 }
 
-// Open but out of sight (the sidebar is hidden): it is shown, not closed.
-$('notebook-btn').addEventListener('click', () => setNotebook(!notebookInView()));
+// Shown and hidden from the sidebar's ☰ menu, and with ⇧⌘\ (shortcuts.js).
+// (In narrow windows the sidebar lies over the page: it goes, as the
+// notebook has the whole window.)
+$('menu-notebook').addEventListener('click', () => {
+  closeMenu();
+  if (narrow) setSidebar(false);
+  setNotebook(!notebookOpen);
+});
 
 // The number of items in the notebook shown (owner request 2026-12-08):
-// its chips (links, quotes, clips, typed notes), not its strokes; red
-// past 10. The loaded notebook reports each change (wiring.js, `count`);
-// until it is loaded the stored one is counted natively.
+// its chips (links, quotes, clips, typed notes), not its strokes; in the
+// ☰ menu's item since 2026-12-31. The loaded notebook reports each change
+// (wiring.js, `count`); until it is loaded the stored one is counted
+// natively.
+let notebookItems = 0;
 function setNotebookCount(n) {
-  const c = $('notebook-count');
-  c.hidden = !(n > 0);
-  c.textContent = n > 99 ? '99+' : String(n);
-  c.classList.toggle('many', n > 10);
-  $('notebook-btn').setAttribute('aria-label', n > 0 ? `Notebook, ${n} item${n === 1 ? '' : 's'}` : 'Notebook');
+  notebookItems = n;
+  labelNotebook();
+}
+function labelNotebook() {
+  $('menu-notebook').firstChild.textContent = `${notebookOpen ? 'Hide' : 'Show'} Notebook${notebookItems > 0 ? ` (${notebookItems})` : ''} `;
 }
 function loadNotebookCount() {
   const space = notebookSpace;

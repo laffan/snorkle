@@ -1,7 +1,7 @@
 // The Notebook (see notebook/base.js): the list (owner request 2026-12-09).
 //
 // Every item of the pad that has a title or a link — links, quotes, clips
-// and typed notes (the items the Notebook button counts; not handwriting) —
+// and typed notes (the items the ☰ menu counts; not handwriting) —
 // one a row, top to bottom as they lie on the pad. A row shows a thumbnail
 // (a clip's picture; for the rest, an icon of what it is), its title (a
 // quote's words, a typed note's first line, a clip's headline: below) and
