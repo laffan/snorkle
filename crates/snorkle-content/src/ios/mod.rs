@@ -159,8 +159,10 @@ pub struct ContentHost {
     console: bool,
     /// Dims the content area under a popup sheet and swallows its touches.
     backdrop: Retained<UIView>,
-    /// Target of the hover recognizer on the root view (edge tab).
+    /// Target of the hover recognizer on the root view (edge tab, sidebar).
     _hover: Retained<HoverEdge>,
+    /// Whether the pointer is over the chrome's sidebar.
+    sidebar: Rc<crate::pointer::SidebarPointer>,
     /// Where the chrome floats over the content area (window coordinates).
     holes: keys::Holes,
     /// The chrome's own web view (Tauri's), to give it keyboard focus.

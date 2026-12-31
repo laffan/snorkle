@@ -192,6 +192,8 @@ pub struct HoleArg {
 /// open (kept inside the window by the content host). `radius`: the page's
 /// corner radius, the chrome's card while the page sits inset in the
 /// window's frame (0, edge to edge, when absent; bounded by the host).
+/// `sidebar`: where the sidebar is while it shows, so the host can say when
+/// the pointer is over it (`sidebar_pointer`).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub fn set_chrome_layout(
@@ -205,6 +207,7 @@ pub fn set_chrome_layout(
     animate_since: Option<f64>,
     preview: Option<RectArg>,
     radius: Option<f64>,
+    sidebar: Option<RectArg>,
 ) {
     // Seconds since the chrome began its slide (so the host can line up).
     let animate = animate_since.filter(|t| t.is_finite()).map(|since| {
@@ -227,10 +230,12 @@ pub fn set_chrome_layout(
         })
         .collect();
     let preview = preview.map(|r| (r.x, r.y, r.w, r.h));
+    let sidebar = sidebar.map(|r| (r.x, r.y, r.w, r.h));
     snorkle_content::dispatch_main(move || {
         with_host(|h| {
             h.set_insets(top, left, right, bottom, holes, animate);
             h.set_preview_frame(preview);
+            h.set_sidebar_frame(sidebar);
             h.set_page_radius(radius.unwrap_or(0.0));
         })
     });

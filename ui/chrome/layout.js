@@ -248,12 +248,13 @@ function reportLayout(opts) {
   // History's dialog shows its preview page over its body (history.js).
   const preview = previewRect();
   const radius = card ? CARD_RADIUS : 0;
-  const key = JSON.stringify([top, left, right, bottom, overlay, holes, preview, radius]);
+  const sidebar = sidebarFrame();
+  const key = JSON.stringify([top, left, right, bottom, overlay, holes, preview, radius, sidebar]);
   if (key === lastLayout) return;
   lastLayout = key;
   // When the sidebar slides, the host animates the page and its cut-outs
   // to match, starting from when the CSS transition did.
-  invoke('set_chrome_layout', { top, left, right, bottom, overlay, holes, animateSince: opts && opts.animate ? slideStartedAt : null, preview, radius });
+  invoke('set_chrome_layout', { top, left, right, bottom, overlay, holes, animateSince: opts && opts.animate ? slideStartedAt : null, preview, radius, sidebar });
 }
 
 // The page's panes (one, or the halves of a split), window coordinates.
@@ -370,6 +371,16 @@ function floatingHoles() {
 // The flyout floats as a card, the page's gap from the window's edges.
 const FLY_INSET = CARD_GAP;
 const TAB_H = 76;
+// Where the sidebar is, or is sliding to, while it shows: the host says when
+// the pointer is over it (sidebar.js, `sidebar_pointer`). Not under the
+// notebook in the full window.
+function sidebarFrame() {
+  if (!sidebarShown || notebookFull()) return null;
+  const fly = flyoutMode();
+  const y = fly ? FLY_INSET + $('safe-top').offsetHeight : 0;
+  const foot = fly ? FLY_INSET + $('safe-bottom').offsetHeight : 0;
+  return { x: fly ? FLY_INSET : 0, y, w: $('sidebar').offsetWidth, h: window.innerHeight - y - foot };
+}
 function sidebarHoles() {
   if (narrow) {
     if (sidebarShown) return [];

@@ -202,8 +202,8 @@ impl ContentEvents for Events {
     fn edge_pointer(&self, at: Option<(f64, f64)>) {
         (self.shared.emit)(ChromeEvent::EdgePointer(at));
     }
-    fn chrome_pointer(&self, over: bool) {
-        (self.shared.emit)(ChromeEvent::ChromePointer(over));
+    fn sidebar_pointer(&self, over: bool) {
+        (self.shared.emit)(ChromeEvent::SidebarPointer(over));
     }
     fn clip_keys(&self, down: bool) {
         (self.shared.emit)(ChromeEvent::ClipKeys(down));

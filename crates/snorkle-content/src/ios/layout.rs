@@ -56,8 +56,10 @@ impl ContentHost {
             &active,
         ));
 
-        // Pointer near the left edge, for the sidebar's edge tab.
-        let hover = HoverEdge::new(mtm, HoverIvars::new(events.clone()));
+        // Pointer near the left edge, for the sidebar's edge tab, and
+        // over the sidebar.
+        let sidebar: Rc<crate::pointer::SidebarPointer> = Rc::default();
+        let hover = HoverEdge::new(mtm, HoverIvars::new(events.clone(), sidebar.clone()));
         let recognizer = UIHoverGestureRecognizer::initWithTarget_action(
             UIHoverGestureRecognizer::alloc(mtm),
             Some(&hover),
@@ -79,6 +81,7 @@ impl ContentHost {
             mtm,
             backdrop,
             _hover: hover,
+            sidebar,
             holes,
             chrome,
             root,
@@ -162,6 +165,15 @@ impl ContentHost {
             Pane::Preview => {
                 self.preview.get().map_or(area, |(x, y, w, h)| CGRect::new(CGPoint::new(x, y), CGSize::new(w, h)))
             }
+        }
+    }
+
+    /// Where the chrome's sidebar is, while it shows (window points from the
+    /// top left): the pointer over it is reported
+    /// (`ContentEvents::sidebar_pointer`).
+    pub fn set_sidebar_frame(&mut self, frame: Option<crate::pointer::Frame>) {
+        if let Some(over) = self.sidebar.set_frame(frame) {
+            self.events.sidebar_pointer(over);
         }
     }
 

@@ -366,13 +366,16 @@ Two exceptions keep the tabs reachable without a keyboard: narrow windows (the t
 overlaid sidebar) and touch-only devices with an attached sidebar hidden. The host still reports
 the pointer near the left edge (`edge_pointer`); the chrome no longer uses it.
 
-"Hovered", for the sidebar, is `body.sb-live` (2026-11-24), not CSS `:hover`: the chrome's own
-pointer events set it (pointer over the sidebar or not), and it is cleared when the pointer leaves
-the sidebar, the chrome's web view or the app, and whenever the host reports that the pointer is
-not over the chrome (`chrome_pointer`, a boolean sent when it changes: on macOS from the window's
-mouse monitor, a hit test of the content root on each move, `false` when the pointer leaves the
-window; on iPadOS from the root view's hover recognizer, a hit test for a page container, `false`
-when hovering ends). Before, the sidebar could stay opaque, its icons in colour, wherever the
+"Hovered", for the sidebar, is `body.sb-live` (2026-11-24), not CSS `:hover`: the pointer anywhere over
+the sidebar, whatever lies on it there. Two things say so and either is enough: the chrome's own
+pointer events, and the host (`sidebar_pointer`, a boolean sent when it changes; 2026-12-31). The
+chrome tells the host where the sidebar is (`set_chrome_layout`, `sidebar`; none while it is hidden)
+and the host, which sees every move of the pointer, compares (`snorkle-content/src/pointer.rs`): on
+macOS from the window's mouse monitor, on iPadOS from the root view's hover recognizer; `false` when
+the pointer leaves the window, the app is left or hovering ends. The host's "no" counts for both, as the
+web view may miss the pointer leaving for a page. Until 2026-12-31 the host said only that much
+(`chrome_pointer`), and its "yes" was ignored, so buttons could stay away under a pointer that was on
+the sidebar (owner report). Before, the sidebar could stay opaque, its icons in colour, wherever the
 pointer was (owner report 2026-11-24): `:hover` is WebKit's idea of where the pointer last was in
 the chrome, and nothing guaranteed it was told when the pointer went to a page. Keyboard focus keeps
 the sidebar opaque only as `:focus-visible` (a field being typed in, or keyboard navigation), and
@@ -957,10 +960,13 @@ characters; never its picture or whole address. It answers with names and number
 
 Since 2026-11-25 it is drawn in the sidebar's colour, and its tools are
 one capsule drawn as the URL bar is (the bar's colour, a hairline border, round ends) with no line
-under it: the quote button and the scissors (plain tools, no longer an orange pill), the list
-(2026-12-09, below), Sort, a switch of
-ink / red / eraser / lasso, and undo, under the search field; there is no close button
-(the ☰ menu and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
+under it: the scissors, the list (2026-12-09, below), Sort, a switch of ink / red / eraser / lasso, and
+undo. Over them is a row that is always there (2026-12-31, owner request): the search field, the tools'
+switch (a pencil), the quote button and the full-window button. The switch shows the tools or puts
+them away (remembered, one setting for the sidebar and the full window; shown until it is pressed);
+putting them away also closes the list, ends clip mode and goes back to the pen, so that nothing stays
+on that only they show. In a sidebar under 340 pt the field takes the place of the switch and the quote
+button while there are words in it. There is no close button (the ☰ menu and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
 stroke costs the same on a full pad), a finger or a wheel moves the pad, a press held still draws a lasso
 (framed selection, Delete, drag to move, ⌫, Escape), two taps type a note in Markdown (headings,
 bold, italic, links, highlights, quotes, tasks, lists), links are chips (dragged, tapped to go,

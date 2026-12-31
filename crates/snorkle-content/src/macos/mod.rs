@@ -154,6 +154,8 @@ pub struct ContentHost {
     before_hover: Option<Retained<objc2_app_kit::NSResponder>>,
     /// The share sheet while it is open (AppKit does not retain it).
     sharing: Option<Retained<NSSharingServicePicker>>,
+    /// Whether the pointer is over the chrome's sidebar.
+    sidebar: Rc<crate::pointer::SidebarPointer>,
     /// Stacking order of the containers (a higher value is in front).
     z: Cell<u64>,
     _monitors: keys::Monitors,

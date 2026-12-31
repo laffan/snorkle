@@ -392,35 +392,61 @@ document.addEventListener('mouseout', (ev) => { if (!ev.relatedTarget && flyoutM
 // WebKit's idea of where the pointer last was in the chrome; it could stay
 // on the sidebar after the pointer went to a page, and the sidebar stayed
 // opaque and in colour wherever the pointer was (owner report 2026-11-24).
-// Now: the chrome's own pointer events set it (over the sidebar or not);
-// leaving the sidebar, the chrome's web view or the app clears it; and so
-// does the host whenever the pointer is not over the chrome (over a page,
-// or out of the window: `chrome_pointer`, seen natively on every move).
+// Now two things say so, and either is enough: the host, which sees every
+// move of the pointer in the window (`sidebar_pointer`, sent when it
+// changes), and the chrome's own pointer events, which are there sooner.
+// The host's "no" (over a page, out of the window) counts for both. Until
+// 2026-12-31 the host could only say no, so a "no" that came after the
+// pointer was back, or moves the web view was not given, left the foot's
+// buttons away under a pointer on the sidebar (owner report).
 let sbLive = false;
-function setSbLive(on) {
+let sbHost = false;
+let sbSeen = false;
+let sbHeld = false;
+function setSbLive() {
+  const on = sbHost || sbSeen;
   if (on === sbLive) return;
   sbLive = on;
   document.body.classList.toggle('sb-live', on);
 }
-const sbPointerSeen = (ev) => {
-  if (ev.pointerType === 'touch') return;
-  setSbLive($('sidebar').contains(ev.target));
-};
+function setSbSeen(on) { sbSeen = on; setSbLive(); }
+// Anywhere over the sidebar, whatever lies on it there (a menu, a question).
+function overSidebar(ev) {
+  if ($('sidebar').contains(ev.target)) return true;
+  if (!sidebarShown) return false;
+  const r = $('sidebar').getBoundingClientRect();
+  return ev.clientX >= r.left && ev.clientX < r.right && ev.clientY >= r.top && ev.clientY < r.bottom;
+}
+const sbPointerSeen = (ev) => { if (ev.pointerType !== 'touch') setSbSeen(overSidebar(ev)); };
 document.addEventListener('pointermove', sbPointerSeen, { passive: true, capture: true });
 document.addEventListener('pointerover', sbPointerSeen, { passive: true, capture: true });
-$('sidebar').addEventListener('pointerleave', () => setSbLive(false));
-document.addEventListener('mouseout', (ev) => { if (!ev.relatedTarget) setSbLive(false); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') setSbLive(false); });
-// Once per launch, the Console says whether WebKit's own hover state was
-// the stale one (to confirm the cause on a device).
+// A press there is over it as well: iPadOS may end its hovering for a click.
+document.addEventListener('pointerdown', (ev) => { sbPointerSeen(ev); sbHeld = ev.pointerType !== 'touch' && sbSeen; }, { passive: true, capture: true });
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, (ev) => { sbHeld = false; sbPointerSeen(ev); }, { passive: true, capture: true });
+$('sidebar').addEventListener('pointerleave', () => setSbSeen(false));
+document.addEventListener('mouseout', (ev) => { if (!ev.relatedTarget) setSbSeen(false); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') { sbHost = false; setSbSeen(false); } });
+// Once per launch each, the Console says when WebKit's own hover state was
+// the stale one, and when the host saw the pointer come and the chrome's
+// events had not (to confirm the causes on a device).
 let sbStaleNoted = false;
-T.event.listen('chrome_pointer', (e) => {
-  if (e.payload !== false) return;
-  if (!sbStaleNoted && $('sidebar').matches(':hover')) {
-    sbStaleNoted = true;
-    chromeLog('info', 'sidebar: WebKit still had the pointer over the sidebar after it left the chrome (faded anyway)');
+let sbMissedNoted = false;
+T.event.listen('sidebar_pointer', (e) => {
+  sbHost = e.payload === true;
+  if (!sbHost) {
+    if (!sbStaleNoted && $('sidebar').matches(':hover')) {
+      sbStaleNoted = true;
+      chromeLog('info', 'sidebar: WebKit still had the pointer over the sidebar after it left (faded anyway)');
+    }
+    if (!sbHeld) sbSeen = false;
+  } else if (!sbMissedNoted) {
+    setTimeout(() => {
+      if (sbMissedNoted || !sbHost || sbSeen) return;
+      sbMissedNoted = true;
+      chromeLog('info', 'sidebar: the pointer is over it and the web view was not told (its buttons show anyway)');
+    }, 500);
   }
-  setSbLive(false);
+  setSbLive();
 });
 
 // ---- menu, settings, history ----------------------------------------------

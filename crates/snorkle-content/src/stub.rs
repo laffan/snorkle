@@ -55,6 +55,9 @@ impl ContentHost {
         let _ = crate::page_radius(radius);
     }
 
+    /// Where the chrome's sidebar is (no pointer to look for here).
+    pub fn set_sidebar_frame(&mut self, _frame: Option<crate::pointer::Frame>) {}
+
     /// The History preview's rectangle (nothing to place without WebKit).
     pub fn set_preview_frame(&mut self, frame: Option<(f64, f64, f64, f64)>) {
         let _ = frame.and_then(|r| crate::preview_rect(r, 1366.0, 1024.0));

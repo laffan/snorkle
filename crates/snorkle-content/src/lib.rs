@@ -56,6 +56,7 @@ pub use stub::{
     ContentHost,
 };
 
+pub mod pointer;
 mod shortcuts;
 pub use shortcuts::*;
 
@@ -344,13 +345,12 @@ pub trait ContentEvents: 'static {
     /// (throttled), and `None` once it leaves that strip or stops hovering.
     /// For the sidebar's edge tab, which shows only near the pointer.
     fn edge_pointer(&self, _at: Option<(f64, f64)>) {}
-    /// Whether the pointer (trackpad, mouse) is over the chrome: inside the
-    /// window and not over a page (a hole counts as the chrome). Sent when
-    /// it changes, and `false` once the pointer leaves the window or stops
-    /// hovering. The chrome's web view does not reliably see the pointer
-    /// leave it for a page, so the chrome uses `false` to know the pointer
-    /// is no longer over its sidebar (2026-11-24).
-    fn chrome_pointer(&self, _over: bool) {}
+    /// Whether the pointer (trackpad, mouse) is over the chrome's sidebar
+    /// ([`pointer::SidebarPointer`]). Sent when it changes, and `false` once
+    /// the pointer leaves the window or stops hovering. The host sees every
+    /// move of the pointer; the chrome's web view may miss it leaving for a
+    /// page (2026-11-24) or coming back (2026-12-31).
+    fn sidebar_pointer(&self, _over: bool) {}
     /// ⇧⌥, the notebook's keys, were pressed or let go, whatever has
     /// keyboard focus (macOS; the chrome marks what they change, as the copy
     /// button's "to notebook").

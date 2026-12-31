@@ -36,8 +36,15 @@ impl ContentHost {
         // entering the background (discard idle views, write the session).
         let center = NSNotificationCenter::defaultCenter();
         let queue = NSOperationQueue::mainQueue();
-        let ev = events.clone();
-        let bg = RcBlock::new(move |_n: NonNull<NSNotification>| ev.did_enter_background());
+        // Nothing says where the pointer goes meanwhile: not over the sidebar.
+        let sidebar: Rc<crate::pointer::SidebarPointer> = Rc::default();
+        let (ev, side) = (events.clone(), sidebar.clone());
+        let bg = RcBlock::new(move |_n: NonNull<NSNotification>| {
+            if let Some(over) = side.moved(None) {
+                ev.sidebar_pointer(over);
+            }
+            ev.did_enter_background()
+        });
         let observers = vec![center.addObserverForName_object_queue_usingBlock(
             Some(NSApplicationDidResignActiveNotification),
             None,
@@ -45,7 +52,7 @@ impl ContentHost {
             &bg,
         )];
 
-        let monitors = keys::install(mtm, &window, &root, events.clone());
+        let monitors = keys::install(mtm, &window, &root, sidebar.clone(), events.clone());
         let pressure = pressure::watch(events.clone());
         let holes = Holes::default();
         let backdrop = Container::new(mtm, None, holes.clone());
@@ -79,6 +86,7 @@ impl ContentHost {
             console: false,
             backdrop,
             holes,
+            sidebar,
             chrome: None,
             before_hover: None,
             sharing: None,
@@ -130,6 +138,15 @@ impl ContentHost {
             }
             // Where the chrome's dialog says; the content area until it has.
             Pane::Preview => self.preview.get().map_or(a, |(x, y, w, h)| Tl { x, y, w, h }),
+        }
+    }
+
+    /// Where the chrome's sidebar is, while it shows (window points from the
+    /// top left): the pointer over it is reported
+    /// (`ContentEvents::sidebar_pointer`).
+    pub fn set_sidebar_frame(&mut self, frame: Option<crate::pointer::Frame>) {
+        if let Some(over) = self.sidebar.set_frame(frame) {
+            self.events.sidebar_pointer(over);
         }
     }
 

@@ -92,6 +92,8 @@
     full: () => icon([['path', { d: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10' }]], 15, { 'stroke-width': '1.6' }),
     unfull: () => icon([['path', { d: 'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5' }]], 15, { 'stroke-width': '1.6' }),
     columns: () => icon([['path', { d: 'M2.5 3h3M2.5 6.5h3v6h-3zM6.7 3h3M6.7 6.5h3v3.2h-3zM10.9 3h3M10.9 6.5h3v4.6h-3z' }]], 16, { 'stroke-width': '1.4' }),
+    // A pencil and its line: the tools shown or put away.
+    tools: () => icon([['path', { d: 'M10.9 2.2l2.7 2.7-7.4 7.4-3.4.7.7-3.4z' }], ['path', { d: 'M9.2 3.9l2.7 2.7M9 13.6h5' }]], 16, { 'stroke-width': '1.5' }),
     down: () => icon([['path', { d: 'M4.5 6.5L8 10l3.5-3.5' }]], 11, { 'stroke-width': '1.8' }),
     note: () => icon([['path', { d: 'M3 2.5h7l3 3v8H3z' }], ['path', { d: 'M5.5 7.5h5M5.5 10h3.5' }]], 12, { 'stroke-width': '1.4' }),
     picture: () => icon([['rect', { x: '2', y: '3', width: '12', height: '10', rx: '1.5' }], ['circle', { cx: '5.7', cy: '6.4', r: '1.1' }], ['path', { d: 'M2.5 11.5l3.5-3 2.5 2 2-1.6 3 2.6' }]], 12, { 'stroke-width': '1.4' }),

@@ -51,15 +51,16 @@
   -webkit-user-select: none;
   user-select: none;
 }
-/* Search first, always open, with the full-window button; then the tools.
-   In the full window all in one row. */
+/* Search first, always open; then the tools' switch, the quote button and
+   the full-window button. The tools are under them, or put away. In the
+   full window all in one row. */
 .notepad-top { display: flex; align-items: center; gap: 4px; }
 .notepad-top .notepad-search { flex: 1; min-width: 0; }
 .notepad.full .notepad-bar { flex-direction: row; align-items: center; gap: 8px; padding: 10px 14px 6px; }
 .notepad.full .notepad-top { display: contents; }
 .notepad.full .notepad-search { flex: 0 1 320px; }
-.notepad.full .notepad-full { order: 9; }
-.notepad.full .notepad-from-pages { display: none; }
+.notepad.full .notepad-full { order: 9; margin-left: auto; }
+.notepad.full :is(.notepad-quote-btn, .notepad-clip-btn) { display: none; }
 /* macOS shows the window's buttons in this corner while it is pointed at. */
 html:not(.ipados) .notepad.full .notepad-bar { padding-left: 84px; }
 /* A narrow window: the search over the tools. */
@@ -78,6 +79,7 @@ html:not(.ipados) .notepad.full .notepad-bar { padding-left: 84px; }
   padding: 3px 5px; border-radius: 17px; background: var(--nb-raised); border: 1px solid var(--nb-border);
 }
 @media (min-resolution: 2dppx) { .notepad-capsule { border-width: .5px; } }
+.notepad-capsule[hidden] { display: none; }
 .notepad-bar-grab { flex: 1; align-self: stretch; min-width: 8px; }
 .notepad-tool {
   display: inline-flex; align-items: center; justify-content: center;
@@ -92,8 +94,12 @@ html:not(.ipados) .notepad.full .notepad-bar { padding-left: 84px; }
   .notepad-capsule { gap: 0; padding: 3px 4px; }
   .notepad-capsule .notepad-tool { width: 26px; }
   .notepad-capsule .notepad-mode { width: 22px; }
-  .notepad-capsule .notepad-from-pages { gap: 0; margin-right: 0; }
   .notepad-capsule .notepad-bar-grab { min-width: 0; }
+}
+/* Searching there: the field over the two buttons beside it, or its words
+   have no room next to the count and the arrows. */
+@container (max-width: 340px) {
+  .notepad-search.busy ~ :is(.notepad-tools, .notepad-quote-btn) { display: none; }
 }
 .notepad-tool.waiting { animation: notepad-waiting 1.1s ease-in-out infinite alternate; }
 @keyframes notepad-waiting { from { opacity: 1; } to { opacity: .25; } }
@@ -114,9 +120,8 @@ html:not(.ipados) .notepad.full .notepad-bar { padding-left: 84px; }
   width: 10px; height: 10px; border-radius: 50%; background: var(--swatch, var(--notepad-ink));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--nb-dim) 45%, transparent);
 }
-/* The quote button and the scissors: tools like the others, side by side
-   (2026-11-25: no orange pill); filled as the others are while at work. */
-.notepad-from-pages { display: inline-flex; flex-shrink: 0; gap: 2px; margin-right: 4px; }
+/* The quote button (always there) and the scissors (with the tools):
+   filled as the others are while at work. */
 .notepad-quote-btn, .notepad-clip-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .notepad-quote-btn { cursor: grab; touch-action: none; }
 /* While the page shown loads (2026-11-24): its sentences still move. */

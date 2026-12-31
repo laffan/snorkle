@@ -8,6 +8,7 @@
 
   const COLOR_KEY = 'nbPenColor';
   const BIG_KEY = 'nbListBig';
+  const TOOLS_KEY = 'nbTools';
   const SAVE_MS = 600;
 
   // `root`: the panel to fill. `env` (from chrome/wiring.js):
@@ -66,15 +67,13 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (surface) surface.commitText(); flush(); } });
     window.addEventListener('pagehide', flush);
 
-    // --- the bar: its tools in one capsule, as the URL bar's (owner
-    // request 2026-11-25: no line under the bar, no close button — the
-    // notebook's own button and ⌘⇧\ close it).
+    // --- the bar: a row that is always there (search, the tools' switch,
+    // the quote button, the full window) and the tools, in one capsule as
+    // the URL bar's (2026-11-25), shown or put away by that switch
+    // (owner request 2026-12-31; remembered).
     root.classList.add('notepad');
     const bar = el('div', 'notepad-bar');
     const capsule = el('div', 'notepad-capsule');
-    const fromPages = el('div', 'notepad-from-pages');
-    fromPages.setAttribute('role', 'group');
-    fromPages.setAttribute('aria-label', 'Bring in from pages');
     const quoteBtn = el('button', 'notepad-tool notepad-quote-btn');
     quoteBtn.type = 'button';
     quoteBtn.title = 'Quote — drag onto a page to link to the sentence there';
@@ -86,7 +85,6 @@
     clipBtn.setAttribute('aria-label', 'Clip part of the page');
     clipBtn.setAttribute('aria-pressed', 'false');
     clipBtn.appendChild(ICONS.scissors());
-    fromPages.append(quoteBtn, clipBtn);
 
     const toolBtn = (svg, title, label) => {
       const b = el('button', 'notepad-tool');
@@ -110,6 +108,8 @@
     sortBtn.setAttribute('aria-haspopup', 'menu');
     const fullBtn = toolBtn(ICONS.full(), 'Open in the full window', 'Open in the full window');
     fullBtn.classList.add('notepad-full');
+    const toolsBtn = toolBtn(ICONS.tools(), 'Show the tools', 'Tools');
+    toolsBtn.classList.add('notepad-tools');
     const grab = el('div', 'notepad-bar-grab');
     const modes = el('div', 'notepad-modes');
     modes.setAttribute('role', 'radiogroup');
@@ -132,7 +132,7 @@
     const undoBtn = toolBtn(ICONS.undo(), 'Undo (⌘Z)', 'Undo');
     undoBtn.classList.add('notepad-undo');
     undoBtn.disabled = true;
-    capsule.append(fromPages, listPair, sortBtn, grab, modes, undoBtn);
+    capsule.append(clipBtn, listPair, sortBtn, grab, modes, undoBtn);
 
     // Search comes first, always open (notebook/find.js).
     const find = createFindField({
@@ -141,7 +141,7 @@
       end: () => { if (surface) surface.endSearch(); },
     });
     const top = el('div', 'notepad-top');
-    top.append(find.row, fullBtn);
+    top.append(find.row, toolsBtn, quoteBtn, fullBtn);
     bar.append(top, capsule);
 
     const main = el('div', 'notepad-main');
@@ -186,8 +186,13 @@
     let clipping = false;
     let confirming = null;
     let full = false;
+    let toolsOn = pref(TOOLS_KEY, '1') === '1';
 
     function renderBar() {
+      capsule.hidden = !toolsOn;
+      toolsBtn.classList.toggle('active', toolsOn);
+      toolsBtn.setAttribute('aria-pressed', String(toolsOn));
+      toolsBtn.title = toolsOn ? 'Hide the tools' : 'Show the tools';
       const shown = borrowed ? 'lasso' : tool;
       const on = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-checked', String(v)); };
       on(inkBtn, shown === 'pen' && color === '');
@@ -267,6 +272,18 @@
     undoBtn.addEventListener('click', () => surface && surface.undo());
     listBtn.addEventListener('click', () => setList(!list));
     fullBtn.addEventListener('click', () => env.setFull(!full));
+    // Put away, they leave nothing on that only they show or turn off: the
+    // list, clip mode, the eraser or the lasso (the pen keeps its colour).
+    toolsBtn.addEventListener('click', () => {
+      toolsOn = !toolsOn;
+      setPref(TOOLS_KEY, toolsOn ? '1' : '0');
+      if (!toolsOn) {
+        setList(false);
+        if (clipping) env.setClipMode(false);
+        if (surface && surface.tool() !== 'pen') surface.setTool('pen');
+      }
+      renderBar();
+    });
     // Sorting older items into columns (sort.js), or everything.
     sortBtn.addEventListener('click', () => {
       const s = env.sort;

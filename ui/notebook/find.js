@@ -46,7 +46,13 @@
       count.textContent = !q ? '' : r.count ? `${r.at + 1}/${r.count}` : 'None';
       count.classList.toggle('none', !!q && !r.count);
       prev.hidden = next.hidden = !q || r.count < 2;
-      clear.hidden = !q;
+      busy();
+    }
+    // With words in it: its × shows, and in a narrow sidebar it takes the
+    // place of the buttons beside it (notebook.css).
+    function busy() {
+      clear.hidden = !words();
+      row.classList.toggle('busy', !!words());
     }
     function look() {
       clearTimeout(timer);
@@ -62,7 +68,7 @@
 
     input.addEventListener('input', () => {
       clearTimeout(timer);
-      clear.hidden = !words();
+      busy();
       timer = setTimeout(look, 120);
     });
     input.addEventListener('keydown', (e) => {

@@ -1854,3 +1854,12 @@ pages; the native code was type-checked and linted for both platforms.
 - **[verify] Menus on a device:** touch and hold on tabs, pins and bookmarks (450 ms), that WebKit's own
   callout does not show too, `AccentColor` in the chrome's web view (else the fallback blue), and the
   keyboard's return to the page after Escape.
+- **[verify] The sidebar's buttons on hover** (owner report, 2026-12-31). Not reproduced: in Chromium and
+  WebKitGTK the chrome's own events alone show them everywhere on the sidebar. What the code did allow
+  is a host's "not over the chrome" arriving after the pointer was back, or while it rested there (a click may end
+  iPadOS's hovering), with nothing to undo it until the next move. Now the host reports the sidebar
+  itself, both ways. Check on the iPad with a trackpad: enter from the page and stop at once; click a
+  tab and hold still; rest on the notebook. If the Console says "sidebar: the pointer is over it and the
+  web view was not told", the web view was missing moves.
+- **[decide] The notebook's tools** are shown until they are put away once, and then stay away, in the
+  full window too. Undo is among them: with them away it is ⌘Z only.
