@@ -14,11 +14,11 @@ use super::*;
 /// list in the client world for [`fetch_js`], and returns
 /// `{"html": string|null, "title": string, "urls": [string]}`.
 pub const CAPTURE_START_JS: &str = r#"
-pub(super) const MAX_URLS = 1500;
-pub(super) const here = (() => { const u = new URL(location.href); u.hash = ''; return u.href; })();
-pub(super) const seen = new Set();
-pub(super) const urls = [];
-pub(super) const add = (raw, base) => {
+const MAX_URLS = 1500;
+const here = (() => { const u = new URL(location.href); u.hash = ''; return u.href; })();
+const seen = new Set();
+const urls = [];
+const add = (raw, base) => {
   if (!raw || urls.length >= MAX_URLS) return;
   try {
     const u = new URL(raw, base || document.baseURI);
@@ -30,7 +30,7 @@ pub(super) const add = (raw, base) => {
     urls.push(s);
   } catch (e) {}
 };
-pub(super) const cssUrls = (text, base) => {
+const cssUrls = (text, base) => {
   const re = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
   let m;
   while ((m = re.exec(text)) && urls.length < MAX_URLS) if (!/^(data|blob|#)/i.test(m[2])) add(m[2], base);
@@ -73,10 +73,10 @@ pub fn fetch_js(indices: &[usize]) -> String {
     let list = indices.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",");
     format!(
         r#"
-pub(super) const S = window.__snorkleArchive;
+const S = window.__snorkleArchive;
 if (!S) return 0;
-pub(super) const MAX = {max};
-pub(super) const b64 = (buf) => {{
+const MAX = {max};
+const b64 = (buf) => {{
   const u = new Uint8Array(buf);
   let s = '';
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
@@ -108,9 +108,9 @@ return n;
 /// (always at least one), and forgets them: `{"items": [{"i": index, "t":
 /// content type, "b": base64}], "more": bool}`.
 pub const DRAIN_JS: &str = r#"
-pub(super) const S = window.__snorkleArchive;
+const S = window.__snorkleArchive;
 if (!S) return JSON.stringify({ items: [], more: false });
-pub(super) const items = [];
+const items = [];
 let size = 0;
 for (const [k, v] of S.cache) {
   if (items.length && size + v.b.length > 8 * 1024 * 1024) break;

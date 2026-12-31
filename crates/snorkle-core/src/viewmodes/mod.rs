@@ -260,9 +260,10 @@ pub const MAX_FLIP_SCAN: usize = 4000;
 ///   kept (`invert` + `hue-rotate(180deg)`); with black and white also on,
 ///   the root filter includes `grayscale`.
 /// - Images, video and embeds are never shown inverted, and are dimmed
-///   (60 %) until pointed at, fading in over 0.3 s. With hide media on, its
-///   gray boxes are left to it, but what it reveals is shown un-inverted on
-///   an inverted page.
+///   (50 %) until pointed at; with hide media on they are black until then.
+///   They fade in and out over 0.5 s. A filter fades only into one with the
+///   same functions in the same order (else it jumps, as it did on light
+///   pages until 2026-12-31), so the resting and shown ones are written so.
 /// - Video: a filter on the `<video>` element itself is not reliably
 ///   applied by WebKit to a playing video (its picture is a separate
 ///   compositing layer), while the root's inversion still reaches it, so
@@ -281,7 +282,7 @@ pub const MAX_FLIP_SCAN: usize = 4000;
 ///   page as it is get the dark-page media filters instead of the
 ///   counter-inversion.
 pub const DARK_CSS: &str = concat!(
-    "html.snorkle-dark-checked{transition:none!important}",
+    "html.snorkle-dark-checked,html:not(.snorkle-dark-checked){transition:none!important}",
     "html:not(.snorkle-dark-checked){filter:brightness(.2)!important;opacity:0!important}",
     "html.snorkle-dark{filter:invert(1) hue-rotate(180deg)!important;min-height:100%!important}",
     "html.snorkle-dark.snorkle-dark-bg{background-color:#fff!important}",
@@ -289,25 +290,25 @@ pub const DARK_CSS: &str = concat!(
     // Halving RGB is equivalent to a 50% black overlay (alpha is unchanged).
     // Dim before counter-inversion so the root inversion cannot brighten it.
     "html.snorkle-dark:not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo)",
-    "{filter:brightness(.5) invert(1) hue-rotate(180deg)!important;transition:filter .3s ease-out!important}",
+    "{filter:brightness(.5) invert(1) hue-rotate(180deg)!important}",
     "html.snorkle-dark:not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):hover",
-    "{filter:invert(1) hue-rotate(180deg) brightness(1)!important}",
-    "html.snorkle-dark-checked:not(.snorkle-dark):not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo)",
-    "{filter:brightness(.5)!important;transition:filter .3s ease-out!important}",
-    "html.snorkle-dark-checked:not(.snorkle-dark):not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):hover",
+    "{filter:brightness(1) invert(1) hue-rotate(180deg)!important}",
+    "html:not(.snorkle-dark):not(.snorkle-dark):not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo)",
+    "{filter:brightness(.5)!important}",
+    "html:not(.snorkle-dark):not(.snorkle-dark):not(:has(#__snorkle_no_images)) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):hover",
     "{filter:brightness(1)!important}",
-    // Hidden media on an inverted page: white before root inversion, black
-    // on screen. Revealed media remain un-inverted.
+    // Hidden media on an inverted page: black, then white before the root's
+    // inversion. Revealed media remain un-inverted.
     "html.snorkle-dark:has(#__snorkle_no_images) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo)",
-    "{background:#fff!important;filter:brightness(0) invert(1)!important}",
+    "{background:#000!important;filter:brightness(0) invert(1) hue-rotate(180deg) grayscale(1)!important}",
     "html.snorkle-dark:has(#__snorkle_no_images) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):is(:hover,[data-snorkle-reveal],:has([data-snorkle-reveal]))",
-    "{filter:invert(1) hue-rotate(180deg) grayscale(1) contrast(1) brightness(1)!important}",
+    "{filter:brightness(1) invert(1) hue-rotate(180deg) grayscale(1)!important}",
     // Revealed before it has loaded: keep the placeholder black.
     "html.snorkle-dark:has(#__snorkle_no_images) :is(img,input[type=image])[data-snorkle-loading][data-snorkle-loading]",
-    "{background:#fff!important;filter:brightness(0) invert(1)!important;animation:none!important}",
+    "{background:#000!important;filter:brightness(0) invert(1) hue-rotate(180deg) grayscale(1)!important;animation:none!important}",
     // Pages already using a dark theme need black without counter-inversion.
-    "html.snorkle-dark-checked:not(.snorkle-dark):has(#__snorkle_no_images) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image]):not(:hover):not([data-snorkle-reveal]),html.snorkle-dark-checked:not(.snorkle-dark):has(#__snorkle_no_images) [data-snorkle-loading][data-snorkle-loading]",
-    "{background:#000!important;filter:brightness(0)!important;animation:none!important}",
+    "html:not(.snorkle-dark):not(.snorkle-dark):has(#__snorkle_no_images) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image]):not(:hover):not([data-snorkle-reveal]),html:not(.snorkle-dark):not(.snorkle-dark):has(#__snorkle_no_images) [data-snorkle-loading][data-snorkle-loading]",
+    "{background:#000!important;filter:grayscale(1) contrast(1) brightness(0)!important;animation:none!important}",
     // Sections kept dark (2026-11-08): an element whose background the
     // inversion would turn bright is inverted back (FLIP_ATTR). Inside
     // one, light elements are flipped again (at most two levels deep).
@@ -316,15 +317,21 @@ pub const DARK_CSS: &str = concat!(
     // one flipped ancestor): no counter-inversion, as on a dark page. The
     // `:not(...)` adds enough specificity to beat each inverted-page rule.
     "html.snorkle-dark:not(:has(#__snorkle_no_images)) [data-snorkle-flip] :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):not([data-snorkle-flip] [data-snorkle-flip] *)",
-    "{filter:brightness(.5)!important;transition:filter .3s ease-out!important}",
+    "{filter:brightness(.5)!important}",
     "html.snorkle-dark:not(:has(#__snorkle_no_images)) [data-snorkle-flip] :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):hover:not([data-snorkle-flip] [data-snorkle-flip] *)",
     "{filter:brightness(1)!important}",
     "html.snorkle-dark:has(#__snorkle_no_images) [data-snorkle-flip] :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):not([data-snorkle-flip] [data-snorkle-flip] *):not(:hover):not([data-snorkle-reveal]):not(:has([data-snorkle-reveal]))",
-    "{background:#000!important;filter:brightness(0)!important;animation:none!important}",
+    "{background:#000!important;filter:grayscale(1) contrast(1) brightness(0)!important;animation:none!important}",
     "html.snorkle-dark:has(#__snorkle_no_images) [data-snorkle-flip] :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo):not([data-snorkle-flip] [data-snorkle-flip] *):is(:hover,[data-snorkle-reveal],:has([data-snorkle-reveal]))",
     "{background:transparent!important;filter:grayscale(1) contrast(1) brightness(1)!important}",
     "html.snorkle-dark:has(#__snorkle_no_images) [data-snorkle-flip] :is(img,input[type=image])[data-snorkle-loading][data-snorkle-loading]:not([data-snorkle-flip] [data-snorkle-flip] *)",
-    "{background:#000!important;filter:brightness(0)!important;animation:none!important}",
+    "{background:#000!important;filter:grayscale(1) contrast(1) brightness(0)!important;animation:none!important}",
+    // The fade, both ways, and only on a page that has been checked: what
+    // the detector changes takes effect at once.
+    "html:has(#__snorkle_dark):has(#__snorkle_dark) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo,[data-snorkle-video-box])",
+    "{transition:none!important}",
+    "html.snorkle-dark-checked:has(#__snorkle_dark):has(#__snorkle_dark) :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo,[data-snorkle-video-box])",
+    "{transition:filter .5s ease-out,background-color .5s ease-out!important}",
     // Media inside a video's frame: the frame's filter already covers
     // them (two ids, so this beats every rule above).
     "html:has(#__snorkle_dark):has(#__snorkle_dark) [data-snorkle-media-box] :is(img,video,canvas,embed,object,iframe,svg image,input[type=image],[data-snorkle-media-box],nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo)",
@@ -362,11 +369,19 @@ pub const DARK_CSS: &str = concat!(
 /// every 0.5 s), when a video's size becomes known, and on resize. The
 /// search for shadow roots walks every element, so it runs only with the
 /// light check (document end, load, 1.5 s); later passes reuse its hosts.
+///
+/// Whatever a check changes shows at once, not as a fade ([`DARK_CSS`]; a
+/// picture would start as its negative): `still` takes the root's
+/// `snorkle-dark-checked` off first, and it is put back when the new styles
+/// have been worked out, before anything is drawn.
 pub const DARK_DETECT_JS: &str = concat!(
     "(function(){",
     tone_fns!(),
     "function check(full){var d=document.documentElement;if(!d)return;d.classList.remove('snorkle-dark-bg');var k=tone(d),l=k.l,root=k.root;\
-flips(l>0.5);d.classList.toggle('snorkle-dark',l>0.5);d.classList.toggle('snorkle-dark-bg',root===null);boxes(full!==false);watch();d.classList.add('snorkle-dark-checked');}\
+flips(l>0.5);if(d.classList.contains('snorkle-dark')!==l>0.5)still();d.classList.toggle('snorkle-dark',l>0.5);d.classList.toggle('snorkle-dark-bg',root===null);boxes(full!==false);watch();\
+if(!d.classList.contains('snorkle-dark-checked')){void d.offsetWidth;d.classList.add('snorkle-dark-checked');}}\
+function still(){document.documentElement.classList.remove('snorkle-dark-checked');}\
+function mark(e,a,on){if(e.hasAttribute(a)===on)return;still();if(on)e.setAttribute(a,'');else e.removeAttribute(a);}\
 if(window.__snorkleDark){window.__snorkleDark.check();return;}\
 var BOX='data-snorkle-media-box',marked=[],timer=0,hosts=[];\
 function videos(full){var out=[].slice.call(document.querySelectorAll('video'));\
@@ -378,8 +393,7 @@ if(!p||p===document.body||p===document.documentElement)return null;var q=p.getBo
 if(Math.abs(q.left-r.left)>4||Math.abs(q.top-r.top)>4||Math.abs(q.right-r.right)>4||Math.abs(q.bottom-r.bottom)>4)return null;\
 if(p.getRootNode()===document)return p;e=p;}return null;}\
 function boxes(full){timer=0;var want=[];videos(full===true).forEach(function(v){var b=frame(v);if(b&&want.indexOf(b)<0)want.push(b);});\
-marked.forEach(function(e){if(want.indexOf(e)<0)e.removeAttribute(BOX);});\
-want.forEach(function(e){if(!e.hasAttribute(BOX))e.setAttribute(BOX,'');});marked=want;}\
+marked.forEach(function(e){if(want.indexOf(e)<0)mark(e,BOX,false);});want.forEach(function(e){mark(e,BOX,true);});marked=want;}\
 var FLIP='data-snorkle-flip',flipped=[],MED=/^(img|video|canvas|svg|iframe|object|embed|picture|audio)$/i;\
 function flips(on){var want=[],gone=[],fixed=[],n=0,d=document.documentElement;\
 function walk(e,depth,up){for(var c=e.firstElementChild;c&&n<4000;c=c.nextElementSibling){n++;\
@@ -389,8 +403,7 @@ if(k&&k[1]>=0.5&&depth<2&&(depth%2===0?1-k[0]:k[0])>0.6){var r=c.getBoundingClie
 if(f){want.push([c,up]);walk(c,depth+1,c);}else walk(c,depth,up);}}\
 if(on&&document.body)walk(document.body,0,null);\
 want=want.filter(function(w){var bad=gone.indexOf(w[1])>=0||fixed.some(function(x){return x!==w[0]&&w[0].contains(x);});if(bad)gone.push(w[0]);return !bad;}).map(function(w){return w[0];});\
-flipped.forEach(function(e){if(want.indexOf(e)<0)e.removeAttribute(FLIP);});\
-want.forEach(function(e){if(!e.hasAttribute(FLIP))e.setAttribute(FLIP,'');});flipped=want;}\
+flipped.forEach(function(e){if(want.indexOf(e)<0)mark(e,FLIP,false);});want.forEach(function(e){mark(e,FLIP,true);});flipped=want;}\
 function later(){if(!timer)timer=setTimeout(function(){check(false);},500);}\
 function soon(){if(!timer)timer=setTimeout(function(){check(false);},120);}\
 function onMeta(e){if(e.target&&e.target.tagName==='VIDEO')later();}\

@@ -1253,9 +1253,9 @@ The live sites were not reachable or not signed in from this environment.
   ring (its background remains); pins' tiles (an icon alone; a dot marks the pin whose tab is
   shown, a background on hover); the empty pins/bookmarks explainer texts (empty lists take no
   room and open up as dashed drop targets while a row is dragged; the bookmarks' end zone has no
-  text); the foot's buttons show only while the sidebar is pointed at or has focus (touch-only
-  devices: always); the address field's share and copy buttons only while the URL bar is pointed
-  at (touch-only: always). Running downloads' dot on the menu button is hidden with the foot.
+  text); the foot's buttons showed only while the sidebar is pointed at or has focus (since 2026-12-31
+  they fade to half with the rest instead); the address field's share and copy buttons only while the URL bar is pointed
+  at (touch-only: always). Running downloads' dot on the menu button fades with the foot.
 - **[verify] One AI button.** The summary and chat buttons are one sparkle button, before the
   Notebook and ⋯ (now last). It opens both, summary above chat, with one close button; pressing it
   summarizes a page with no summary yet, other ways in (Ask AI on a selection, a definition's
@@ -1878,6 +1878,18 @@ pages; the native code was type-checked and linted for both platforms.
 - **[gap] Pages larger than a model's window** are not recognized before sending; the provider refuses the
   request and its message is shown. The app doesn't know the models' windows.
 - **[gap] Follow-ups send the page again** at full price, after the question; prompt caching is not used.
-- **[gap] Save for Later's own capture has not run since 2026-11-23** (found 2026-12-31, not changed). The
-  split of `later/capture.rs` put `pub(super)` into its JavaScript (`CAPTURE_START_JS`, `fetch_js`,
-  `DRAIN_JS`), which is a syntax error, so only WebKit's copy of a page is kept, shown with JavaScript off.
+- **[fixed] Save for Later's own capture did not run from 2026-11-23 to 2026-12-31.** The split of
+  `later/capture.rs` had put `pub(super)` into its JavaScript, a syntax error, so only WebKit's copy of a
+  page was kept, shown with JavaScript off. The scripts are again as before the split, and
+  `crates/snorkle-core/tests/page_scripts.rs` parses every script the app runs in pages (with node; without it,
+  only Rust's words are looked for). Pages saved in between stay as they were saved: save them again to
+  have the full copy.
+- **[verify] Save for Later on a device**, as it has not run there for weeks: a saved page opens offline with
+  its scripts and pictures. The capture was run in WebKitGTK and Chromium, not in WKWebView.
+- **[fixed] Pictures jumped when pointed at in the app's dark mode** (owner report, 2026-12-31): on light pages,
+  and on all pages with images hidden, the resting and the shown filter had different functions, which
+  CSS cannot blend. They fade over 0.5 s both ways now. In the same change pictures no longer start as their
+  negative when a light page loads or its theme changes (they faded there from no filter).
+- **[verify] That fade on a device,** on video too: WebKit draws a playing video in a layer of its own.
+- **[decide] Darken images** (the page behind new tabs) fades over 0.35 s and hidden images outside dark mode
+  over 0.3 s, as before; only dark mode's was asked for.

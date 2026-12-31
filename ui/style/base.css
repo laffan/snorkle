@@ -193,16 +193,15 @@ body.sb-flyout #edge-tab:hover::after { height: 7.2px; margin-top: -3.6px; backg
    and menu rules now outrank the receding rule (before, they lost to it
    on specificity and did nothing for the sidebar). */
 @media (any-hover: hover) {
-  body:not(.narrow):not(.sb-flyout) :is(#side-scroll, #history-view, #side-bottom) { opacity: .5; transition: opacity .3s ease-in-out; }
-  /* The foot's buttons show only while the sidebar is pointed at, has the
-     focus or one of its menus is open (2026-11-23), in every mode. */
-  #sidebar #side-bottom { opacity: 0; transition: opacity .2s ease-in-out; }
+  /* With the foot's buttons and the sessions' rows over them, which were
+     away altogether from 2026-11-23 until 2026-12-31 (owner requests). */
+  body:not(.narrow):not(.sb-flyout) :is(#side-scroll, #history-view, #research-list, #side-bottom) { opacity: .5; transition: opacity .3s ease-in-out; }
   #toolbar { opacity: .5; transition: opacity .15s; }
-  body.sb-live:not(.narrow) #sidebar :is(#side-scroll, #history-view, #side-bottom),
-  body:not(.narrow) #sidebar:has(:focus-visible, .popup:not([hidden])) :is(#side-scroll, #history-view, #side-bottom),
-  body:is(.dragging, .resizing, .ctx-open):not(.narrow) #sidebar :is(#side-scroll, #history-view, #side-bottom),
+  body.sb-live:not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom),
+  body:not(.narrow) #sidebar:has(:focus-visible, .popup:not([hidden])) :is(#side-scroll, #history-view, #research-list, #side-bottom),
+  body:is(.dragging, .resizing, .ctx-open):not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom),
   #toolbar:hover, #toolbar:focus-within, body.menu-open #toolbar { opacity: 1; }
-  body.sb-live #sidebar #side-bottom, #sidebar:has(:focus-visible) #side-bottom, body.menu-open #sidebar #side-bottom { opacity: 1; }
+  body.menu-open #sidebar :is(#research-list, #side-bottom) { opacity: 1; }
   /* The address field's share and copy buttons: only while the URL bar
      is pointed at (2026-11-23), or one of them has keyboard focus. */
   #toolbar .omni-share { opacity: 0; transition: opacity .15s; }

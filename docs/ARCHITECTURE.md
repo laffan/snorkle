@@ -250,13 +250,16 @@ are applied asynchronously on the main queue, so WebKit callbacks never re-enter
   `position: fixed` element are not flipped (a filter would make them the fixed element's
   containing block), nor are media or video frames. Each pass looks at ≤ 4,000 elements and
   runs with the light check (document end, load, 1.5 s, and DOM changes at most every 0.5 s);
-  marks are decided before the root is marked, so nothing transitions from the inverted state.
+  marks are decided before the root is marked.
   Until the detector has run, the page is dimmed to 20% brightness so white pages do not flash
   while loading. The page is checked again when the system turns light or dark (hidden meanwhile, so
   a site changing its theme is not shown inverted on the way), when the root's or body's
   `class`, `style` or theme attributes change (a site applying its theme from a script) and when
-  their colour transitions end; `<meta name="color-scheme">` counts as opting in. Images, video and embeds are never shown inverted and are dimmed to 60% until
-  pointed at (with hide media on, its gray boxes stay, and what it reveals is shown un-inverted). With black and white also on, the root filter includes `grayscale`.
+  their colour transitions end; `<meta name="color-scheme">` counts as opting in. Images, video and embeds are never shown inverted and are dimmed to 50% until
+  pointed at (with hide media on they are black until then), fading both ways over 0.5 s (2026-12-31; before,
+  they jumped on light pages, where the two filters had their functions in different orders, which CSS
+  cannot blend). The fade is on only while the page counts as checked: a check that changes something
+  takes that off, and puts it back once the new styles are worked out, so its changes show at once. With black and white also on, the root filter includes `grayscale`.
   Video gets its counter-filter on its frame rather than on itself: the detector marks the
   nearest ancestor with the same box as the video (`data-snorkle-media-box`, in the document,
   crossing open shadow roots to their host), and media inside a frame get no filter of their own.
@@ -360,7 +363,9 @@ The confirmation for closing a site's group of tabs (its ×) or deleting a saved
 that row, just right of the sidebar, pointing at it, when the sidebar shows (2026-11-15; a flyout
 stays open meanwhile); otherwise above the pill. It is a hole either way. Toasts and banners
 appear above the pill. With a pointer device the pill and the sidebar sit at 50% opacity until
-hovered (the sidebar fades in and out over 0.3 s, the pill over 0.15 s). Since 2026-11-03 the
+hovered (the sidebar fades in and out over 0.3 s, the pill over 0.15 s). The buttons at the sidebar's
+foot and the sessions' rows over them fade with it; from 2026-11-23 to 2026-12-31 they were away
+altogether until then (owner requests). Since 2026-11-03 the
 sidebar's toggle tab shows only in flyout mode; an attached sidebar is shown and hidden with ⌘\.
 Two exceptions keep the tabs reachable without a keyboard: narrow windows (the tab opens the
 overlaid sidebar) and touch-only devices with an attached sidebar hidden. The host still reports
@@ -1265,8 +1270,7 @@ entered at once with an empty tab) and puts its topic in place to be typed. Its 
 list beside a back button to everyday browsing (`enter_research(None)`: the tab used there last, a
 pin's or bookmark's included); pointing at it shows a pencil, and the topic itself is a button that
 renames in place. Every session is a row at the foot of the sidebar, above its buttons, with no line
-above them, shown with the foot's buttons (while the sidebar is pointed at, has the focus, one of
-its menus is open or a row is dragged; always on touch-only devices) (its name and tab count; a click enters it, or leaves it when it is shown). Each session
+above them, faded with the rest of the sidebar until it is pointed at (its name and tab count; a click enters it, or leaves it when it is shown). Each session
 has a menu (≡: on its row while it is pointed at, always right of its topic inside the session, and
 on right-click on its row; §5o): **Export Notebook** (below), **Send Tabs to Main** (every tab of the
 session with a page goes to everyday browsing; from inside the session, everyday browsing is then

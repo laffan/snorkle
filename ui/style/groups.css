@@ -101,12 +101,3 @@ body.history-open #research-list { display: none; }
 /* iPadOS: the sidebar's rows no longer start below the window's top
    30 pt (core.js, IPAD_TOP_STRIP): owner request 2026-11-24, no gap above
    the pins. */
-
-/* The research sessions' rows fade with the foot's buttons (owner request
-   2026-11-24): hidden unless the sidebar is pointed at, has the focus,
-   one of its menus is open or a row is being dragged (onto a session). */
-@media (any-hover: hover) {
-  #sidebar #research-list { opacity: 0; transition: opacity .2s ease-in-out; }
-  body.sb-live #sidebar #research-list, #sidebar:has(:focus-visible) #research-list, body.menu-open #sidebar #research-list,
-  body.dragging #sidebar #research-list { opacity: 1; }
-}

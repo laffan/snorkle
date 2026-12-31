@@ -181,9 +181,9 @@ fn dark_mode_keeps_dark_sections_dark() {
     assert!(DARK_DETECT_JS.contains(&format!("n<{MAX_FLIP_SCAN}")), "bounded scan");
     assert!(DARK_DETECT_JS.contains("depth<2"), "at most two levels of flips");
     assert!(DARK_DETECT_JS.contains("position==='fixed'"), "sections holding fixed elements are not filtered");
-    // Marked before the root is, so no media filter transitions from the
-    // inverted state.
-    assert!(DARK_DETECT_JS.contains("flips(l>0.5);d.classList.toggle('snorkle-dark'"));
+    // Marked before the root is.
+    let (flips, root) = ("flips(l>0.5);", "d.classList.toggle('snorkle-dark',l>0.5)");
+    assert!(DARK_DETECT_JS.find(flips).unwrap() < DARK_DETECT_JS.find(root).unwrap());
     assert!(DARK_DETECT_JS.contains("removeAttribute(FLIP)"));
     assert!(DARK_CSS
         .contains(&format!("html.snorkle-dark [{FLIP_ATTR}]{{filter:invert(1) hue-rotate(180deg)!important}}")));
@@ -191,6 +191,42 @@ fn dark_mode_keeps_dark_sections_dark() {
     assert_eq!(DARK_CSS.matches(&one).count(), 5, "media under one flip get the dark-page filters");
     // The frame rule (two ids) still wins over them: it stays last.
     assert!(DARK_CSS.ends_with("{filter:none!important}"));
+}
+
+/// The filters of `DARK_CSS`'s rules for media with this selector's start
+/// and this in it, by function names.
+fn dark_filters(start: &str, part: &str) -> Vec<String> {
+    let rules = DARK_CSS.split('}').filter_map(|r| r.split_once('{'));
+    let filters = rules.filter(|(sel, _)| sel.starts_with(start) && sel.contains(part)).filter_map(|(_, body)| {
+        let list = body.split(';').find_map(|d| d.strip_prefix("filter:"))?;
+        Some(list.split(' ').map(|f| f.split('(').next().unwrap()).collect::<Vec<_>>().join(" "))
+    });
+    filters.collect()
+}
+
+#[test]
+fn dark_mode_fades_media_in_and_out() {
+    // Same functions in the same order at rest and pointed at, or the
+    // picture jumps (owner report 2026-12-31).
+    let shown = "html.snorkle-dark:not(:has(#__snorkle_no_images)) :is(img";
+    assert_eq!(dark_filters(shown, "img"), ["brightness invert hue-rotate"; 2]);
+    let hidden = "html.snorkle-dark:has(#__snorkle_no_images) :is(img";
+    assert_eq!(dark_filters(hidden, "img"), ["brightness invert hue-rotate grayscale"; 3]);
+    let dark = "html:not(.snorkle-dark):not(.snorkle-dark)";
+    assert_eq!(dark_filters(&format!("{dark}:not(:has(#__snorkle_no_images))"), "img"), ["brightness"; 2]);
+    // What hide media shows on a dark page is its own rule.
+    let rest = dark_filters(&format!("{dark}:has(#__snorkle_no_images)"), "img");
+    assert_eq!(rest, ["grayscale contrast brightness"]);
+    assert!(NO_MEDIA_CSS.contains("filter:grayscale(1) contrast(1) brightness(1)!important"));
+    let flipped = format!("html.snorkle-dark:has(#__snorkle_no_images) [{FLIP_ATTR}]");
+    assert_eq!(dark_filters(&flipped, "img"), ["grayscale contrast brightness"; 3]);
+    // One fade, and only on a page that has been checked: what a check
+    // changes shows at once (a picture would start as its negative).
+    assert_eq!(DARK_CSS.matches("{transition:filter .5s ease-out,background-color .5s ease-out!important}").count(), 1);
+    assert_eq!(DARK_CSS.matches("transition:filter").count(), 1);
+    assert!(DARK_DETECT_JS.contains("void d.offsetWidth;d.classList.add('snorkle-dark-checked')"));
+    assert!(DARK_DETECT_JS.contains("if(d.classList.contains('snorkle-dark')!==l>0.5)still();"));
+    assert!(DARK_DETECT_JS.contains("if(e.hasAttribute(a)===on)return;still();"));
 }
 
 #[test]

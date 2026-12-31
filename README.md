@@ -47,7 +47,7 @@ another's functions at load only if that one comes earlier); the notebook's are 
 ## Test (any OS)
 
 ```sh
-cargo test --workspace          # unit, URL-spoofing, browser invariants, IPC isolation, config, tripwires
+cargo test --workspace          # unit, URL-spoofing, browser invariants, page scripts (parsed with node), IPC isolation, config, tripwires
 scripts/check-ios.sh            # clippy -D warnings for aarch64-apple-ios (no SDK; stub C compiler)
 scripts/check-macos.sh          # the same for aarch64-apple-darwin
 scripts/check-deps.sh           # cargo deny + cargo audit + graph checks
