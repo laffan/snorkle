@@ -109,6 +109,27 @@ Xcode's command-line tools and Rust 1.90+; Safari 26 or later (Safari 27 runs on
   7. Run `tests/device/ipc-probe.html` from a remote origin and `tests/device/raf-probe.html`,
      and record the results in `docs/PERFORMANCE.md`.
 
+### Deploy to a physical iPad over Wi-Fi
+
+On a Mac with Node.js 24+, pnpm, and Xcode, pair the iPad in Xcode and connect
+it to the same Wi-Fi network. Set `APPLE_DEVELOPMENT_TEAM` before initializing
+the project so the app and share extension use the same signing team. From the
+repository root, run the following for a fresh checkout:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm tauri icon src-tauri/icons/icon.png
+pnpm tauri ios init
+```
+
+Run `pnpm deploy:ipad` to build a debug IPA, install it, and confirm the build
+on the iPad. If your App ID lacks the default-browser entitlement, use
+`pnpm deploy:ipad --without-web-browser`. Add `--release` for a release build.
+
+Use `--device "iPad name"` or `IPAD_DEVICE` when several iPads are paired.
+Use `--ipa path/to/Snorkle.ipa` to reuse a signed export. Add `--dry-run` to
+check signing, provisioning, and the device connection before installation.
+
 ### Default browser
 
 The app already declares the `http`/`https` URL schemes (`Info.ios.plist`), opens an address

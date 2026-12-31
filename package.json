@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "tauri": "tauri",
+    "deploy:ipad": "node scripts/deploy-ipad.mjs",
     "ios:build": "sh scripts/ios-build-deploy.sh",
     "macos:passkeys": "sh scripts/macos-passkeys.sh"
   },
