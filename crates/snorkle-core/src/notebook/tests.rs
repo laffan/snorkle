@@ -55,6 +55,14 @@ fn page_code_is_constant() {
     assert!(w.contains("function quoteAt(x,y){var s=inSelection(x,y);return s?s.cloneRange():sentenceAt(x,y);}"));
     assert!(w.contains("return quoteAt(p[0],p[1]);") && !w.contains("return sentenceAt(p[0],p[1]);"));
     assert!(w.contains("selPress") && w.contains("noSelect(!!stage||!!drag)"));
+    // Every dashed border is drawn in the top layer, where the page's root
+    // filter (black and white) does not reach, and none brings a backdrop.
+    assert_eq!(w.matches("dashed #ff3b30").count(), 3);
+    for lifted in ["hl=lift(el({", "stage.box=lift(el({", "var k=lift(el({", "var b=lift(el({", "var f=lift(el({"] {
+        assert!(w.contains(lifted), "{lifted}");
+    }
+    assert!(w.contains("[data-snorkle-nb]::backdrop{display:none!important}"));
+    assert!(w.contains("getElementById('__snorkle_night')"), "night vision reddens the top layer itself");
     // ⇧⌥ with an arrow selects by word as usual; holding ⇧⌥ does not dim
     // the page (only clip mode's cover is grey; a drag's stage shades).
     assert!(w.contains("function clipKeys(e){return !!(e.altKey&&e.shiftKey&&!e.metaKey&&!e.ctrlKey);}"));

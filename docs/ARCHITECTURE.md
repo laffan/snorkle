@@ -766,6 +766,16 @@ dark appearance). When the content area grows (a panel closes), the
 host checks after 0.35 s whether WebKit left the page drawn narrower than the view (a zoom scale
 kept from the narrower layout) and zooms it to fill the width.
 
+**AI help in Site Scripts** (`ui/chrome/script-ai.js`, `snorkle-core/src/ai/script.rs`; 2026-12-31, owner
+request). The CSS and the JavaScript box each have a sparkle in the bottom right corner that opens a
+chat input beside it (without an AI service, a button to Settings → AI). What is asked there changes
+that box only: `ai_write_script` names the box and the reply has one `code`, or none when the answer is
+only words. The code is put in the box, which is read-only while it is awaited, with the model's note
+and an Undo that stands until the box is typed in; nothing runs until Save. A follow-up carries the
+last six requests of that box and their notes, kept only while the script is open. The model is not
+shown the page, so its selectors are guesses unless the user names them. It replaces one form above the
+boxes that filled both (2026-10-30), hidden without an AI service.
+
 ## 5g. Page chat
 
 The AI button in the URL bar (2026-11-23; before, a chat button beside the summary button) opens
@@ -963,7 +973,7 @@ one capsule drawn as the URL bar is (the bar's colour, a hairline border, round 
 under it: the scissors, the list (2026-12-09, below), Sort, a switch of ink / red / eraser / lasso, and
 undo. Over them is a row that is always there (2026-12-31, owner request): the search field, the tools'
 switch (a pencil), the quote button and the full-window button. The switch shows the tools or puts
-them away (remembered, one setting for the sidebar and the full window; shown until it is pressed);
+them away (remembered, one setting for the sidebar and the full window; away until it is pressed);
 putting them away also closes the list, ends clip mode and goes back to the pen, so that nothing stays
 on that only they show. In a sidebar under 340 pt the field takes the place of the switch and the quote
 button while there are words in it. There is no close button (the ☰ menu and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
@@ -1114,7 +1124,10 @@ and the dark inversion are not in it); the chrome makes its white-on-black copy 
 `darkPagesCopy`). The quote button dragged onto a page: the page marks the sentence under the
 pointer and draws the line on from where the chrome's line crosses its right edge, so the two read
 as one (constant code with three numbers; the line and its dot are manual popovers in the page's
-top layer, so the view modes' root filters leave them red; 2026-11-24); let go, that sentence
+top layer, so the view modes' root filters leave them red; 2026-11-24. The clip's dashed outline, the
+box drawn with its corners and buttons, and the outline on going back to a clip are too since
+2026-12-31, except under night vision, which has no root filter and reddens the page's top layer
+itself); let go, that sentence
 is read back and quoted (or the page linked when there is none). While the page shown is loading the
 quote button is dimmed and does nothing (a load that starts mid-drag ends the drag), and a page still
 loading under the pointer is not marked (2026-11-24: sentences still move while a page loads). Only the sentence under the
@@ -1381,8 +1394,8 @@ window close it. With a finger, touch and hold opens it, and moving on from ther
 The only credentials the app stores are the user's own AI API keys (Settings → AI): iOS Keychain
 generic passwords, service `app.snorkle.ai-keys`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
 (`snorkle-content/src/webkit/keychain.rs`). They are read only to send a request to the provider and
-are never returned to the chrome. Site-script requests carry the site's domain, its site script
-and the user's prompt; the summary view sends the page's URL, title and visible text as numbered
+are never returned to the chrome. Site-script requests carry the site's domain, its site script,
+the user's prompt and up to six earlier ones from the same box with their notes (§5e); the summary view sends the page's URL, title and visible text as numbered
 blocks (§5j); page chat sends the page's URL, title, visible text and selection with the
 conversation (§5g). The model's
 CSS/JS lands in the editor and runs only if the user saves it; chat replies are only displayed. The app stores no passwords, tokens or cookies otherwise. Cookies live in WebKit's data stores.

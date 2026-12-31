@@ -56,9 +56,7 @@ function openEditor(s) {
   $('se-css').value = s ? s.css : '';
   $('se-js').value = s ? s.js : '';
   $('se-delete').hidden = !s;
-  $('se-ai-prompt').value = '';
-  $('se-ai-msg').textContent = '';
-  $('se-ai').hidden = !useChoice('scripts');
+  resetScriptChats();
 }
 
 function currentSite() {

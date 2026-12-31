@@ -584,17 +584,15 @@
     <div id="script-editor" hidden>
       <label class="field">Domain <input id="se-domain" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="example.com"></label>
       <label class="check"><input id="se-enabled" type="checkbox" checked> Enabled</label>
-      <div id="se-ai" class="ai-box" hidden>
-        <label class="field">Describe what this site script should do
-          <textarea id="se-ai-prompt" rows="2" placeholder="Hide the cookie banner and make article text larger"></textarea>
-        </label>
-        <div class="actions">
-          <button id="se-ai-go" class="button primary">Write with AI</button>
-          <span id="se-ai-msg" class="muted small" role="status"></span>
-        </div>
+      <!-- Each box's AI help is added by chrome/script-ai.js. -->
+      <div class="field">
+        <label for="se-css">CSS</label>
+        <div class="code-box" data-box="css"><textarea id="se-css" rows="5" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="body { font-size: 18px; }"></textarea></div>
       </div>
-      <label class="field">CSS <textarea id="se-css" rows="5" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="body { font-size: 18px; }"></textarea></label>
-      <label class="field">JavaScript <textarea id="se-js" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="document.title = 'Hello';"></textarea></label>
+      <div class="field">
+        <label for="se-js">JavaScript</label>
+        <div class="code-box" data-box="js"><textarea id="se-js" rows="8" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="document.title = 'Hello';"></textarea></div>
+      </div>
       <div class="actions">
         <button id="se-delete" class="button">Delete</button>
         <span class="spacer"></span>

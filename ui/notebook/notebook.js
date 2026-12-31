@@ -186,7 +186,7 @@
     let clipping = false;
     let confirming = null;
     let full = false;
-    let toolsOn = pref(TOOLS_KEY, '1') === '1';
+    let toolsOn = pref(TOOLS_KEY, '0') === '1'; // put away until asked for
 
     function renderBar() {
       capsule.hidden = !toolsOn;

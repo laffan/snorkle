@@ -1861,5 +1861,11 @@ pages; the native code was type-checked and linted for both platforms.
   itself, both ways. Check on the iPad with a trackpad: enter from the page and stop at once; click a
   tab and hold still; rest on the notebook. If the Console says "sidebar: the pointer is over it and the
   web view was not told", the web view was missing moves.
-- **[decide] The notebook's tools** are shown until they are put away once, and then stay away, in the
-  full window too. Undo is among them: with them away it is ⌘Z only.
+- **[fixed] The notebook's tools** are away until the pencil is pressed (owner request, 2026-12-31), then as
+  last left, in the full window too. Undo is among them: with them away it is ⌘Z only.
+- **[fixed] The clip outline was grey in black and white** (owner report, 2026-12-31), and in the app's
+  dark mode with it: it was inside the page's filtered root. It is in the top layer now.
+- **[verify] AI help in Site Scripts on a device:** the replies of a real model in the new form (`code` or
+  null, and `note`), which were only checked against made-up ones, and the keyboard over the panel on iPad.
+- **[decide] Showing the model the page.** Its selectors are guesses, as it gets the domain and the code
+  only. Sending the page's structure when asked would help, and would be new page data in N1.

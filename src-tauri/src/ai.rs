@@ -9,7 +9,7 @@ use std::sync::{mpsc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use snorkle_core::ai::{self, ChatMessage, Model, Provider, ScriptDraft};
+use snorkle_core::ai::{self, ChatMessage, Model, Provider, ScriptBox, ScriptDraft, ScriptNow, ScriptTurn};
 use snorkle_core::console::Level;
 use snorkle_core::storage::{AiUsageEvent, ChatEntry, ChatRecord};
 
@@ -479,8 +479,8 @@ pub fn delete_chat(s: S<'_>, id: String) -> Result<(), String> {
     }
 }
 
-/// Drafts or revises a site script. The draft is shown in the editor; it
-/// runs only if the user saves it.
+/// Writes or changes one box (CSS or JavaScript) of a site script. The
+/// draft is shown in the editor; it runs only if the user saves it.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn ai_write_script(
@@ -490,12 +490,15 @@ pub async fn ai_write_script(
     domain: String,
     css: String,
     js: String,
+    target: ScriptBox,
     prompt: String,
+    earlier: Vec<ScriptTurn>,
 ) -> Result<ScriptDraft, String> {
     let domain = snorkle_core::userscripts::normalise_domain(&domain).map_err(|e| e.to_string())?;
-    let req = ai::script_request(provider, &key(provider)?, &model, &domain, &css, &js, &prompt)?;
+    let now = ScriptNow { domain: &domain, css: &css, js: &js };
+    let req = ai::script_request(provider, &key(provider)?, &model, now, target, &prompt, &earlier)?;
     let (status, body) = send(&s, provider, Some(&model), &format!("write script for {domain} ({model})"), req).await?;
-    ai::parse_script_reply(provider, status, &body)
+    ai::parse_script_reply(provider, status, &body, target)
 }
 
 /// What `research_tabs` did: the tabs added to the session, its name now,

@@ -80,6 +80,25 @@ label.option-title { display: block; }
   width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--field); padding: 8px 10px; font-size: 15px;
 }
 .field textarea { font-family: ui-monospace, Menlo, monospace; font-size: 13px; resize: vertical; }
+/* A box of code in Site Scripts, its AI help in the bottom right corner
+   (script-ai.js): the sparkle, and the chat input it opens beside it. */
+.code-box { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+.code-box:focus-within { border-color: var(--muted); }
+.field .code-box textarea { border: 0; background: none; outline: none; }
+.code-box.busy > textarea { opacity: .5; }
+.code-talk { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 2px; border-top: 1px solid var(--line); }
+.code-talk[hidden], .code-row [hidden] { display: none; }
+.code-say { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--fg); }
+.code-talk .linkbtn { flex: none; padding: 0; }
+.code-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 4px; padding: 4px; }
+.code-row .icon { flex: none; min-width: 30px; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }
+.code-row .icon svg { width: 17px; height: 17px; }
+.code-row .icon:hover, .code-row .icon[aria-expanded="true"] { color: var(--fg); }
+.code-form { flex: 1; min-width: 0; display: flex; align-items: flex-end; border: 1px solid var(--line); border-radius: 15px; background: var(--bar); }
+.field .code-form textarea { font: inherit; font-size: 14px; line-height: 18px; padding: 5px 4px 5px 11px; resize: none; color: var(--fg); }
+.code-send { flex: none; width: 22px; height: 22px; margin: 3px; border-radius: 11px; background: var(--accent); color: var(--bar); font-size: 14px; font-weight: 700; line-height: 22px; text-align: center; padding: 0; }
+.code-send:disabled { opacity: .3; }
+.code-connect { flex: 1; padding: 5px 12px; font-size: 13px; background: var(--bar); }
 .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 #scripts-new { margin-top: 12px; }
 

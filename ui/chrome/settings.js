@@ -195,7 +195,7 @@ $('unblock-remove').addEventListener('click', () => finishUnblock(null));
 const AI_DEFAULT_MODEL = { anthropic: 'claude-opus-5-5', openai: '' };
 const AI_LABEL = { anthropic: 'Anthropic', openai: 'OpenAI' };
 const AI_USES = [
-  { id: 'scripts', label: 'Site script helper', note: 'Drafts CSS and JavaScript in Site Scripts.' },
+  { id: 'scripts', label: 'Site script helper', note: 'The sparkle in each box of Site Scripts: writes or changes its CSS or JavaScript.' },
   { id: 'ask', label: 'Page Chat', note: 'The chat about the page shown.' },
   { id: 'research', label: 'Research', note: 'Plans the five tabs of a research session started from selected text.' },
   { id: 'summary', label: 'Summary View', note: 'Summarizes the page in the summary view.' },
@@ -251,7 +251,7 @@ function renderAi() {
     box.querySelector('.ai-remove').disabled = !on;
   });
   renderUses();
-  $('se-ai').hidden = !useChoice('scripts');
+  renderScriptChats();
 }
 
 // Uses: one row per feature, with a service menu and a model menu.
@@ -370,27 +370,4 @@ $('ai-usage-reset').addEventListener('click', () => {
   }
   b.classList.remove('armed'); b.textContent = 'Reset';
   invoke('ai_reset_usage').then(loadUsage);
-});
-
-// Site script helper: drafts CSS/JS into the editor for the user to review.
-$('se-ai-go').addEventListener('click', () => {
-  const use = useChoice('scripts');
-  const out = $('se-ai-msg');
-  if (!use) { out.textContent = 'Connect an AI service in Settings → AI.'; return; }
-  const p = use.p;
-  const model = use.id;
-  const btn = $('se-ai-go');
-  btn.disabled = true;
-  out.textContent = `Asking ${AI_LABEL[p]}…`;
-  T.core.invoke('ai_write_script', {
-    provider: p, model, domain: $('se-domain').value, css: $('se-css').value, js: $('se-js').value, prompt: $('se-ai-prompt').value,
-  })
-    .then((d) => {
-      loadUsage();
-      $('se-css').value = d.css;
-      $('se-js').value = d.js;
-      out.textContent = (d.note ? d.note + ' ' : '') + 'Review the code, then Save.';
-    })
-    .catch((e) => { out.textContent = String(e); })
-    .finally(() => { btn.disabled = false; });
 });

@@ -11,7 +11,7 @@
 (() => {
   const NOTEBOOK = ['base', 'ink', 'markdown', 'chips', 'lasso', 'texts', 'search', 'find', 'clipboard', 'zoom', 'view', 'sort', 'surface', 'dark', 'list', 'notebook'];
   const CHROME = [
-    'core', 'render', 'later', 'downloads', 'history', 'items', 'groups', 'research', 'drag', 'sidebar', 'contextmenu', 'settings', 'backdrop', 'layout', 'modes', 'backlist', 'focus',
+    'core', 'render', 'later', 'downloads', 'history', 'items', 'groups', 'research', 'drag', 'sidebar', 'contextmenu', 'settings', 'backdrop', 'layout', 'script-ai', 'modes', 'backlist', 'focus',
     'ai', 'archive', 'notebook-dock', 'console', 'fuzzy', 'palette', 'shortcuts', 'dialogs', 'find', 'keys', 'selection', 'pdf', 'wiring',
   ];
   const add = (src) => {

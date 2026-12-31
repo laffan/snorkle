@@ -12,6 +12,11 @@ fn keys_and_models_are_validated() {
     assert!(validate_model("x\"y").is_err());
 }
 
+/// A site script with this CSS.
+fn now(css: &str) -> ScriptNow<'_> {
+    ScriptNow { domain: "example.com", css, js: "" }
+}
+
 #[test]
 fn requests_go_only_to_the_api_hosts_with_the_right_headers() {
     let r = list_models_request(Provider::Anthropic, "k");
@@ -23,17 +28,17 @@ fn requests_go_only_to_the_api_hosts_with_the_right_headers() {
     assert!(!is_allowed_url("https://api.openai.com.evil.example/"));
     assert!(!is_allowed_url("http://api.anthropic.com/v1/models"));
 
-    let r = script_request(Provider::Anthropic, "k", "claude-opus-5-5", "example.com", "", "", "hide ads").unwrap();
+    let r = script_request(Provider::Anthropic, "k", "claude-opus-5-5", now(""), ScriptBox::Css, "hide ads", &[]).unwrap();
     let body: Value = serde_json::from_slice(r.body.as_ref().unwrap()).unwrap();
     assert_eq!(body["model"], "claude-opus-5-5");
     assert_eq!(body["fallbacks"], "default");
     assert!(body.get("temperature").is_none(), "not accepted on 2026-10-21");
     assert!(r.headers.contains(&("anthropic-beta", FALLBACK_BETA.into())));
-    let r = script_request(Provider::Anthropic, "k", "claude-haiku-5-5", "example.com", "", "", "x").unwrap();
+    let r = script_request(Provider::Anthropic, "k", "claude-haiku-5-5", now(""), ScriptBox::Css, "x", &[]).unwrap();
     assert!(!r.headers.iter().any(|(h, _)| *h == "anthropic-beta"));
-    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", "example.com", "a{}", "", "x").unwrap();
+    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", now("a{}"), ScriptBox::Css, "x", &[]).unwrap();
     assert!(r.url.ends_with("/v1/responses"));
-    assert!(script_request(Provider::OpenAi, "k", "gpt-5.1", "example.com", "", "", "  ").is_err());
+    assert!(script_request(Provider::OpenAi, "k", "gpt-5.1", now(""), ScriptBox::Css, "  ", &[]).is_err());
 }
 
 #[test]
@@ -212,7 +217,7 @@ fn chat_requests() {
         br#"{"content":[{"type":"text","text":"  Line one\n\n\nLine two \u202e "}],"stop_reason":"end_turn"}"#;
     assert_eq!(parse_chat_reply(Provider::Anthropic, 200, reply).unwrap(), "Line one\n\nLine two");
     // Single-turn requests keep the plain-string input for OpenAI.
-    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", "e.com", "", "", "x").unwrap();
+    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", now(""), ScriptBox::Css, "x", &[]).unwrap();
     let body: Value = serde_json::from_slice(r.body.as_ref().unwrap()).unwrap();
     assert!(body["input"].is_string());
 }
@@ -253,17 +258,15 @@ fn define_requests() {
 
 #[test]
 fn script_replies() {
-    let anthropic = br#"{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"```json\n{\"css\":\".ad{display:none}\",\"js\":\"\",\"note\":\"Hides ads.\"}\n```"}],"stop_reason":"end_turn"}"#;
-    let d = parse_script_reply(Provider::Anthropic, 200, anthropic).unwrap();
-    assert_eq!(d.css, ".ad{display:none}");
-    assert_eq!(d.note, "Hides ads.");
+    let reply = |p, body: &[u8]| parse_script_reply(p, 200, body, ScriptBox::Css);
+    let anthropic = br#"{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"```json\n{\"code\":\".ad{display:none}\",\"note\":\"Hides ads.\"}\n```"}],"stop_reason":"end_turn"}"#;
+    let d = reply(Provider::Anthropic, anthropic).unwrap();
+    assert_eq!((d.code.as_deref(), d.note.as_str()), (Some(".ad{display:none}"), "Hides ads."));
     let refused = br#"{"content":[],"stop_reason":"refusal"}"#;
-    assert!(parse_script_reply(Provider::Anthropic, 200, refused).unwrap_err().contains("declined"));
+    assert!(reply(Provider::Anthropic, refused).unwrap_err().contains("declined"));
 
-    let openai = br#"{"status":"completed","output":[{"type":"reasoning","summary":[]},{"type":"message","content":[{"type":"output_text","text":"{\"css\":\"\",\"js\":\"document.title='x'\",\"note\":\"Sets the title.\"}"}]}]}"#;
-    assert_eq!(parse_script_reply(Provider::OpenAi, 200, openai).unwrap().js, "document.title='x'");
+    let openai = br#"{"status":"completed","output":[{"type":"reasoning","summary":[]},{"type":"message","content":[{"type":"output_text","text":"{\"code\":\"b{}\",\"note\":\"x\"}"}]}]}"#;
+    assert_eq!(reply(Provider::OpenAi, openai).unwrap().code.as_deref(), Some("b{}"));
     let incomplete = br#"{"status":"incomplete","output":[]}"#;
-    assert!(parse_script_reply(Provider::OpenAi, 200, incomplete).is_err());
-    let empty = br#"{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{\"css\":\"\",\"js\":\"\",\"note\":\"\"}"}]}]}"#;
-    assert!(parse_script_reply(Provider::OpenAi, 200, empty).is_err());
+    assert!(reply(Provider::OpenAi, incomplete).is_err());
 }

@@ -294,9 +294,6 @@ h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin-top: 28px; }
 .usage-table th:first-child, .usage-table td:first-child { text-align: left; }
 .usage-table th { font-weight: 600; color: var(--muted); }
 .usage-table tfoot td { font-weight: 700; border-bottom: 0; }
-.ai-box { margin-top: 12px; padding: 10px 12px 12px; border: 1px dashed var(--fg); border-radius: 10px; }
-.ai-box .field { margin-top: 0; }
-.ai-box .actions { margin-top: 8px; }
 .sheet {
   position: fixed; z-index: 50; top: calc(env(safe-area-inset-top) + 64px);
   right: max(12px, env(safe-area-inset-right)); width: min(560px, calc(100% - 24px));

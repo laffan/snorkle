@@ -8,7 +8,8 @@
 //! Security assumptions / design:
 //! - Requests go only to the two fixed API hosts ([`is_allowed_url`] is
 //!   checked again by the sender). They carry the key, and for the script
-//!   helper the site's domain, the user's existing CSS/JS and their prompt;
+//!   helper ([`script_request`]) the site's domain, the user's existing
+//!   CSS/JS, their prompt and the ones before it;
 //!   for the summary view (2026-11-16, replacing "Detect Headers") the
 //!   page's address, title and visible text as numbered blocks, read only
 //!   when the user asks for a summary; for
@@ -34,7 +35,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::text::sanitize_page_text;
-use crate::userscripts::{MAX_CSS_BYTES, MAX_JS_BYTES};
 use crate::summary::{PageBlocks, SummaryPoint, MAX_POINTS, MAX_POINT_BLOCKS, MAX_POINT_CHARS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -98,14 +98,6 @@ pub struct HttpRequest {
 pub struct Model {
     pub id: String,
     pub name: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct ScriptDraft {
-    pub css: String,
-    pub js: String,
-    /// One or two sentences on what the draft does.
-    pub note: String,
 }
 
 /// Validates a pasted API key.
@@ -184,37 +176,6 @@ pub fn parse_models(p: Provider, status: u16, body: &[u8]) -> Result<Vec<Model>,
         models.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
     }
     Ok(models.into_iter().map(|(_, m)| m).collect())
-}
-
-const SCRIPT_SYSTEM: &str = "You write site scripts for Snorkle, an iPad web browser. A site script is \
-optional CSS (injected as a style element at document start) and optional JavaScript (run once at \
-document end) for one domain and its subdomains. The JavaScript runs in an isolated world: it can \
-read and change the DOM but cannot see the page's own JavaScript variables, and there are no special \
-APIs. Write small, robust code: prefer CSS when it is enough; in JavaScript, wait for elements that \
-appear later (for example with a MutationObserver) and never throw. Keep the user's existing code \
-unless they ask to change it. Reply with only a JSON object, no Markdown, with exactly these string \
-fields: \"css\", \"js\", \"note\" (one or two plain sentences on what the code does).";
-
-/// Asks the model to write or revise a site script.
-pub fn script_request(
-    p: Provider,
-    key: &str,
-    model: &str,
-    domain: &str,
-    css: &str,
-    js: &str,
-    prompt: &str,
-) -> Result<HttpRequest, String> {
-    let model = validate_model(model)?;
-    let prompt: String = prompt.trim().chars().take(MAX_PROMPT_CHARS).collect();
-    if prompt.is_empty() {
-        return Err("Describe what the script should do.".into());
-    }
-    if css.len() > MAX_CSS_BYTES || js.len() > MAX_JS_BYTES {
-        return Err("The current script is too large to send.".into());
-    }
-    let user = json!({ "domain": domain, "current_css": css, "current_js": js, "request": prompt }).to_string();
-    Ok(text_request(p, key, &model, SCRIPT_SYSTEM, &user))
 }
 
 /// One system + user text request to either provider.
@@ -332,10 +293,6 @@ pub fn parse_summary(p: Provider, status: u16, body: &[u8], blocks: usize) -> Re
     Ok(points)
 }
 
-pub fn parse_script_reply(p: Provider, status: u16, body: &[u8]) -> Result<ScriptDraft, String> {
-    parse_draft(&reply_text(p, status, body)?)
-}
-
 /// The model's text from a reply, or a short error.
 fn reply_text(p: Provider, status: u16, body: &[u8]) -> Result<String, String> {
     let v = parse_ok(p, status, body)?;
@@ -376,24 +333,6 @@ fn reply_text(p: Provider, status: u16, body: &[u8]) -> Result<String, String> {
     Ok(text)
 }
 
-/// Extracts the `{css, js, note}` object from the model's text, tolerating
-/// a Markdown code fence or text around it.
-fn parse_draft(text: &str) -> Result<ScriptDraft, String> {
-    let bad = || "The model's reply wasn't a script. Try again or rephrase.".to_string();
-    let start = text.find('{').ok_or_else(bad)?;
-    let end = text.rfind('}').ok_or_else(bad)?;
-    let v: Value = serde_json::from_str(text.get(start..=end).ok_or_else(bad)?).map_err(|_| bad())?;
-    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let draft = ScriptDraft { css: field("css"), js: field("js"), note: sanitize_page_text(&field("note"), 400) };
-    if draft.css.len() > MAX_CSS_BYTES || draft.js.len() > MAX_JS_BYTES {
-        return Err("The generated script is too large.".into());
-    }
-    if draft.css.trim().is_empty() && draft.js.trim().is_empty() {
-        return Err(bad());
-    }
-    Ok(draft)
-}
-
 /// Parses a JSON reply, turning HTTP errors into a short message.
 fn parse_ok(p: Provider, status: u16, body: &[u8]) -> Result<Value, String> {
     if body.len() > MAX_REPLY_BYTES {
@@ -431,3 +370,6 @@ pub use research::*;
 
 mod notebook;
 pub use notebook::*;
+
+mod script;
+pub use script::*;
