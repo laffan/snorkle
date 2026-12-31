@@ -12,9 +12,11 @@ fn keys_and_models_are_validated() {
     assert!(validate_model("x\"y").is_err());
 }
 
-/// A site script with this CSS.
-fn now(css: &str) -> ScriptNow<'_> {
-    ScriptNow { domain: "example.com", css, js: "" }
+/// Something asked in the CSS box of an empty site script.
+fn ask(prompt: &str) -> ScriptAsk {
+    let (css, js) = (String::new(), String::new());
+    let (domain, target) = ("example.com".into(), ScriptBox::Css);
+    ScriptAsk { domain, css, js, target, prompt: prompt.into(), earlier: vec![], page: None }
 }
 
 #[test]
@@ -28,17 +30,17 @@ fn requests_go_only_to_the_api_hosts_with_the_right_headers() {
     assert!(!is_allowed_url("https://api.openai.com.evil.example/"));
     assert!(!is_allowed_url("http://api.anthropic.com/v1/models"));
 
-    let r = script_request(Provider::Anthropic, "k", "claude-opus-5-5", now(""), ScriptBox::Css, "hide ads", &[]).unwrap();
+    let r = script_request(Provider::Anthropic, "k", "claude-opus-5-5", &ask("hide ads"), false).unwrap();
     let body: Value = serde_json::from_slice(r.body.as_ref().unwrap()).unwrap();
     assert_eq!(body["model"], "claude-opus-5-5");
     assert_eq!(body["fallbacks"], "default");
     assert!(body.get("temperature").is_none(), "not accepted on 2026-10-21");
     assert!(r.headers.contains(&("anthropic-beta", FALLBACK_BETA.into())));
-    let r = script_request(Provider::Anthropic, "k", "claude-haiku-5-5", now(""), ScriptBox::Css, "x", &[]).unwrap();
+    let r = script_request(Provider::Anthropic, "k", "claude-haiku-5-5", &ask("x"), false).unwrap();
     assert!(!r.headers.iter().any(|(h, _)| *h == "anthropic-beta"));
-    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", now("a{}"), ScriptBox::Css, "x", &[]).unwrap();
+    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", &ask("x"), false).unwrap();
     assert!(r.url.ends_with("/v1/responses"));
-    assert!(script_request(Provider::OpenAi, "k", "gpt-5.1", now(""), ScriptBox::Css, "  ", &[]).is_err());
+    assert!(script_request(Provider::OpenAi, "k", "gpt-5.1", &ask("  "), false).is_err());
 }
 
 #[test]
@@ -107,23 +109,6 @@ fn model_lists() {
         parse_models(Provider::OpenAi, 401, br#"{"error":{"message":"Incorrect API key provided"}}"#).unwrap_err();
     assert_eq!(err, "The API key was rejected: Incorrect API key provided");
     assert!(parse_models(Provider::Anthropic, 200, b"not json").is_err());
-}
-
-#[test]
-fn usage_and_cost() {
-    let a = br#"{"usage":{"input_tokens":1000,"output_tokens":500,"cache_read_input_tokens":200}}"#;
-    let u = parse_usage(Provider::Anthropic, a).unwrap();
-    assert_eq!(u, Usage { input: 1200, output: 500 });
-    // Opus 5.5: $4 / $20 per MTok → 1200*4 + 500*20 micro-dollars.
-    assert_eq!(estimate_cost_micros(Provider::Anthropic, "claude-opus-5-5", u), Some(14_800));
-    assert_eq!(estimate_cost_micros(Provider::Anthropic, "claude-opus-5", u), Some(1200 * 5 + 500 * 25));
-    let o = br#"{"usage":{"input_tokens":100,"output_tokens":10,"total_tokens":110}}"#;
-    let u = parse_usage(Provider::OpenAi, o).unwrap();
-    assert_eq!(estimate_cost_micros(Provider::OpenAi, "gpt-5-mini", u), Some(100 / 4 + 10 * 2));
-    assert_eq!(estimate_cost_micros(Provider::OpenAi, "gpt-5-2025-08-07", u), Some(125 + 100), "dated id");
-    assert_eq!(estimate_cost_micros(Provider::OpenAi, "gpt-5.5-pro", u), None, "pro is not gpt-5.5");
-    assert_eq!(estimate_cost_micros(Provider::OpenAi, "o9-unknown", u), None);
-    assert!(parse_usage(Provider::OpenAi, br#"{"data":[]}"#).is_none());
 }
 
 #[test]
@@ -217,7 +202,7 @@ fn chat_requests() {
         br#"{"content":[{"type":"text","text":"  Line one\n\n\nLine two \u202e "}],"stop_reason":"end_turn"}"#;
     assert_eq!(parse_chat_reply(Provider::Anthropic, 200, reply).unwrap(), "Line one\n\nLine two");
     // Single-turn requests keep the plain-string input for OpenAI.
-    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", now(""), ScriptBox::Css, "x", &[]).unwrap();
+    let r = script_request(Provider::OpenAi, "k", "gpt-5.1", &ask("x"), false).unwrap();
     let body: Value = serde_json::from_slice(r.body.as_ref().unwrap()).unwrap();
     assert!(body["input"].is_string());
 }

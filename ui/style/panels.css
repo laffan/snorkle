@@ -87,8 +87,16 @@ label.option-title { display: block; }
 .field .code-box textarea { border: 0; background: none; outline: none; }
 .code-box.busy > textarea { opacity: .5; }
 .code-talk { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 2px; border-top: 1px solid var(--line); }
-.code-talk[hidden], .code-row [hidden] { display: none; }
-.code-say { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--fg); }
+.code-talk[hidden], .code-row [hidden], .code-confirm[hidden], .code-answers [hidden] { display: none; }
+.code-said { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.code-said p, .code-confirm p { margin: 0; }
+.code-say, .code-question { color: var(--fg); }
+.code-said .code-warn { margin: 4px 0; padding: 4px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--fg); }
+.code-confirm { padding: 8px 10px 4px; border-top: 1px solid var(--line); outline: none; overflow-wrap: anywhere; }
+.code-question { font-weight: 600; }
+.code-answers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.code-answers .button { padding: 5px 12px; font-size: 13px; }
+.code-answers .button:not(.primary) { color: var(--fg); background: var(--bar); }
 .code-talk .linkbtn { flex: none; padding: 0; }
 .code-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 4px; padding: 4px; }
 .code-row .icon { flex: none; min-width: 30px; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }

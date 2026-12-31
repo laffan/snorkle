@@ -772,9 +772,36 @@ chat input beside it (without an AI service, a button to Settings → AI). What 
 that box only: `ai_write_script` names the box and the reply has one `code`, or none when the answer is
 only words. The code is put in the box, which is read-only while it is awaited, with the model's note
 and an Undo that stands until the box is typed in; nothing runs until Save. A follow-up carries the
-last six requests of that box and their notes, kept only while the script is open. The model is not
-shown the page, so its selectors are guesses unless the user names them. It replaces one form above the
-boxes that filled both (2026-10-30), hidden without an AI service.
+last six requests of that box and their notes, kept only while the script is open. It replaces one form
+above the boxes that filled both (2026-10-30), hidden without an AI service.
+
+*The page* (2026-12-31, owner request; `src-tauri/src/script_ai.rs`, `ai/script_page.rs`, `ai/cost.rs`).
+The model can be shown the whole page on screen, after a yes, each time:
+
+1. `ai_ask_script` checks that the tab's page is of the script's domain or a subdomain
+   (`userscripts::covers`) and reads it with `script_page.js` (C27): the document as HTML as it is now, open shadow
+   roots included, without script and style code, what is inside SVGs and frames, what is in form fields and
+   editors, queries of addresses, tokens and long values ("…"), and Snorkle's own elements. At most
+   1,000,000 characters; a longer page is cut and the question says so.
+2. Rust keeps the whole request (`ScriptAsks`, in memory, one for each box) and answers with an id, the
+   site, and an estimate with the page and one without. The chrome never gets the page.
+3. The chrome asks: "Send this page (…) to Anthropic?", with the tokens to read and to write and the cost,
+   and Send Page, Without Page and Cancel. Without a page of the site on screen, or one that doesn't
+   answer, it says so and offers to ask without it.
+4. `ai_write_script` sends what was counted, with or without the page. If the tab shows another page by
+   then it is refused. `ai_drop_script` forgets the request: on Cancel, Escape, and when the chat, the
+   script or the panel is closed. A held private page goes with the private session.
+
+The reply's note is followed by the tokens and cost the provider reported, and by a reminder when the new
+code sends, loads or reads something the old did not (`ai::reaches_out`, a search for the usual ways).
+
+*The estimate* is made in the app from the text (`ai::estimate_tokens`), as the providers' counters would
+need the page first. It weighs kinds of characters, fitted to OpenAI's `o200k_base` on real pages (within
+14% on 19); for Claude, whose tokenizers are not public, it is multiplied by 1.6 (4.7 and later) or 1.25, from
+published comparisons. The reply is taken as the box's present contents and 3,000 tokens more, at most
+16,000. Prices are the table in `ai/cost.rs` (standard rates, 2026-12-31, with the higher rates for long
+prompts); it also serves Usage and the chat's running cost. A model is matched by its exact id or a dated
+snapshot of it, so a new version has no price until it is added, and the question then says so.
 
 ## 5g. Page chat
 

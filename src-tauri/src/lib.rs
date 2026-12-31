@@ -10,6 +10,7 @@ pub mod commands;
 mod notebook;
 mod pins;
 mod saved;
+mod script_ai;
 mod scripts;
 pub mod state;
 
@@ -102,7 +103,9 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ai::ai_set_key,
         ai::ai_delete_key,
         ai::ai_test,
-        ai::ai_write_script,
+        script_ai::ai_ask_script,
+        script_ai::ai_write_script,
+        script_ai::ai_drop_script,
         ai::ai_summarize,
         ai::ai_chat,
         ai::ai_efforts,

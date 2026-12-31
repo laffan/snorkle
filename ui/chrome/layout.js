@@ -104,6 +104,8 @@ function setScripts(open) {
   if (open) {
     $('script-editor').hidden = true;
     loadScripts();
+  } else {
+    leaveScriptChats();
   }
   reportLayout();
 }

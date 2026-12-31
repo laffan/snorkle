@@ -92,6 +92,13 @@ pub struct Injection {
     pub all_frames: bool,
 }
 
+/// Whether a script for `domain` (normalised) runs on `host`: the domain
+/// itself or a subdomain, as the guard in [`injections`] has it.
+pub fn covers(domain: &str, host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    host.strip_suffix(domain).is_some_and(|sub| sub.is_empty() || sub.ends_with('.'))
+}
+
 /// Builds the injected source of each enabled user script. (View modes are
 /// in `crate::viewmodes`.)
 pub fn injections(scripts: &[UserScript]) -> Vec<Injection> {
@@ -140,6 +147,20 @@ mod tests {
 
     fn s(domain: &str, css: &str, js: &str) -> UserScript {
         UserScript { domain: domain.into(), css: css.into(), js: js.into(), enabled: true }
+    }
+
+    #[test]
+    fn a_script_covers_its_site() {
+        for (host, yes) in [
+            ("example.com", true),
+            ("WWW.example.com", true),
+            ("a.b.example.com", true),
+            ("notexample.com", false),
+            ("example.com.evil.test", false),
+            ("com", false),
+        ] {
+            assert_eq!(covers("example.com", host), yes, "{host}");
+        }
     }
 
     #[test]

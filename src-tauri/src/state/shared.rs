@@ -17,6 +17,7 @@ impl Shared {
             view_modes: Mutex::new(modes),
             view_exempt: Mutex::default(),
             chat_seq: std::sync::atomic::AtomicU64::new(0),
+            script_asks: Default::default(),
             shortcuts: Mutex::new(snorkle_content::effective_bindings(&[]).unwrap_or_default()),
             console: Mutex::default(),
             console_capture: AtomicBool::new(cfg!(debug_assertions)),
@@ -151,6 +152,7 @@ impl Shared {
                 Effect::OpenSavedPage { tab, item, url } => crate::saved::open_page(self.clone(), tab, item, url),
                 Effect::ReleasePrivateData => {
                     self.drop_private_downloads();
+                    self.script_asks.drop_private();
                     self.console_log().drop_private();
                     (self.emit)(ChromeEvent::ConsoleReset);
                     host_effects.push(Effect::ReleasePrivateData);

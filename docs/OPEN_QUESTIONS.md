@@ -1866,6 +1866,18 @@ pages; the native code was type-checked and linted for both platforms.
 - **[fixed] The clip outline was grey in black and white** (owner report, 2026-12-31), and in the app's
   dark mode with it: it was inside the page's filtered root. It is in the top layer now.
 - **[verify] AI help in Site Scripts on a device:** the replies of a real model in the new form (`code` or
-  null, and `note`), which were only checked against made-up ones, and the keyboard over the panel on iPad.
-- **[decide] Showing the model the page.** Its selectors are guesses, as it gets the domain and the code
-  only. Sending the page's structure when asked would help, and would be new page data in N1.
+  null, and `note`), which were only checked against made-up ones, the keyboard over the panel on iPad, and
+  the page reader in WKWebView (it was run in WebKitGTK and Chromium).
+- **[verify] The estimate for Claude.** Its tokenizers are not public and no key was at hand, so the factors
+  over OpenAI's count (1.6 from 4.7 on, 1.25 before) are from published comparisons on other text, not
+  from pages. The tokens a reply reports are shown under its note: compare the two on a few pages and
+  correct `estimate_tokens`. Thinking counts as output and varies most.
+- **[decide] What the page leaves out.** Values typed in forms, editors' contents, address queries and
+  token-like values are not sent, though "full page" could be read to include them; they say little about
+  the markup. Visible text all goes, on signed-in sites too.
+- **[gap] Pages larger than a model's window** are not recognized before sending; the provider refuses the
+  request and its message is shown. The app doesn't know the models' windows.
+- **[gap] Follow-ups send the page again** at full price, after the question; prompt caching is not used.
+- **[gap] Save for Later's own capture has not run since 2026-11-23** (found 2026-12-31, not changed). The
+  split of `later/capture.rs` put `pub(super)` into its JavaScript (`CAPTURE_START_JS`, `fetch_js`,
+  `DRAIN_JS`), which is a syntax error, so only WebKit's copy of a page is kept, shown with JavaScript off.

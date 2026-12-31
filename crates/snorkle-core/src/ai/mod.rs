@@ -9,7 +9,9 @@
 //! - Requests go only to the two fixed API hosts ([`is_allowed_url`] is
 //!   checked again by the sender). They carry the key, and for the script
 //!   helper ([`script_request`]) the site's domain, the user's existing
-//!   CSS/JS, their prompt and the ones before it;
+//!   CSS/JS, their prompt and the ones before it, and since 2026-12-31 the
+//!   page on screen as HTML, only after the user has been told its size and
+//!   an estimate of the cost and agreed (`script_page`);
 //!   for the summary view (2026-11-16, replacing "Detect Headers") the
 //!   page's address, title and visible text as numbered blocks, read only
 //!   when the user asks for a summary; for
@@ -365,6 +367,9 @@ mod tests;
 mod chat;
 pub use chat::*;
 
+mod cost;
+pub use cost::*;
+
 mod research;
 pub use research::*;
 
@@ -373,3 +378,6 @@ pub use notebook::*;
 
 mod script;
 pub use script::*;
+
+mod script_page;
+pub use script_page::*;

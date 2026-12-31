@@ -60,9 +60,11 @@ fn args(cmd: &str) -> serde_json::Value {
         "ai_set_key" => json!({ "provider": "openai", "key": "sk-test" }),
         "ai_delete_key" | "ai_test" => json!({ "provider": "anthropic" }),
         "ai_summarize" => json!({ "tab": 1, "provider": "anthropic", "model": "claude-opus-5-5" }),
-        "ai_write_script" => {
-            json!({ "provider": "anthropic", "model": "claude-opus-5-5", "domain": "example.com", "css": "", "js": "", "prompt": "x" })
+        "ai_ask_script" => {
+            json!({ "tab": 1, "provider": "anthropic", "model": "claude-opus-5-5", "domain": "example.com", "css": "", "js": "", "target": "css", "prompt": "x", "earlier": [] })
         }
+        "ai_write_script" => json!({ "id": 1, "page": false }),
+        "ai_drop_script" => json!({ "id": 1 }),
         "open_launcher" => json!({ "url": "https://example.com/" }),
         "remove_bookmark" => json!({ "url": "https://example.com/" }),
         "list_history" => json!({ "limit": 10 }),

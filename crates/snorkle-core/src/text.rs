@@ -85,6 +85,12 @@ pub fn sanitize_dialog_text(input: &str, max_chars: usize) -> String {
     out
 }
 
+/// `input` without control, bidi-control and invisible characters; line
+/// breaks and tabs stay. For page text that isn't shown in the chrome.
+pub(crate) fn strip_invisible(input: &str) -> String {
+    input.chars().filter(|&c| matches!(c, '\n' | '\t') || !is_stripped(c)).collect()
+}
+
 fn is_stripped(c: char) -> bool {
     c.is_control()
         || matches!(c,

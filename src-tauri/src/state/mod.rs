@@ -200,6 +200,9 @@ pub struct Shared {
     pub shortcuts: Mutex<Vec<snorkle_content::KeyBinding>>,
     /// Makes archived chat ids unique within one millisecond.
     pub chat_seq: std::sync::atomic::AtomicU64,
+    /// Requests in Site Scripts' boxes that wait for the user's answer (in
+    /// memory only).
+    pub script_asks: crate::script_ai::ScriptAsks,
     /// In-app console (in memory only).
     pub console: Mutex<ConsoleLog>,
     /// Whether the console records (and pages get the console hook). On by

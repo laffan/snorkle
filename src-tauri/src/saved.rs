@@ -43,7 +43,10 @@ fn wait<T>(rx: mpsc::Receiver<T>, limit: Duration) -> Option<T> {
     rx.recv_timeout(limit).ok()
 }
 
-fn run_js(tab: TabId, body: String, max: usize, limit: Duration) -> Option<String> {
+/// Runs constant code in `tab`'s page (client world, main frame) and waits
+/// for the string it returns, at most `max` bytes (blocking: call it off the
+/// main thread).
+pub(crate) fn run_js(tab: TabId, body: String, max: usize, limit: Duration) -> Option<String> {
     let (tx, rx) = mpsc::channel();
     snorkle_content::dispatch_main(move || {
         let tx2 = tx.clone();
