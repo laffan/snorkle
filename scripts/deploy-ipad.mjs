@@ -6,6 +6,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
@@ -14,12 +15,13 @@ const help = `Usage: pnpm deploy:ipad [--device NAME_OR_UDID] [--ipa PATH] [--dr
 
 Build Snorkle and install it on a paired physical iPad over Wi-Fi.
 Run from the project root on macOS with Xcode and Node.js 24+.
+Builds ask you to confirm the default-browser entitlement, which needs Apple's approval.
 
   --device               Select by exact name, UDID or CoreDevice ID (default IPAD_DEVICE)
   --ipa                  Use an existing signed Snorkle IPA instead of building
   --dry-run              Check the signed app and device connection without installing
   --release              Build in release mode (default: debug, with Web Inspector)
-  --without-web-browser  Build without the default-browser entitlement
+  --without-web-browser  Build without the default-browser entitlement (no confirmation)
   --sync-icons           Use matching src-tauri/icons/ios PNGs during the build
   -h, --help             Show this help`;
 
@@ -55,10 +57,33 @@ function syncIcons(originals) {
   }
 }
 
-function build(options) {
+const projectID = () => JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).identifier;
+
+// Signing fails with this entitlement until Apple approves it for the bundle ID.
+async function confirmWebBrowser() {
+  console.log(`This build requests the default-browser entitlement (com.apple.developer.web-browser).
+Signing fails unless Apple has approved it for ${projectID()}.
+
+To build without it (Snorkle can't be the default browser, no Service Workers):
+  pnpm deploy:ipad --without-web-browser
+`);
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await new Promise(done => {
+    // Ctrl-C, Ctrl-D or a closed stdin counts as no.
+    prompt.once("close", () => done(""));
+    prompt.question("Build with the entitlement? [y/N] ", done);
+  });
+  prompt.close();
+  if (!/^y(es)?$/i.test(answer.trim())) {
+    throw new Error("\nCancelled before building. Add --without-web-browser to build without the entitlement.");
+  }
+}
+
+async function build(options) {
   if (!existsSync(join(apple, "project.yml"))) {
     throw new Error("Initialize iOS first with pnpm tauri ios init from the Snorkle project root.");
   }
+  if (!options["without-web-browser"]) await confirmWebBrowser();
   const before = artifacts();
   const originals = new Map();
   try {
@@ -127,7 +152,7 @@ function unpack(ipa, dir, udid) {
   const info = join(app, "Info.plist");
   const read = key => run("plutil", ["-extract", key, "raw", "-o", "-", info]).trim();
   const bundleID = read("CFBundleIdentifier");
-  const expectedID = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8")).identifier;
+  const expectedID = projectID();
   if (bundleID !== expectedID) throw new Error(`Expected ${expectedID} in the IPA, found ${bundleID}.`);
   run("sh", ["scripts/ios-check-app.sh", app], "inherit");
   const version = read("CFBundleVersion");
@@ -155,7 +180,7 @@ async function deploy(options, dir) {
     return JSON.parse(readFileSync(output, "utf8")).result;
   }
 
-  const ipa = options.ipa ?? build(options);
+  const ipa = options.ipa ?? await build(options);
   const { name, udid } = selectIPad(
     devicectl(["list", "devices"]).devices,
     options.device ?? process.env.IPAD_DEVICE,

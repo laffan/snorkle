@@ -123,8 +123,10 @@ pnpm tauri ios init
 ```
 
 Run `pnpm deploy:ipad` to build a debug IPA, install it, and confirm the build
-on the iPad. If your App ID lacks the default-browser entitlement, use
-`pnpm deploy:ipad --without-web-browser`. Add `--release` for a release build.
+on the iPad. It first asks you to confirm the default-browser entitlement, because
+signing fails until Apple approves it for the App ID. To build without it, and
+without the question, use `pnpm deploy:ipad --without-web-browser`. Add `--release`
+for a release build.
 
 Use `--device "iPad name"` or `IPAD_DEVICE` when several iPads are paired.
 Use `--ipa path/to/Snorkle.ipa` to reuse a signed export. Add `--dry-run` to

@@ -72,10 +72,10 @@ function fixture(t) {
         echo '{"result":{"installedApplications":[{"bundleID":"com.example.demo","installationURL":"new"}]}}' > "$output" ;;
       *) exit 1 ;;
     esac`);
-  function run(args = [], devices = [ipad], url = "new") {
+  function run(args = [], devices = [ipad], url = "new", input = "") {
     const apps = [{ bundleIdentifier: "com.example.demo", bundleVersion: "42", url }];
     return spawnSync(process.execPath, [script, ...args], {
-      cwd: root, encoding: "utf8", env: {
+      cwd: root, encoding: "utf8", input, env: {
         PATH: root, TMPDIR: root,
         DEVICES: JSON.stringify({ result: { devices } }),
         APPS: JSON.stringify({ result: { apps } }),
@@ -95,7 +95,7 @@ describe("iPad deployment CLI", { skip: process.platform === "win32" }, () => {
     const result = f.run(["--sync-icons"], [
       other({ productFamily: "iPhone" }), other({ fidelity: "simulated" }),
       other({}, { transportType: "wired" }), other({}, { pairingState: "unpaired" }), ipad,
-    ]);
+    ], "new", "y\n");
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Verified com.example.demo/);
     assert.match(f.read("extracted"), /New App\.ipa$/);
@@ -111,8 +111,25 @@ describe("iPad deployment CLI", { skip: process.platform === "win32" }, () => {
     const f = fixture(t);
     const result = f.run(["--release", "--without-web-browser", "--dry-run"]);
     assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /\[y\/N\]/);
     assert.equal(f.read("entitlements"), "--without-web-browser");
     assert.equal(f.read("build-args"), "tauri ios build --ci --target aarch64 --export-method debugging");
+  });
+
+  test("builds with the default-browser entitlement only after confirmation", t => {
+    const f = fixture(t);
+    for (const input of ["", "\n", "n\n", "yep\n"]) {
+      const result = f.run(["--sync-icons"], [ipad], "new", input);
+      assert.equal(result.status, 1, JSON.stringify(input));
+      assert.match(result.stdout, /com\.apple\.developer\.web-browser[^]*com\.example\.demo/);
+      assert.match(result.stdout, /pnpm deploy:ipad --without-web-browser[^]*\[y\/N\]/);
+      assert.match(result.stderr, /Cancelled before building/);
+      assert.equal(existsSync(f.path("entitlements")), false);
+      assert.equal(existsSync(f.path("build-args")), false);
+    }
+    const result = f.run(["--dry-run"], [ipad], "new", "YES\n");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.read("entitlements"), "");
   });
 
   test("requires an unambiguous iPad and respects an explicit selector", t => {
@@ -130,6 +147,7 @@ describe("iPad deployment CLI", { skip: process.platform === "win32" }, () => {
     const f = fixture(t);
     const result = f.run([...ipa, "--dry-run"]);
     assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /\[y\/N\]/);
     assert.match(f.read("extracted"), /App One\.ipa$/);
     assert.equal(existsSync(f.path("built-icon")), false);
     assert.equal(existsSync(f.path("installed")), false);
@@ -147,9 +165,9 @@ describe("iPad deployment CLI", { skip: process.platform === "win32" }, () => {
   test("never uses a stale export after a missing or failed build", t => {
     const f = fixture(t);
     f.tool("pnpm", "exit 0");
-    assert.match(f.run().stderr, /one new IPA/);
+    assert.match(f.run([], [ipad], "new", "y\n").stderr, /one new IPA/);
     f.tool("pnpm", "exit 1");
-    assert.match(f.run(["--sync-icons"]).stderr, /pnpm failed/);
+    assert.match(f.run(["--sync-icons"], [ipad], "new", "y\n").stderr, /pnpm failed/);
     assert.equal(f.read(catalog + "/icon.png"), "original");
     assert.equal(existsSync(f.path("installed")), false);
   });
