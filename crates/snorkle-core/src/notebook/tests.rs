@@ -51,15 +51,15 @@ fn page_code_is_constant() {
     assert_eq!(parse_drop("{\"t\":\"  A sentence.\\u202e \"}").as_deref(), Some("A sentence."));
     assert_eq!(parse_drop(r#"{"t":""}"#), None);
     assert_eq!(parse_drop("[]"), None);
-    // The quote button and ⌥ over the page's selection use the selection.
+    // The quote button and ⇧⌥ over the page's selection use the selection.
     assert!(w.contains("function quoteAt(x,y){var s=inSelection(x,y);return s?s.cloneRange():sentenceAt(x,y);}"));
     assert!(w.contains("return quoteAt(p[0],p[1]);") && !w.contains("return sentenceAt(p[0],p[1]);"));
     assert!(w.contains("selPress") && w.contains("noSelect(!!stage||!!drag)"));
-    // ⌥ with ⇧ selects by word as usual; holding ⌥ alone does not dim
+    // ⇧⌥ with an arrow selects by word as usual; holding ⇧⌥ does not dim
     // the page (only clip mode's cover is grey; a drag's stage shades).
-    assert!(w.contains("function optKey(e){return !!(e.altKey&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey);}"));
+    assert!(w.contains("function clipKeys(e){return !!(e.altKey&&e.shiftKey&&!e.metaKey&&!e.ctrlKey);}"));
     assert!(!w.contains("e.altKey&&!e.metaKey") && !w.contains("||e.altKey||"));
-    assert!(w.contains("if(e.key==='Shift'&&alt){setAlt(false);return;}"));
+    assert!(w.contains("if(alt&&!spent&&!stage&&!drag){spent=true;spentAt=null;sync();}"));
     assert!(w.contains("background:'transparent',cursor:'crosshair'"));
     assert!(w.contains("at(ov,'background',nb.clip?'rgba(128,128,128,.14)':'transparent')"));
     assert_eq!(
@@ -123,12 +123,12 @@ fn clip_links_and_box() {
     assert_eq!(back_js(12.6, f64::NAN, -4.0, 2e6), "window.__snorkleNb&&window.__snorkleNb.back(13,0,0,100000);");
     let w = watch_js();
     assert!(w.contains("nb.back=function(x,y,wd,ht){"));
-    // ⌥-click (2026-11-25): straight to a clip of the element, never a link
-    // or sentence pick to confirm; an ⌥ press the page was not told of
-    // still counts; the app can tell the page ⌥ is held; scrolling grows
+    // ⇧⌥-click (2026-11-25): straight to a clip of the element, never a link
+    // or sentence pick to confirm; a ⇧⌥ press the page was not told of
+    // still counts; the app can tell the page ⇧⌥ are held; scrolling grows
     // the outline; a picked element's own text and links are read back.
     assert!(!w.contains("k:'link'") && !w.contains("linkAt"));
-    assert!(w.contains("if(ok(e)&&optKey(e)&&!ov&&!nb.clip&&!stage&&!drag&&e.pointerType!=='touch'&&e.button===0)"));
+    assert!(w.contains("if(ok(e)&&clipKeys(e)&&!ov&&!nb.clip&&!stage&&!drag&&e.pointerType!=='touch'&&e.button===0)"));
     assert!(w.contains("nb.setAlt=function(v){if(!drag&&!selPress)setAlt(!!v);};"));
     assert!(w.contains("ov.addEventListener('wheel',wheel,{passive:false})"));
     assert!(w.contains("nb.pick={e:p.e,r:m.r}") && w.contains("createTreeWalker(root||document.body"));
@@ -207,7 +207,7 @@ fn notebook_is_rebuilt() {
     assert!(clean("[]").is_none() && clean("nope").is_none());
     assert_eq!(
         clean("{}").as_deref(),
-        Some(r#"{"links":[],"notes":[],"pan":{"x":0.0,"y":0.0,"z":1.0},"strokes":[],"version":1}"#)
+        Some(r#"{"columns":[],"links":[],"notes":[],"pan":{"x":0.0,"y":0.0,"z":1.0},"strokes":[],"version":1}"#)
     );
 }
 

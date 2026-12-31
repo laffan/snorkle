@@ -131,7 +131,9 @@ pub fn open_launcher(s: S<'_>, url: String, reset: Option<bool>) -> Result<u64, 
 
 #[tauri::command]
 pub fn list_history(s: S<'_>, limit: usize) -> Vec<Entry> {
-    let limit = limit.min(500);
+    // (2026-12-31: 2,000 for the start page's search; the history view asks
+    // for fewer.)
+    let limit = limit.min(2_000);
     s.store
         .as_ref()
         .map(|st| {

@@ -15,7 +15,7 @@
   --s-live: rgba(0, 0, 0, .10); --s-faint: rgba(0, 0, 0, .131);
   --g-wash: rgba(0, 0, 0, .063); --g-hover: rgba(0, 0, 0, .035);
   --ink-07: rgba(0, 0, 0, .07); --hover-ink: rgba(23, 23, 23, .7);
-  --card-edge: rgba(0, 0, 0, .08);
+  --card-edge: rgba(0, 0, 0, .08); --hair: rgba(0, 0, 0, .09);
   --shadow-field: 0 8px 24px rgba(0, 0, 0, .06); --shadow-list: 0 6px 20px rgba(0, 0, 0, .07);
   --bg: var(--frame); --bar: var(--ground); --side: var(--frame);
   --accent: var(--fg); --danger: var(--fg); --warn-bg: var(--ground);
@@ -37,7 +37,7 @@
     --s-live: rgba(255, 255, 255, .1243); --s-faint: rgba(255, 255, 255, .2649);
     --g-wash: rgba(255, 255, 255, .073); --g-hover: rgba(255, 255, 255, .045);
     --ink-07: rgba(255, 255, 255, .07); --hover-ink: rgba(237, 237, 237, .7);
-    --card-edge: rgba(255, 255, 255, .08);
+    --card-edge: rgba(255, 255, 255, .08); --hair: rgba(255, 255, 255, .1);
     --shadow-field: 0 8px 24px rgba(0, 0, 0, .3); --shadow-list: 0 6px 20px rgba(0, 0, 0, .3);
   }
 }
@@ -49,7 +49,7 @@
   --s-live: rgba(255, 255, 255, .1243); --s-faint: rgba(255, 255, 255, .2649);
   --g-wash: rgba(255, 255, 255, .073); --g-hover: rgba(255, 255, 255, .045);
   --ink-07: rgba(255, 255, 255, .07); --hover-ink: rgba(237, 237, 237, .7);
-  --card-edge: rgba(255, 255, 255, .08);
+  --card-edge: rgba(255, 255, 255, .08); --hair: rgba(255, 255, 255, .1);
   --shadow-field: 0 8px 24px rgba(0, 0, 0, .3); --shadow-list: 0 6px 20px rgba(0, 0, 0, .3);
 }
 /* Private browsing: unmistakably different chrome (always dark, darker
@@ -61,7 +61,7 @@ body.private {
   --s-live: rgba(255, 255, 255, .15); --s-faint: rgba(255, 255, 255, .28);
   --g-wash: rgba(255, 255, 255, .09); --g-hover: rgba(255, 255, 255, .055);
   --ink-07: rgba(255, 255, 255, .08); --hover-ink: rgba(245, 245, 245, .7);
-  --card-edge: rgba(255, 255, 255, .12);
+  --card-edge: rgba(255, 255, 255, .12); --hair: rgba(255, 255, 255, .13);
   --shadow-field: 0 8px 24px rgba(0, 0, 0, .4); --shadow-list: 0 6px 20px rgba(0, 0, 0, .4);
 }
 /* All site artwork, including bundled Google icons, desaturates as the
@@ -200,7 +200,7 @@ body.sb-flyout #edge-tab:hover::after { height: 7.2px; margin-top: -3.6px; backg
   #toolbar { opacity: .5; transition: opacity .15s; }
   body.sb-live:not(.narrow) #sidebar :is(#side-scroll, #history-view, #side-bottom),
   body:not(.narrow) #sidebar:has(:focus-visible, .popup:not([hidden])) :is(#side-scroll, #history-view, #side-bottom),
-  body:is(.dragging, .resizing):not(.narrow) #sidebar :is(#side-scroll, #history-view, #side-bottom),
+  body:is(.dragging, .resizing, .ctx-open):not(.narrow) #sidebar :is(#side-scroll, #history-view, #side-bottom),
   #toolbar:hover, #toolbar:focus-within, body.menu-open #toolbar { opacity: 1; }
   body.sb-live #sidebar #side-bottom, #sidebar:has(:focus-visible) #side-bottom, body.menu-open #sidebar #side-bottom { opacity: 1; }
   /* The address field's share and copy buttons: only while the URL bar
@@ -220,9 +220,13 @@ html.macos #titlebar { display: block; }
 html.macos body.sb-flyout #titlebar { display: none; }
 #side-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px 12px; }
 body.dragging #side-scroll { overflow-y: hidden; }
-/* Space between the pins, bookmarks and tabs (no rule under the
-   bookmarks since 2026-12-08, owner request). */
-.side-gap { height: 0; margin: 8px 4px; }
+/* Between the pins, the bookmarks and the tabs: space, and in its middle
+   a very faint hairline (owner request 2026-12-31; there had been none
+   under the bookmarks since 2026-12-08). Only between two sections that
+   have something in them: an empty one's rule would underline nothing. */
+.side-gap { height: 0; margin: 7px 6px; border-top: 1px solid var(--hair); }
+@media (min-resolution: 2dppx) { .side-gap { border-top-width: .5px; } }
+#pins:empty + .side-gap, #bookmarks:empty + .side-gap { border-top: 0; }
 /* The first row as far from the top as from the left (8 pt of the
    scroll area's padding, 2 of the grid's; 2026-11-24). */
 #pins { margin-top: 8px; }
@@ -362,8 +366,6 @@ body.dragging .row-actions { opacity: 0; pointer-events: none; }
   content: ""; position: absolute; left: 50%; bottom: 2px; width: 5px; height: 5px; margin-left: -2.5px;
   border-radius: 50%; box-shadow: 0 0 0 1.2px currentColor inset;
 }
-.vm-pop { left: auto; right: 10px; min-width: 220px; }
-.vm-title { font-size: 12px; color: var(--muted); padding: 6px 12px 4px; }
 /* Summary view: bullet points; one with a place in the page is a link
    that scrolls there (the last one followed is marked). Its text can be
    selected. */
@@ -417,6 +419,7 @@ body.resizing-split { cursor: col-resize; }
 body.resizing-split.split-rows { cursor: row-resize; }
 #right-resize::after { left: 4px; }
 body.resizing-right, body.resizing { cursor: col-resize; }
+body.resizing-notebook { cursor: row-resize; }
 
 .popup {
   position: absolute; left: 10px; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 3;
@@ -426,6 +429,41 @@ body.resizing-right, body.resizing { cursor: col-resize; }
 }
 .popup button { text-align: left; padding: 9px 12px; border-radius: 8px; display: flex; justify-content: space-between; gap: 16px; transition: background-color .14s ease-out; }
 @media (any-hover: hover) { .popup button:not(:disabled):hover { background: var(--g-hover); } }
-/* The item menu (right-click on a pin, bookmark or tab): no border (owner
-   request 2026-12-09). */
-.popup.pin-pop { border: 0; }
+/* The right-click menu (chrome/contextmenu.js, 2026-12-31), after the
+   system's: its own size at the pointer, a symbol before each verb, the
+   item in force filled with the accent on the Mac and with grey on the
+   iPad, what deletes in red. A faint line round it, as the system draws
+   (no shadow, 2026-11-23; over a page the shadow would be cut off). */
+.ctx-menu {
+  --ctx-h: 26px; --ctx-font: 13px; --ctx-hot: #0a6cff; --ctx-hot-ink: #fff; --ctx-bad: #d70015;
+  position: fixed; z-index: 60; min-width: 184px; max-width: min(320px, calc(100vw - 12px));
+  max-height: calc(100vh - 12px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 5px; border-radius: 12px; border: 1px solid var(--card-edge);
+  background: var(--ground); background-clip: padding-box; color: var(--fg); outline: none;
+  display: flex; flex-direction: column; -webkit-user-select: none; user-select: none;
+}
+@supports (color: AccentColor) { .ctx-menu { --ctx-hot: AccentColor; --ctx-hot-ink: AccentColorText; } }
+html.ipados .ctx-menu { --ctx-h: 34px; --ctx-font: 15px; --ctx-hot: var(--g-wash); --ctx-hot-ink: var(--fg); min-width: 220px; border-radius: 16px; }
+.ctx-menu.touch { --ctx-h: 44px !important; --ctx-font: 16px !important; min-width: 250px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ctx-menu { --ctx-bad: #ff6961; } }
+:root[data-theme="dark"] .ctx-menu, body.private .ctx-menu { --ctx-bad: #ff6961; }
+.ctx-item {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 auto; min-height: var(--ctx-h); padding: 0 10px 0 8px; border-radius: 7px;
+  font-size: var(--ctx-font); font-weight: 400; text-align: left; color: inherit; outline: none; cursor: default;
+}
+html.ipados .ctx-item { border-radius: 11px; }
+.ctx-icon { flex: 0 0 auto; width: 16px; height: 16px; display: inline-flex; opacity: .8; }
+.ctx-icon svg, .ctx-more svg { width: 100%; height: 100%; stroke-width: 1.8; }
+html.ipados .ctx-icon { width: 18px; height: 18px; }
+.ctx-check { flex: 0 0 auto; width: 12px; font-size: 12px; font-weight: 600; }
+.ctx-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ctx-more { flex: 0 0 auto; width: 12px; height: 12px; margin-right: -4px; opacity: .55; display: inline-flex; }
+.ctx-item.danger { color: var(--ctx-bad); }
+.ctx-item.hot { background: var(--ctx-hot); color: var(--ctx-hot-ink); }
+html.ipados .ctx-item.danger.hot { color: var(--ctx-bad); }
+.ctx-item.hot :is(.ctx-icon, .ctx-more) { opacity: 1; }
+.ctx-item.open:not(.hot) { background: var(--g-wash); }
+.ctx-item:active { filter: brightness(.94); }
+.ctx-sep { height: 1px; margin: 5px 10px; background: var(--line); flex: 0 0 auto; }
+/* What the menu is for, outlined while it is open. */
+.menu-target { box-shadow: 0 0 0 1.5px var(--muted) inset !important; }

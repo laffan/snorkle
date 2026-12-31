@@ -283,36 +283,30 @@ impl Drop for ContentHost {
 /// Gap between the panes of a split, where the chrome draws the divider.
 const SPLIT_GAP: f64 = 8.0;
 
-/// A page's appearance never follows the app's (the window's appearance,
-/// Settings → General → Appearance): without dark pages mode the view is
-/// Aqua over white; with it, Dark Aqua (`prefers-color-scheme`, the default
-/// canvas of pages that support a dark scheme) over black. (Until
-/// 2026-11-15 a view without the mode followed the window, and pages with
-/// no background of their own showed the dark window colour.)
+/// The colour past a page's edges. Its light or dark is always the
+/// system's (2026-12-31): the view has no appearance of its own, so
+/// `prefers-color-scheme`, form controls and scroll bars are what the
+/// system's setting makes them, whatever the browser's own colours
+/// (Settings → General → Appearance, set on the chrome's web view alone)
+/// and whether dark pages mode is on. The mode is a layer over the page
+/// (`viewmodes::DARK_CSS`), not a preference told to the site. (From
+/// 2026-11-15 until then a view was Aqua, or Dark Aqua in dark pages mode.)
 ///
-/// With night vision (2026-11-17) the colour past the page's edges is
-/// drawn as night vision draws white: pure red in sRGB, no green or blue
+/// Without a mode it is WebKit's own (the page's background). With dark
+/// pages it is black. With night vision (2026-11-17) it is drawn as night
+/// vision draws white: pure red in sRGB, no green or blue
 /// (`viewmodes::NIGHT_CSS` covers the page, not what the view draws past
-/// it). Black stays black.
-fn set_light(web: &WKWebView, night: bool) {
-    let color = if night {
-        NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 0.0, 0.0, 1.0)
+/// it); black stays black.
+fn set_canvas(web: &WKWebView, dark: bool, night: bool) {
+    let color = if dark {
+        Some(NSColor::blackColor())
+    } else if night {
+        Some(NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 0.0, 0.0, 1.0))
     } else {
-        NSColor::whiteColor()
+        None
     };
-    unsafe { web.setUnderPageBackgroundColor(Some(&color)) };
-    let a = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameAqua });
-    let _: () = unsafe { msg_send![web, setAppearance: a.as_deref()] };
-}
-
-fn set_dark(web: &WKWebView, dark: bool, night: bool) {
-    if !dark {
-        set_light(web, night);
-        return;
-    }
-    unsafe { web.setUnderPageBackgroundColor(Some(&NSColor::blackColor())) };
-    let a = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua });
-    let _: () = unsafe { msg_send![web, setAppearance: a.as_deref()] };
+    unsafe { web.setUnderPageBackgroundColor(color.as_deref()) };
+    let _: () = unsafe { msg_send![web, setAppearance: None::<&NSAppearance>] };
 }
 
 /// A rectangle from the chrome (window coordinates from the top left),

@@ -14,18 +14,23 @@ const pdfBar = (() => {
   const bar = el('div', 'pdf-bar');
   bar.id = 'pdf-bar';
   bar.hidden = true;
-  const icon = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  const icon = (d) => {
+    const svg = svgIcon(d);
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    return svg;
+  };
   const button = (label, svg) => {
     const b = el('button', 'icon');
     b.type = 'button';
     b.setAttribute('aria-label', label);
     b.title = label;
-    b.innerHTML = svg; // constant markup
+    b.appendChild(svg);
     bar.appendChild(b);
     return b;
   };
-  const down = button('Download PDF', icon('<path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17.5v1A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-1"/>'));
-  const share = button('Share PDF', icon('<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>'));
+  const down = button('Download PDF', icon('M12 3.5V15M7.5 10.5 12 15l4.5-4.5M5 17.5v1A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-1'));
+  const share = button('Share PDF', icon('M12 15V3.5M7.5 8 12 3.5 16.5 8M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16'));
   down.addEventListener('click', withTab((t) => {
     if (!t.pdf) return;
     T.core.invoke('download_page', { tab: t.id }).catch((err) => toast(String(err)));

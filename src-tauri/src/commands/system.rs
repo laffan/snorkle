@@ -41,9 +41,20 @@ pub fn set_pull_to_refresh(on: bool) {
 
 /// Gives the chrome's web view keyboard focus (after a shortcut, a page or
 /// nothing may have it), so the input the chrome focuses next gets typing.
+/// Answers once that is done, with whether the chrome has it (2026-12-31:
+/// before, it answered at once, and the chrome's field could be focused
+/// before its web view was).
 #[tauri::command]
-pub fn focus_chrome() {
-    snorkle_content::dispatch_main(|| with_host(|h| h.focus_chrome()));
+pub async fn focus_chrome() -> Result<bool, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    snorkle_content::dispatch_main(move || {
+        let mut got = false;
+        with_host(|h| got = h.focus_chrome());
+        let _ = tx.send(got);
+    });
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false))
+        .await
+        .map_err(|_| "Request failed.".to_string())
 }
 
 /// The pointer entered (`on`) or left the notebook: keyboard focus follows

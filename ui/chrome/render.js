@@ -333,16 +333,8 @@ function tabNode(t, pair) {
   acts.appendChild(close);
   node.appendChild(acts);
   node.addEventListener('pointerdown', (ev) => armDrag(ev, node, { kind: 'tab', id: t.id, private: t.private, paired: !!pair }));
-  // Right-click: the item menu (Copy URL, Edit…; groups, Remove, Send to),
-  // for every chosen tab when this is one of them.
-  node.addEventListener('contextmenu', (ev) => {
-    ev.preventDefault();
-    cancelPending();
-    const keys = menuTargets('tab', t.id);
-    openPinPop({ url: t.url ? t.url.full : '', id: t.id }, node, 'tab');
-    fillItemMore('tab', keys);
-    placePinPop(node);
-  });
+  // Right-click: its menu, for every chosen tab when this is one of them.
+  node.addEventListener('contextmenu', (ev) => tabMenu(ev, node, t));
   return node;
 }
 

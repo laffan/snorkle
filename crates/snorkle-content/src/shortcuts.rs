@@ -80,6 +80,21 @@ pub fn text_editing() -> bool {
     TEXT_EDITING.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether the start page's backdrop is on screen (`ChromeState::backdrop`):
+/// a page that fills a new tab behind the chrome's field.
+static BACKDROP_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A new tab's field is typed in, not the page behind it: when a view is
+/// hidden or destroyed and nothing has keyboard focus, the host gives it
+/// to the chrome rather than to that page (iPadOS, `refocus_soon`).
+pub fn set_backdrop_shown(on: bool) {
+    BACKDROP_SHOWN.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn backdrop_shown() -> bool {
+    BACKDROP_SHOWN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether a binding is left to text editing right now.
 pub fn yields_to_editing(binding: &KeyBinding) -> bool {
     is_arrow(&binding.key) && text_editing()

@@ -386,38 +386,38 @@ fn apply_mask(view: &UIView, holes: &[Hole], glide: Option<f64>) {
 /// Length of the chrome's sidebar slide (CSS `.25s ease-in-out`).
 const GLIDE_SECONDS: f64 = 0.25;
 
-/// A page's appearance never follows the app's (Settings → General →
-/// Appearance, the window's interface style): without dark pages mode the
-/// view is light with a white canvas; with it, it prefers dark
-/// (`prefers-color-scheme`, the default canvas of pages that support a
-/// dark scheme) over a black canvas, so sites with a dark theme use it.
-/// (Until 2026-11-15 a view without the mode followed the window, so with
-/// the app dark, pages declaring both schemes turned dark and pages with
-/// no background of their own were drawn on the system's black.)
+/// The canvas behind a page. Its light or dark is always the system's
+/// (2026-12-31): the view overrides nothing, so `prefers-color-scheme`,
+/// form controls and scroll bars are what the system's setting makes them,
+/// whatever the browser's own colours (Settings → General → Appearance,
+/// set on the chrome's web view alone) and whether dark pages mode is on.
+/// The mode is a layer over the page (`viewmodes::DARK_CSS`), not a
+/// preference told to the site. (From 2026-11-15 until then a view was
+/// forced light, or dark in dark pages mode.)
 ///
-/// With night vision (2026-11-17) the canvas is drawn as night vision
-/// draws white: pure red, no green or blue (`viewmodes::NIGHT_CSS` covers
-/// the page but not the view's own canvas, which shows before a page
-/// paints and past its edges when it is pulled). Black stays black.
-fn set_light(web: &WKWebView, night: bool) {
-    let color = if night { UIColor::colorWithRed_green_blue_alpha(1.0, 0.0, 0.0, 1.0) } else { UIColor::whiteColor() };
-    web.setOpaque(false);
-    web.setBackgroundColor(Some(&color));
-    unsafe { web.scrollView() }.setBackgroundColor(Some(&color));
-    web.setOverrideUserInterfaceStyle(UIUserInterfaceStyle::Light);
-}
-
-fn set_dark(web: &WKWebView, dark: bool, night: bool) {
-    if !dark {
-        set_light(web, night);
-        return;
-    }
-    // Set the native canvas before navigation can create its first document.
-    let color = UIColor::blackColor();
-    web.setOpaque(false);
-    web.setBackgroundColor(Some(&color));
-    unsafe { web.scrollView() }.setBackgroundColor(Some(&color));
-    web.setOverrideUserInterfaceStyle(UIUserInterfaceStyle::Dark);
+/// Without a mode the view stays opaque, so WebKit paints the canvas:
+/// white under a page with no background of its own, dark only where the
+/// page declares a dark `color-scheme` and the system is dark. (A
+/// transparent view showed such pages on the system's black, the reason
+/// they stopped following the window in 2026-11.)
+fn set_canvas(web: &WKWebView, dark: bool, night: bool) {
+    // Dark pages: black, set before navigation can create the view's first
+    // document, so nothing flashes white. Night vision (2026-11-17): what
+    // it draws white is pure red, no green or blue (`viewmodes::NIGHT_CSS`
+    // covers the page but not the view's own canvas, which shows before a
+    // page paints and past its edges when it is pulled); black stays black.
+    let color = if dark {
+        Some(UIColor::blackColor())
+    } else if night {
+        Some(UIColor::colorWithRed_green_blue_alpha(1.0, 0.0, 0.0, 1.0))
+    } else {
+        None
+    };
+    web.setOpaque(color.is_none());
+    web.setBackgroundColor(Some(&color.clone().unwrap_or_else(UIColor::systemBackgroundColor)));
+    // None: past its edges, the page's own background (WebKit's default).
+    unsafe { web.scrollView() }.setBackgroundColor(color.as_deref());
+    web.setOverrideUserInterfaceStyle(UIUserInterfaceStyle::Unspecified);
 }
 
 /// A popover source rectangle from the chrome (window coordinates), made

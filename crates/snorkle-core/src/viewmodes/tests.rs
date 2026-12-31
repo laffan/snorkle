@@ -7,14 +7,14 @@ fn defaults_and_exemptions() {
     let exempt: BTreeSet<Kind> = [Kind::Desaturate].into();
     let t = m.for_tab(&exempt);
     assert!(!t.desaturate && t.hide_media);
-    assert_eq!(injections(t).len(), 1);
+    assert_eq!(injections(t).len(), 2, "media, and whether the page is dark");
 }
 
 #[test]
 fn injections_per_mode() {
     let all = ViewModes { desaturate: true, hide_media: true, dark: false, night: false, dim: false };
     let inj = injections(all);
-    assert_eq!(inj.len(), 2);
+    assert_eq!(inj.len(), 3, "grayscale, media, whether the page is dark");
     assert!(inj[0].source.contains("grayscale(1)"));
     assert!(inj[1].source.contains("video,"));
     assert!(injections(ViewModes { desaturate: false, hide_media: false, dark: false, night: false, dim: false }).is_empty());
@@ -93,7 +93,7 @@ fn night_vision() {
 #[test]
 fn hidden_media_fades_in_and_is_revealed_under_overlays() {
     // Same filter functions in the same order, so the change animates.
-    let hidden = "filter:grayscale(1) contrast(0) brightness(1.57)";
+    let hidden = "filter:grayscale(1) contrast(0) brightness(var(--snorkle-box,1.57))";
     let shown = "filter:grayscale(1) contrast(1) brightness(1)";
     assert!(NO_MEDIA_CSS.contains(hidden) && NO_MEDIA_CSS.contains(shown));
     assert!(NO_MEDIA_CSS.contains("transition:filter"));
@@ -117,7 +117,7 @@ fn hidden_media_accounts_for_loading() {
     assert!(NO_MEDIA_CSS.contains(&format!("[{LOADING_ATTR}][{LOADING_ATTR}][{LOADING_ATTR}]")));
     assert!(
         NO_MEDIA_CSS.contains("@property --snorkle-pulse")
-            && NO_MEDIA_CSS.contains("brightness(var(--snorkle-pulse,1.57))")
+            && NO_MEDIA_CSS.contains("brightness(calc(var(--snorkle-pulse,1.57)*var(--snorkle-box,1.57)/1.57))")
     );
     let on = style_js("__snorkle_no_images", NO_MEDIA_CSS, true, true);
     assert!(on.contains("!e.complete") && on.contains("e.loading='eager'"));
@@ -133,10 +133,13 @@ fn hidden_media_accounts_for_loading() {
 }
 
 #[test]
-fn dark_mode_lets_sites_show_their_own_dark_theme() {
-    // The first check waits for the dark appearance to reach the page.
-    assert!(DARK_DETECT_JS.contains("function first(){if(!mq||mq.matches"));
-    assert!(DARK_DETECT_JS.contains("setTimeout(go,600)"), "bounded wait");
+fn dark_mode_is_a_layer_over_what_the_site_shows() {
+    // Nothing waits for, or sets, the preference the site is told.
+    assert!(!DARK_DETECT_JS.contains("setTimeout(go,600)"));
+    // A change of the system's setting hides the page until it is checked.
+    assert!(DARK_DETECT_JS.contains(
+        "function onScheme(){clearTimeout(timer);timer=0;document.documentElement.classList.remove('snorkle-dark-checked');soon();}"
+    ));
     // Theme changes made later are checked again.
     assert!(DARK_DETECT_JS.contains("mq.addEventListener('change',onScheme)"));
     assert!(DARK_DETECT_JS.contains("attributeFilter:['class','style','data-theme'"));

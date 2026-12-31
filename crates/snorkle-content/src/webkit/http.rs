@@ -158,7 +158,7 @@ pub fn discover_favicon(host: String, done: Box<dyn FnOnce(String) + Send>) {
 }
 
 /// The Notebook (2026-11-16): the start of a linked page the user sends to
-/// the notebook with ⌥-click, for its title. http(s) only, an ephemeral
+/// the notebook with ⇧⌥-click, for its title. http(s) only, an ephemeral
 /// session (no cookies, cache or credentials), 10 s, a 2xx HTML reply of
 /// at most 4 MB, of which the first 512 KB are handed back (the title is
 /// read in `snorkle_core::notebook::page_title`); nothing is rendered or

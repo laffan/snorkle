@@ -1,25 +1,38 @@
-// Browser chrome (see core.js): The Notebook docked with the right panels, fed from pages.
+// Browser chrome (see core.js): The Notebook in the sidebar or the whole window, fed from pages.
 'use strict';
 
 // ---- Notebook (owner request 2026-11-15) ------------------------------------
 //
-// ui/notebook/ draws it (zotero-helper's notepad); here it is docked with
-// the right panels and fed from pages: ⌥-click on text or an image shows
-// "Send to Notebook" above it, ⌥-drag clips a part of the page (C23), the
+// ui/notebook/ draws it (zotero-helper's notepad); here it is placed (in the
+// sidebar, under the tabs, or over the whole window) and fed from pages: ⇧⌥-click clips
+// what is under the pointer, ⇧⌥-drag a part of the page (C23), the
 // scissors turn clip mode on in the page, and the quote button dragged
 // onto a page links the sentence there. Nothing comes from private tabs.
 
+// `notebookWide`: over the whole window, by its own button.
+let notebookWide = false;
+function notebookFull() { return notebookOpen && (notebookWide || narrow); }
+// On screen: open, and not in a sidebar that is hidden.
+function notebookInView() { return notebookOpen && (notebookFull() || sidebarShown); }
+
 function applyNotebook() {
-  const shown = notebookShown();
   const nb = $('notebook');
+  const full = notebookFull();
   const was = !nb.hidden;
-  nb.hidden = !shown;
-  nb.classList.toggle('dock', shown && !narrow);
-  if (!shown) nb.classList.remove('split-lower');
+  if (full !== (nb.parentElement === document.body)) {
+    if (full) document.body.appendChild(nb);
+    else $('sidebar').insertBefore(nb, $('side-bottom'));
+  }
+  nb.hidden = !notebookOpen;
+  nb.classList.toggle('full', full);
+  $('notebook-resize').hidden = !notebookOpen || full;
+  document.body.classList.toggle('nb-docked', notebookOpen && !full);
   $('notebook-btn').setAttribute('aria-pressed', String(notebookOpen));
   $('notebook-btn').classList.toggle('on', notebookOpen);
-  if (notebook && shown && !was) requestAnimationFrame(() => notebook.shown());
-  if (notebook && !shown && was) notebook.hidden();
+  if (!notebook) return;
+  notebook.setFull(full);
+  if (notebookOpen && !was) requestAnimationFrame(() => { if (notebook) notebook.shown(); });
+  if (!notebookOpen && was) notebook.hidden();
 }
 
 // The notebook, its code loaded and created on first use (2026-11-23).
@@ -36,7 +49,8 @@ function ensureNotebook() {
       createNotebook();
       notebookPage = '';
       notebookTrack();
-      if (notebookShown()) requestAnimationFrame(() => notebook.shown());
+      notebook.setFull(notebookFull());
+      if (notebookOpen) requestAnimationFrame(() => { if (notebook) notebook.shown(); });
       return notebook;
     });
     notebookLoading.catch((e) => { notebookLoading = null; toast(String(e)); });
@@ -51,14 +65,81 @@ function setNotebook(open) {
   rememberNotebookOpen(open);
   if (open) ensureNotebook();
   if (open) {
-    if (scriptsOpen) setScripts(false);
-  } else if (notebook && notebook.clipping()) {
-    endClipMode();
+    if (!narrow && !sidebarShown) setSidebar(true);
+  } else {
+    notebookWide = false;
+    if (notebook && notebook.clipping()) endClipMode();
   }
   applyNotebook();
-  applyChat();
-  renderSummary();
   reportLayout();
+}
+
+// Over the whole window (its own button), or back in the sidebar. In
+// narrow windows it has no other place: leaving it there closes it.
+function setNotebookFull(on) {
+  if (!on && narrow) { setNotebook(false); return; }
+  notebookWide = on;
+  if (on && !notebookOpen) { setNotebook(true); return; }
+  if (on && clipTab !== null) endClipMode();
+  applyNotebook();
+  reportLayout();
+}
+
+// The division between the tabs and the notebook, dragged: the notebook's
+// share of the column (per mille, remembered), so it keeps its proportion
+// as the window changes. A double-click sets it back to half.
+const MIN_TABS = 110;
+const MIN_NOTEBOOK = 150;
+let nbShare = parseFloat(pref('notebookShare') || '') || 500;
+let nbDrag = null;
+function applyNotebookShare() {
+  $('sidebar').style.setProperty('--nb-h', (nbShare / 10).toFixed(1) + '%');
+}
+applyNotebookShare();
+$('notebook-resize').addEventListener('pointerdown', (ev) => {
+  if (ev.button > 0) return;
+  ev.preventDefault();
+  $('notebook-resize').setPointerCapture(ev.pointerId);
+  nbDrag = { y: ev.clientY, h: $('notebook').offsetHeight };
+  document.body.classList.add('resizing-notebook');
+});
+$('notebook-resize').addEventListener('pointermove', (ev) => {
+  if (!nbDrag) return;
+  const column = $('sidebar').clientHeight;
+  const room = $('notebook').getBoundingClientRect().bottom - $('sidebar').getBoundingClientRect().top - MIN_TABS;
+  const h = Math.max(MIN_NOTEBOOK, Math.min(room, nbDrag.h + nbDrag.y - ev.clientY));
+  nbShare = Math.round((h / Math.max(1, column)) * 1000);
+  applyNotebookShare();
+});
+const endNbDrag = () => {
+  if (!nbDrag) return;
+  nbDrag = null;
+  document.body.classList.remove('resizing-notebook');
+  setPref('notebookShare', String(nbShare));
+};
+$('notebook-resize').addEventListener('pointerup', endNbDrag);
+$('notebook-resize').addEventListener('pointercancel', endNbDrag);
+$('notebook-resize').addEventListener('dblclick', () => { nbShare = 500; applyNotebookShare(); setPref('notebookShare', '500'); });
+
+// Older items sorted into columns by the AI service chosen for the
+// Notebook (Settings → AI; notebook/sort.js says what is sent). By itself
+// at most once a day for each notebook, unless turned off in its menu.
+const sortDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function notebookSort(space) {
+  const key = 'nbSorted:' + (space || '');
+  return {
+    ready: () => !!useChoice('notebook'),
+    auto: () => pref('nbAutoSort') !== '0',
+    setAuto: (on) => setPref('nbAutoSort', on ? '1' : '0'),
+    due: () => pref('nbAutoSort') !== '0' && !!useChoice('notebook') && pref(key) !== sortDay(),
+    sorted: () => setPref(key, sortDay()),
+    setUp: () => setModal(true, 'ai'),
+    ask: (items, columns) => {
+      const use = useChoice('notebook');
+      if (!use) return Promise.reject(new Error('Add an AI service in Settings → AI to sort the notebook.'));
+      return T.core.invoke('sort_notebook', { provider: use.p, model: use.id, items, columns });
+    },
+  };
 }
 
 // The tab a capture is from (the focused pane), or null with a toast.
@@ -82,10 +163,12 @@ function textFragmentUrl(url, text) {
 // Opens a notebook link's page: the tab already showing it (the one shown,
 // if it does; moved to the quote, if there is one), or a new tab. Through
 // the navigation policy. A clip goes back to where it was taken in its
-// page (2026-11-25; see clipBackStep).
-function openTarget(target) {
+// page (2026-11-25; see clipBackStep). `here`: an empty tab to open it in
+// rather than a new one (the start page's search).
+function openTarget(target, here = null) {
   const url = target && target.url;
   if (!url || !/^https?:/i.test(url)) { toast('This note has no page to go to.'); return; }
+  if (notebookFull()) setNotebookFull(false);
   const page = url.split('#')[0];
   const at = target.kind === 'clip' && Array.isArray(target.at) && target.at.length === 4 ? target.at : null;
   const shows = (t) => !!t && !t.private && t.sheet_over === null && !!t.url && t.url.full.split('#')[0] === page;
@@ -93,17 +176,25 @@ function openTarget(target) {
   const open = shows(active) ? active : state && state.tabs.find(shows);
   const back = (tab, fresh) => ({ tab, page, at, fresh, loaded: false, busy: false, until: performance.now() + 30000 });
   if (open) {
-    invoke('activate_tab', { tab: open.id });
+    const switched = invoke('activate_tab', { tab: open.id });
+    if (here) leaveStart(here, switched);
     if (url !== open.url.full && url.includes('#')) invoke('navigate', { tab: open.id, input: url });
     if (at) { clipBack = back(open.id, !open.live); clipBackStep(); }
     return;
   }
-  T.core.invoke('new_tab', { private: false })
+  (here ? Promise.resolve(here.id) : T.core.invoke('new_tab', { private: false }))
     .then((id) => {
       if (at) clipBack = back(id, true);
       return invoke('navigate', { tab: id, input: url });
     })
     .catch((e) => toast(String(e)));
+}
+
+// An item with no page to go to, chosen in the start page's search: the
+// notebook, open, at that item.
+function showInNotebook(id) {
+  setNotebook(true);
+  ensureNotebook().then((nb) => requestAnimationFrame(() => nb.showItem(id)));
 }
 
 // Going back to a clip (2026-11-25): once its page is shown, loaded, in
@@ -131,6 +222,7 @@ function clipBackStep() {
 // tab; anything else is not opened.
 function openTypedLink(href) {
   const h = String(href || '').trim();
+  if (notebookFull()) setNotebookFull(false);
   if (/^https?:/i.test(h)) openTarget({ url: h });
   else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(h)) {
     T.core.invoke('new_tab', { private: false }).then((id) => invoke('navigate', { tab: id, input: h })).catch((e) => toast(String(e)));
@@ -158,7 +250,7 @@ function paneAt(x, y) {
 
 // The quote button dragged out of the notebook: the page under the
 // pointer marks the sentence it would link (and draws the line on from
-// its right edge); let go, that sentence is quoted.
+// its left edge); let go, that sentence is quoted.
 // One hover call at a time; a call still under way when the drag ends
 // is followed by one that takes its mark away (2026-11-16: a late
 // hover could leave a sentence marked after the drop).
@@ -194,9 +286,9 @@ function dragLink(phase, x, y, fromX, fromY) {
   if (phase === 'move') {
     linkDrag.tab = pane.tab;
     // The chrome's line is hidden under the page: the page draws it on
-    // from where it crosses the page's right edge, so the two meet.
-    const edge = pane.x + pane.w;
-    const cross = fromX > edge && x < edge ? fromY + (y - fromY) * (fromX - edge) / (fromX - x) : fromY;
+    // from where it crosses the page's left edge, so the two meet.
+    const edge = pane.x;
+    const cross = fromX < edge && x > edge ? fromY + (y - fromY) * (edge - fromX) / (x - fromX) : fromY;
     linkDrag.next = { tab: pane.tab, fx, fy, fromY: (cross - pane.y) / pane.h };
     sendLinkHover();
     return Promise.resolve(null);
@@ -255,7 +347,7 @@ function clipToNotebook(t, r) {
       if (clip.text) target.text = clip.text;
       ensureNotebook().then((nb) => {
         nb.addClip(clip.image, target);
-        if (!notebookShown()) toast('Clipped to the notebook.');
+        if (!notebookInView()) toast('Clipped to the notebook.');
         clipWords(clip, target);
       });
     })
@@ -266,11 +358,11 @@ function clipToNotebook(t, r) {
 function clipWords(clip, target) {
   if (!clip || !clip.words) return;
   T.core.invoke('notebook_clip_words', { words: clip.words })
-    .then((text) => { if (text) notebook.setClipText(target, text); })
+    .then((got) => { if (got && notebook) notebook.setClipText(target, got.text, got.words); })
     .catch(() => {});
 }
 
-// ⌥-click in a page goes straight to the notebook (owner request
+// ⇧⌥-click in a page goes straight to the notebook (owner request
 // 2026-11-25; until then a link, an image or text got a "Send to Notebook"
 // button first): the element clicked is clipped, with its text and links;
 // on selected text, the selection is quoted.
@@ -293,13 +385,13 @@ T.event.listen('notebook_pick', (e) => {
     if (!text) { toast('Nothing selected to send.'); return; }
     ensureNotebook().then((nb) => {
       nb.addQuote({ kind: 'quote', url: textFragmentUrl(t.url.full, text), title: t.title || '', text });
-      if (!notebookShown()) toast('Sent to the notebook.');
+      if (!notebookInView()) toast('Sent to the notebook.');
     });
   }).catch((err) => toast(String(err)));
 });
 
 // Dragged onto the notebook (2026-11-16): what a drag from a page holds
-// is taken from the page itself, as ⌥-click takes it (selected text read
+// is taken from the page itself, as ⇧⌥-click takes it (selected text read
 // with C20, an image clipped from the app's own picture of the page);
 // the drag's own data (HTML, image files) is never used. The page reports
 // where a drag began; its report stays good until the drag ends (and a
@@ -369,7 +461,7 @@ function droppedPicture(file) {
     .finally(() => clearTimeout(slow));
 }
 // A drag resting on the notebook's button opens it, to drop into.
-$('notebook-btn').addEventListener('dragenter', (e) => { e.preventDefault(); if (!notebookOpen) setNotebook(true); });
+$('notebook-btn').addEventListener('dragenter', (e) => { e.preventDefault(); if (!notebookInView()) setNotebook(true); });
 
 // The page shown changes: a stroke after it starts a new note, the
 // notebook may follow it, and clip mode ends in the page left.
@@ -385,7 +477,8 @@ function notebookTrack() {
   notebook.pageChanged(t && t.url && !t.private ? t.url.full : '');
 }
 
-$('notebook-btn').addEventListener('click', () => setNotebook(!notebookOpen));
+// Open but out of sight (the sidebar is hidden): it is shown, not closed.
+$('notebook-btn').addEventListener('click', () => setNotebook(!notebookInView()));
 
 // The number of items in the notebook shown (owner request 2026-12-08):
 // its chips (links, quotes, clips, typed notes), not its strokes; red

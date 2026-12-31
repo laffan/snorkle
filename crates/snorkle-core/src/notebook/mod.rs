@@ -1,27 +1,31 @@
 //! SECURITY-REVIEW: the Notebook (owner request 2026-11-15): one notebook,
-//! not tied to a page or a tab, in the right panel — the notepad of
+//! not tied to a page or a tab, in the sidebar (in the right panel until
+//! 2026-12-31) — the notepad of
 //! laffan/zotero-helper (ink, typed notes, quotes and clips), with
 //! captures from any page.
+//!
+//! The keys are ⇧⌥ held together (2026-12-31); until then ⌥ alone, which
+//! sites and the system use for other things.
 //!
 //! From the page (channel C23, posting to C19's client-world handler, so
 //! page scripts cannot call it): a constant watcher ([`watch_js`]) in the
 //! client world, main frame, every page, reports
-//! - ⌥-click on a selection: `{"nb":"text","r":[x,y,w,h],"vw":w}`; the
+//! - ⇧⌥-click on a selection: `{"nb":"text","r":[x,y,w,h],"vw":w}`; the
 //!   text is then read as the selection menu reads it (C20);
-//! - while ⌥ is held (2026-11-24), the element under the pointer is
+//! - while ⇧⌥ are held (2026-11-24), the element under the pointer is
 //!   outlined with the clip stage's dashed border: an image, video or
 //!   canvas, else a link, else the innermost element laid out as a block
 //!   (at least 16 × 12, no larger than the view; none if it is larger);
-//!   ⌥-click clips it at once (`{"nb":"clip", ...}` with its box, cut to
+//!   ⇧⌥-click clips it at once (`{"nb":"clip", ...}` with its box, cut to
 //!   what is in view), or sends the link (below). Text with no such element
 //!   under it still selects its sentence (`text`, as before); until
-//!   2026-11-24 ⌥-click on text always did, and an image gave
+//!   2026-11-24 ⇧⌥-click on text always did, and an image gave
 //!   `{"nb":"img", ...}` and a "Send to Notebook" button;
-//! - ⌥-drag, or a drag while the notebook's scissors are on (clip mode):
+//! - ⇧⌥-drag, or a drag while the notebook's scissors are on (clip mode):
 //!   `{"nb":"clip", ...}` with the box drawn;
 //! - Escape in clip mode: `{"nb":"end"}`; a press or a scroll after a
 //!   pick: `{"nb":"hide"}` (its "Send to Notebook" goes);
-//! - ⌥-click on a link (2026-11-16): `{"nb":"link","url":...,"r":...}`;
+//! - ⇧⌥-click on a link (2026-11-16): `{"nb":"link","url":...,"r":...}`;
 //!   the notebook fetches the start of that page (cookie-free) for its
 //!   title ([`page_title`]);
 //! - a drag beginning in the page (2026-11-16): `{"nb":"dtext", ...}` with
@@ -38,7 +42,7 @@
 //! where it would land (constant code taking two numbers, [`hover_js`])
 //! and reads the sentence there when let go ([`drop_js`], read back like
 //! C20: [`parse_drop`]). The page draws its part of the line (from where
-//! the chrome's crosses the page's right edge) and its dot as manual
+//! the chrome's crosses the page's left edge) and its dot as manual
 //! popovers, in the top layer, so the root filters of the view modes
 //! (black and white, dark) leave them red (2026-11-24).
 //!
@@ -55,15 +59,19 @@ use url::Url;
 use crate::selection::{SelectionRect, HANDLER_NAME};
 use crate::text::sanitize_page_text;
 
+mod entries;
 mod export;
 mod picture;
 mod region;
+mod words;
+pub use entries::{entries, Entry};
 pub use export::{add_page, export_html};
 use region::{clip_box, clip_links};
 pub use picture::{
     decode_dropped, document as picture_document, fit as picture_fit, sniff as sniff_picture, Picture, MAX_PICTURE_BYTES,
     MAX_PICTURE_PIXELS, PICTURE_MAX_HEIGHT, PICTURE_MAX_WIDTH,
 };
+pub use words::{stored_picture, Word, MAX_WORDS};
 pub use region::{back_js, parse_region, region_text_js, ClipLink, Region};
 
 /// Largest report accepted, in bytes (a link report carries its address).
@@ -94,11 +102,11 @@ pub const MAX_DROP_BYTES: usize = 32 * 1024;
 /// What the watcher reports.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Report {
-    /// ⌥-click on text: the selection (made or found) is here.
+    /// ⇧⌥-click on text: the selection (made or found) is here.
     Text(SelectionRect),
-    /// ⌥-click on an image: its box in view.
+    /// ⇧⌥-click on an image: its box in view.
     Image(SelectionRect),
-    /// ⌥-drag, or a drag in clip mode: the box drawn.
+    /// ⇧⌥-drag, or a drag in clip mode: the box drawn.
     Clip(SelectionRect),
     /// Clip mode was left from the page (Escape).
     End,
@@ -112,35 +120,37 @@ pub enum Report {
     DragImage(SelectionRect),
     /// A drag that began in the page ended (dropped anywhere, or not).
     DragEnd,
-    /// ⌥-click on a link (2026-11-16): its address (http(s), checked) and
+    /// ⇧⌥-click on a link (2026-11-16): its address (http(s), checked) and
     /// its box. The notebook titles it with the linked page's own title
     /// ([`page_title`]).
     Link(String, SelectionRect),
 }
 
-/// Watches for ⌥-click, ⌥-drag and clip mode (see the module docs).
+/// Watches for ⇧⌥-click, ⇧⌥-drag and clip mode (see the module docs).
 /// Constant code, main frame, document end. `window.__snorkleNb` (client
 /// world only) also holds the functions [`clip_mode_js`], [`hover_js`],
 /// [`drop_js`], [`LEAVE_JS`], [`region_text_js`] and [`back_js`] call.
 ///
-/// While ⌥ is held over the page (seen on key events and on the modifier
+/// While ⇧⌥ are held over the page (seen on key events and on the modifier
 /// state of pointer moves), and in clip mode, a cover lies over the page:
 /// a crosshair, and every press goes to it, so nothing on the page is
-/// selected or followed. ⌥ with ⇧ (or ⌘, ⌃) is not the notebook's, so ⌥⇧
-/// keys select word by word as usual (owner request 2026-11-16). The cover
-/// is clear while ⌥ is only held (2026-11-16): the page dims once a drag
+/// selected or followed. ⇧⌥ with ⌘ or ⌃ is not the notebook's, and any
+/// other key pressed while they are held takes the cover away until they
+/// are let go, so ⇧⌥ with the arrows selects word by word as usual. The cover
+/// is clear while ⇧⌥ are only held (2026-11-16): the page dims once a drag
 /// begins (the stage's shade around its box); in clip mode the cover also
-/// fades the page slightly. While ⌥ is held the element under the pointer
-/// is outlined, and ⌥-click clips it (see the module docs; 2026-11-24).
+/// fades the page slightly. While ⇧⌥ are held the element under the pointer
+/// is outlined, and ⇧⌥-click clips it (see the module docs; 2026-11-24).
 /// A drag on the cover draws a box; let go, the
 /// box stays as a stage (zotero-helper's clip mode): its corners size it,
 /// a press inside moves it, a press outside draws another, and Clip (or
-/// ↩) clips it, × (or Escape) drops it. A click without a drag is ⌥-click.
+/// ↩) clips it, × (or Escape) drops it. A click without a drag is ⇧⌥-click.
 /// While a stage is up or being drawn, nothing on the page can be
 /// selected (resizing it over text selected the text in WebKit).
 /// Over the page's selection the cover lets presses through (owner request
-/// 2026-11-16): an ⌥-drag there drags the selection (into the notebook),
-/// and an ⌥-click sends it, kept as it was.
+/// 2026-11-16): a ⇧⌥-press there sends the selection, kept as it was, when
+/// it is let go, wherever that is (WebKit starts no drag with ⇧ down; a
+/// plain drag of the selection to the notebook works as before).
 /// The quote button over the selection marks and takes all of it, not the
 /// sentence under it.
 /// Every handler takes only real input (`isTrusted`), so a page cannot
@@ -153,7 +163,7 @@ const WATCH_JS: &str = r#"(function(){var w=window.webkit,h=w&&w.messageHandlers
 if(!h||window.__snorkleNb)return;var nb=window.__snorkleNb={clip:false},Z='2147483647';
 var css=document.createElement('style');css.textContent='::highlight(snorkle-nb){background-color:rgba(255,95,87,.3)}';(document.head||document.documentElement).appendChild(css);
 function ok(e){return !!(e&&e.isTrusted);}
-function optKey(e){return !!(e.altKey&&!e.shiftKey&&!e.metaKey&&!e.ctrlKey);}
+function clipKeys(e){return !!(e.altKey&&e.shiftKey&&!e.metaKey&&!e.ctrlKey);}
 function vp(){var v=window.visualViewport;return [v?v.offsetLeft:0,v?v.offsetTop:0,Math.round(v?v.width:innerWidth),Math.round(v?v.height:innerHeight)];}
 function report(o){h.postMessage(JSON.stringify(o));}
 function rectOf(kind,r){var o=vp(),x0=Math.max(0,r.left-o[0]),y0=Math.max(0,r.top-o[1]),x1=Math.min(o[2],r.right-o[0]),y1=Math.min(o[3],r.bottom-o[1]);
@@ -236,34 +246,34 @@ function down(e){if(!ok(e)||(e.pointerType==='mouse'&&e.button!==0))return;e.pre
 drag={id:e.pointerId,kind:'new',x:e.clientX,y:e.clientY,moved:false,alt:alt&&!nb.clip,b0:null};try{ov.setPointerCapture(e.pointerId);}catch(x){}sync();}
 document.addEventListener('pointermove',function(e){if(!ok(e))return;lastX=e.clientX;lastY=e.clientY;
 if(spentAt&&Math.abs(e.clientX-spentAt[0])+Math.abs(e.clientY-spentAt[1])>8){spentAt=null;spent=false;}
-if(e.pointerType!=='touch'&&!drag&&!selPress){var a=optKey(e);if(a!==alt)setAlt(a);else if(alt)sync();}
+if(e.pointerType!=='touch'&&!drag&&!selPress){var a=clipKeys(e);if(a!==alt)setAlt(a);else if(alt)sync();}
 if(!drag||e.pointerId!==drag.id)return;e.preventDefault();var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
 if(drag.kind==='new'){if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<6)return;drag.moved=true;show(norm([drag.x,drag.y,e.clientX,e.clientY]));return;}
 var b=drag.b0.slice();if(drag.kind==='move')b=[b[0]+dx,b[1]+dy,b[2]+dx,b[3]+dy];
 else{if(drag.kind.indexOf('w')>=0)b[0]+=dx;if(drag.kind.indexOf('e')>=0)b[2]+=dx;if(drag.kind.indexOf('n')>=0)b[1]+=dy;if(drag.kind.indexOf('s')>=0)b[3]+=dy;b=norm(b);}
 drag.moved=true;stage.b=b;place();},true);
 function up(e){if(ok(e)&&selPress&&e.pointerId===selPress.id){var sp=selPress;selPress=null;
-if(e.type==='pointerup'&&!sp.dragged&&Math.abs(e.clientX-sp.x)+Math.abs(e.clientY-sp.y)<6){swallow=Date.now();
+if(e.type==='pointerup'&&!sp.dragged){swallow=Date.now();
 setTimeout(function(){var s=window.getSelection();s.removeAllRanges();s.addRange(sp.r);post('text',sp.r.getBoundingClientRect());},0);}sync();return;}
 if(!ok(e)||!drag||e.pointerId!==drag.id)return;var d=drag;drag=null;e.preventDefault();e.stopPropagation();swallow=Date.now();
 if(d.kind==='new'){var b=stage&&stage.b;if(e.type!=='pointerup'||!d.moved){if(d.moved||!b||!stage.bar)cancel(false);else sync();if(e.type==='pointerup'&&!d.moved&&d.alt)optionClick(e.clientX,e.clientY);sync();return;}
 if(b&&b[2]-b[0]>=MIN&&b[3]-b[1]>=MIN)bar();else cancel(false);}
 sync();}
 document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);
-document.addEventListener('pointerdown',function(e){if(ok(e)&&optKey(e)&&!ov&&!nb.clip&&!stage&&!drag&&e.pointerType!=='touch'&&e.button===0){
+document.addEventListener('pointerdown',function(e){if(ok(e)&&clipKeys(e)&&!ov&&!nb.clip&&!stage&&!drag&&e.pointerType!=='touch'&&e.button===0){
 lastX=e.clientX;lastY=e.clientY;alt=true;spent=false;sync();if(ov&&!pass){down(e);return;}}
-if(ok(e)&&pass&&optKey(e)&&!nb.clip&&!stage){var s=window.getSelection();
+if(ok(e)&&pass&&clipKeys(e)&&!nb.clip&&!stage){var s=window.getSelection();
 selPress=s&&s.rangeCount?{id:e.pointerId,x:e.clientX,y:e.clientY,r:s.getRangeAt(0).cloneRange(),dragged:false}:null;return;}
-if(!ok(e)||optKey(e)||nb.clip)return;var t=e.target;if(ov&&(t===ov||(stage&&(t===stage.box||(stage.bar&&stage.bar.contains(t))))))return;unpick();},true);
+if(!ok(e)||clipKeys(e)||nb.clip)return;var t=e.target;if(ov&&(t===ov||(stage&&(t===stage.box||(stage.bar&&stage.bar.contains(t))))))return;unpick();},true);
 window.addEventListener('scroll',function(){unpick();if(alt)outline();},{passive:true,capture:true});
 ['click','mousedown','mouseup','dblclick','auxclick','contextmenu'].forEach(function(t){document.addEventListener(t,function(e){if(!ok(e))return;
-var own=swallow&&Date.now()-swallow<400;if(t==='mousedown'&&selPress){e.stopPropagation();return;}
+var own=swallow&&Date.now()-swallow<400;if(t==='mousedown'&&selPress){e.preventDefault();e.stopPropagation();return;}
 if(t==='click'&&stage&&stage.bar&&stage.bar.contains(e.target)){e.preventDefault();return;}
-if((optKey(e)&&t!=='contextmenu')||ours(e.target)||own){e.preventDefault();e.stopPropagation();if(t==='click')swallow=0;}},true);});
+if((clipKeys(e)&&t!=='contextmenu')||ours(e.target)||own){e.preventDefault();e.stopPropagation();if(t==='click')swallow=0;}},true);});
 document.addEventListener('selectstart',function(e){if(ov||drag||stage)e.preventDefault();},true);
-document.addEventListener('keydown',function(e){if(!ok(e))return;if(e.key==='Alt'){if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey)setAlt(true);return;}if(e.key==='Shift'&&alt){setAlt(false);return;}
+document.addEventListener('keydown',function(e){if(!ok(e))return;if(/^(Alt|Shift|Meta|Control)$/.test(e.key)){setAlt(clipKeys(e));return;}if(alt&&!spent&&!stage&&!drag){spent=true;spentAt=null;sync();}
 if(stage&&stage.bar&&e.key==='Enter'){e.preventDefault();e.stopPropagation();confirm();}else if((stage||nb.clip)&&e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel(true);}},true);
-document.addEventListener('keyup',function(e){if(!ok(e))return;if(e.key==='Alt')setAlt(false);else if(e.key==='Shift'&&optKey(e))setAlt(true);},true);
+document.addEventListener('keyup',function(e){if(!ok(e))return;if(/^(Alt|Shift|Meta|Control)$/.test(e.key))setAlt(clipKeys(e));},true);
 window.addEventListener('blur',function(){setAlt(false);});
 nb.setClip=function(on){nb.clip=!!on;if(!on){clearStage();drag=null;}sync();};
 nb.setAlt=function(v){if(!drag&&!selPress)setAlt(!!v);};
@@ -305,14 +315,14 @@ nb.hover=function(fx,fy,fy0){if(Date.now()-doneAt<300)return;var p=point(fx,fy),
 if(!dot)dot=hov({width:'10px',height:'10px','border-radius':'5px',background:'#ff5f57'});
 at(dot,'left',(p[0]-5)+'px');at(dot,'top',(p[1]-5)+'px');
 if(!line)line=hov({height:'0',background:'transparent','border-top':'2px dashed #ff5f57','transform-origin':'0 0'});
-var x0=o[0]+o[2],y0=o[1]+fy0*o[3],dx=p[0]-x0,dy=p[1]-y0;at(line,'left',x0+'px');at(line,'top',y0+'px');at(line,'width',Math.hypot(dx,dy)+'px');at(line,'transform','rotate('+Math.atan2(dy,dx)+'rad)');
+var x0=o[0],y0=o[1]+fy0*o[3],dx=p[0]-x0,dy=p[1]-y0;at(line,'left',x0+'px');at(line,'top',y0+'px');at(line,'width',Math.hypot(dx,dy)+'px');at(line,'transform','rotate('+Math.atan2(dy,dx)+'rad)');
 var r=under(function(){return quoteAt(p[0],p[1]);});
 if(window.CSS&&CSS.highlights&&window.Highlight){if(!mark){mark=new Highlight();CSS.highlights.set('snorkle-nb',mark);}mark.clear();if(r)mark.add(r);}};
 nb.drop=function(fx,fy){var p=point(fx,fy),r=under(function(){return quoteAt(p[0],p[1]);});clearHover();return JSON.stringify({t:r?String(r).slice(0,4000):''});};
 nb.leave=clearHover;
 window.addEventListener('pagehide',function(){nb.setClip(false);clearHover();setAlt(false);});})();"#;
 
-/// ⌥ alone held or let go, as the app sees it (macOS; 2026-11-25): the page
+/// ⇧⌥ held or let go, as the app sees it (macOS; 2026-11-25): the page
 /// shows or takes away its cover and outline (the watcher's `setAlt`) without
 /// waiting for its own key events, which need keyboard focus.
 pub fn alt_js(down: bool) -> String {
@@ -334,7 +344,8 @@ fn frac(v: f64) -> f64 {
 }
 
 /// The quote button dragged over a page: where it would land (fractions
-/// of the view) and the height it left the page's right edge at.
+/// of the view) and the height it left the page's left edge at (the
+/// notebook is left of the page since 2026-12-31).
 pub fn hover_js(fx: f64, fy: f64, from_y: f64) -> String {
     format!("window.__snorkleNb&&window.__snorkleNb.hover({:.5},{:.5},{:.5});", frac(fx), frac(fy), frac(from_y))
 }
@@ -606,6 +617,10 @@ fn link(v: &Value) -> Option<Value> {
         if let Some(b) = clip_box(t.get("at")) {
             target.insert("at".into(), serde_json::json!(b));
         }
+        // Where the words are in its picture (2026-12-31), for search.
+        if let Some(w) = words::clip_words(t.get("words")) {
+            target.insert("words".into(), serde_json::to_value(w).ok()?);
+        }
         // Its headline (2026-12-09), for the list.
         let h = region::headline(t.get("headline").and_then(Value::as_str).unwrap_or(""));
         if !h.is_empty() {
@@ -655,7 +670,10 @@ pub fn clean(json: &str) -> Option<String> {
         // chrome's own limits (notebook/zoom.js, MIN_ZOOM..MAX_ZOOM).
         "z": pan.and_then(|p| num(p.get("z"), 1e3)).filter(|z| *z > 0.0).map_or(1.0, |z| z.clamp(MIN_ZOOM, MAX_ZOOM)),
     });
-    let out = serde_json::json!({ "version": 1, "strokes": strokes, "notes": notes, "links": links, "pan": pan });
+    let columns = words::columns(o.get("columns"));
+    let out = serde_json::json!({
+        "version": 1, "strokes": strokes, "notes": notes, "links": links, "columns": columns, "pan": pan
+    });
     let text = serde_json::to_string(&out).ok()?;
     (text.len() <= MAX_NOTEBOOK_BYTES).then_some(text)
 }

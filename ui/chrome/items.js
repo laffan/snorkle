@@ -64,7 +64,7 @@ function prefabIcon(url) {
 }
 
 function loadPins() {
-  return T.core.invoke('list_pins').then((items) => { pins = items; renderPins(); }).catch(() => {});
+  return T.core.invoke('list_pins').then((items) => { pins = items; paletteChanged(); renderPins(); }).catch(() => {});
 }
 
 // Letter tile shown until (or instead of) a favicon: one faint grey for
@@ -111,28 +111,22 @@ function renderPins() {
     } else {
       open.appendChild(letterTile(p.display));
     }
-    open.addEventListener('click', (ev) => {
-      if (suppressClick) return;
-      if (ev.metaKey) { openPinPop(p, node); return; } // ⌘-click: the pin menu
-      openLink(p.url);
-    });
-    node.addEventListener('contextmenu', (ev) => {
-      ev.preventDefault();
-      cancelPending();
-      openPinPop(p, node);
-      fillItemMore('pin', [p.url]);
-      placePinPop(node);
-    });
-    const rm = el('button', 'unpin', '\u00D7');
-    rm.setAttribute('aria-label', 'Unpin');
     // Asked first (owner request 2026-11-24), beside the pin; its tab stays
     // open as an ordinary tab.
-    rm.addEventListener('click', (ev) => {
-      ev.stopPropagation();
+    const unpin = () => {
       const name = p.title || p.display.registrable;
       const anchor = () => [...document.querySelectorAll('#pins .pin')].find((n) => n.dataset.url === p.url);
       askConfirm(`Unpin “${name}”?`, 'Unpin', null, () => invoke('unpin', { url: p.url, bookmarkIndex: null }).then(loadPins), null, { anchor });
+    };
+    open.addEventListener('click', (ev) => {
+      if (suppressClick) return;
+      if (ev.metaKey) { pinMenu(ev, node, p, unpin); return; } // ⌘-click: the pin menu
+      openLink(p.url);
     });
+    node.addEventListener('contextmenu', (ev) => pinMenu(ev, node, p, unpin));
+    const rm = el('button', 'unpin', '\u00D7');
+    rm.setAttribute('aria-label', 'Unpin');
+    rm.addEventListener('click', (ev) => { ev.stopPropagation(); unpin(); });
     node.append(open, rm);
     node.addEventListener('pointerdown', (ev) => armDrag(ev, node, { kind: 'pin', url: p.url, index }));
     grid.appendChild(node);
@@ -142,61 +136,7 @@ function renderPins() {
   if (typeof markFocusBlocked === 'function') markFocusBlocked();
 }
 
-// Item menu (right-click or ⌘-click on a pin or bookmark, right-click on
-// a tab): Copy URL and Edit… for all three; Return to Original URL for
-// pins and bookmarks; Return to Bookmark for pins. Placed under the item,
-// inside the sidebar.
-let pinMenu = null; // the pin, bookmark or tab, plus { kind: 'pin' | 'bookmark' | 'tab' }
-function openPinPop(p, node, kind = 'pin') {
-  closeMenu();
-  pinMenu = { ...p, kind };
-  const pop = $('pin-pop');
-  const side = $('sidebar').getBoundingClientRect();
-  pop.style.top = Math.round(node.getBoundingClientRect().bottom - side.top + 6) + 'px';
-  for (const e of pop.querySelectorAll('.pin-only')) e.hidden = kind !== 'pin';
-  for (const e of pop.querySelectorAll('.item-only')) e.hidden = kind === 'tab';
-  $('item-copy').hidden = kind === 'tab' && !p.url;
-  $('item-edit').hidden = false;
-  $('item-more').replaceChildren();
-  delete pop.dataset.space;
-  pop.hidden = false;
-  syncMenuOpen();
-}
-function closePinPop() {
-  if ($('pin-pop').hidden) return;
-  $('pin-pop').hidden = true;
-  pinMenu = null;
-  syncMenuOpen();
-}
-// Copy URL: the page the tab shows; for a pin or bookmark, the page its
-// tab shows now, or its saved address if it has no tab yet.
-function itemPageUrl(p) {
-  if (p.kind === 'tab') return p.url;
-  const t = state && state.tabs.find((x) => x.launcher === p.url && x.sheet_over === null);
-  return (t && t.url && t.url.full) || p.url;
-}
-$('item-copy').addEventListener('click', () => {
-  const p = pinMenu;
-  closePinPop();
-  if (!p || !p.url) return;
-  copyText(itemPageUrl(p), 'Address copied.');
-});
-// Back to the address the item was saved with, in its own tab.
-$('item-original').addEventListener('click', () => {
-  const p = pinMenu;
-  closePinPop();
-  if (p) openLink(p.url, true);
-});
-$('item-edit').addEventListener('click', () => {
-  const p = pinMenu;
-  closePinPop();
-  if (p) openEdit(p);
-});
-$('pin-to-bookmark').addEventListener('click', () => {
-  const p = pinMenu;
-  closePinPop();
-  if (p) invoke('unpin', { url: p.url, bookmarkIndex: 0 }).then(() => Promise.all([loadPins(), loadBookmarks()]));
-});
+// (The menus of pins, bookmarks and tabs: contextmenu.js.)
 
 // ---- Edit (owner request 2026-11-09) -----------------------------------
 //
@@ -310,7 +250,7 @@ $('edit-form').addEventListener('submit', async (ev) => {
 let bookmarkGroups = [];
 function loadBookmarks() {
   return Promise.all([T.core.invoke('list_bookmarks'), T.core.invoke('list_bookmark_groups')])
-    .then(([items, groups]) => { bookmarks = items; bookmarkGroups = groups; renderBookmarks(); })
+    .then(([items, groups]) => { bookmarks = items; bookmarkGroups = groups; paletteChanged(); renderBookmarks(); })
     .catch(() => {});
 }
 
@@ -343,14 +283,7 @@ function renderBookmarks() {
       if (chooseClick(ev, node)) return;
       openLink(b.url);
     });
-    node.addEventListener('contextmenu', (ev) => {
-      ev.preventDefault();
-      cancelPending();
-      const keys = menuTargets('bookmark', b.url);
-      openPinPop(b, node, 'bookmark');
-      fillItemMore('bookmark', keys);
-      placePinPop(node);
-    });
+    node.addEventListener('contextmenu', (ev) => bookmarkMenu(ev, node, b));
     const rm = el('button', 'close', '×');
     rm.setAttribute('aria-label', 'Remove bookmark');
     rm.addEventListener('click', (ev) => {

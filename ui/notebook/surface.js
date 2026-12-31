@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { SVG_NS, capture, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadClipboard, createPadSearch, createTextNotes, clampZoom, dropEmpty, el, newId, panAbout, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches, watchTrackpadZoom } = NB;
+  const { COLUMN_HEAD, COLUMN_W, EDGE, SVG_NS, capture, columnAt, columnHeads, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadClipboard, createPadSearch, createPadView, createSorter, createTextNotes, clampZoom, dropEmpty, el, newId, panAbout, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches, watchTrackpadZoom } = NB;
 
   // ---- the canvas (surface.ts) ------------------------------------------------------------
 
@@ -15,7 +15,6 @@
   const STALE_MS = 1500;
   const ERASE_PX = 10;
   const ERASER_BUTTON = 32;
-  const GLIDE_MS = 350;
   const GRID_PX = 20; // notebook.css, .notepad-canvas background-size
 
   function createSurface(host, env) {
@@ -33,6 +32,7 @@
     const noteLabels = createNoteLabels(env.pad);
     const history = [];
     let current = null;
+    let g = null; // the press under way
     let tool = 'pen';
     let color = '';
     let pan = { x: env.pad().pan.x, y: env.pad().pan.y };
@@ -58,26 +58,53 @@
     };
     const applyPan = () => { if (!panFrame) panFrame = requestAnimationFrame(showPan); };
 
-    // A glide of the pan (to a search's match, to a new item, to an item
-    // chosen in the list).
-    let glide = 0;
-    function stopGlide() { cancelAnimationFrame(glide); glide = 0; }
+    // What of the pad is in view, docked or in the full window, and how it
+    // moves: notebook/view.js.
+    const boxOf = (l) => {
+      const [w, h] = linkChips.sizes([[l, chips.get(l.id)]]).get(l.id) || [120, 40];
+      return [l.x, l.y, l.x + w, l.y + h];
+    };
+    const chipSizes = () => linkChips.sizes(env.pad().links.map((l) => [l, chips.get(l.id)]));
+    const view = createPadView({
+      host,
+      pad: env.pad,
+      boxes: () => {
+        const size = chipSizes();
+        // A chip keeps a margin at its right; ink may run to the edge.
+        return [
+          ...env.pad().links.map((l) => { const [w, h] = size.get(l.id) || [120, 40]; return [l.x, l.y, l.x + w + EDGE, l.y + h]; }),
+          ...env.pad().strokes.map(strokeBox),
+        ];
+      },
+      get: () => ({ pan, zoom }),
+      put: (p, z) => {
+        const scaled = z !== zoom;
+        pan = p;
+        zoom = z;
+        applyPan();
+        if (scaled && env.zoomChanged) env.zoomChanged(zoom);
+      },
+      keep: () => { savePan(); env.changed(); },
+      seen: () => seen,
+      moved: () => { if (env.partsChanged) env.partsChanged(); },
+    });
+    // Not under a press (its place on the pad would shift): once it ends.
+    let viewLate = false;
+    watchers.add((what) => {
+      if (what !== 'content') return;
+      viewLate = !!g;
+      if (!g) view.changed();
+    });
 
-    // The pan eased to `to` (350 ms; a press stops it), then kept.
-    function glideTo(to) {
-      const from = { ...pan };
-      const t0 = performance.now();
-      stopGlide();
-      const stepGlide = (t) => {
-        const k = Math.min(1, (t - t0) / GLIDE_MS);
-        const e = 1 - Math.pow(1 - k, 3);
-        pan = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
-        showPan();
-        if (k < 1) glide = requestAnimationFrame(stepGlide);
-        else { glide = 0; savePan(); env.changed(); }
-      };
-      glide = requestAnimationFrame(stepGlide);
-    }
+    // Older items into columns: notebook/sort.js.
+    const sorter = createSorter({
+      pad: env.pad,
+      sizes: chipSizes,
+      push: (step) => { lasso.clear(); history.push(step); },
+      shift: (strokes, links, dx, dy) => shiftItems(env.pad(), strokes, links, dx, dy),
+      done: () => { ink.redraw(); drawLabels(); env.changed(); view.sorted(); },
+      busy: () => !!g || texts.typing() || lasso.has(),
+    }, env);
 
     let origin = null;
     const toCanvas = (cx, cy) => {
@@ -90,10 +117,12 @@
     const linkChips = createLinkChips(host, {
       moved: (l, dx, dy) => {
         history.push({ kind: 'move', strokes: [], links: [l.id], dx, dy });
+        tell('content');
         env.changed();
       },
       sized: (l, was) => {
         history.push({ kind: 'size', link: l, was });
+        tell('content');
         env.changed();
       },
       goTo: (t) => env.goTo(t),
@@ -108,6 +137,7 @@
       edit: (l) => texts.edit(l),
       toast: (m) => (env.toast ? env.toast(m) : undefined),
       copyText: (text, done) => env.copyText(text, done),
+      menu: env.menu,
       zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
       quoteAt: (target, at) => (api ? api.addLink(target, null, at) : null),
@@ -141,7 +171,7 @@
 
     // Search in the pad: notebook/search.js (the closure's state it reads is
     // passed in; `pan` changes, so it is read through a function).
-    const padSearch = createPadSearch({ env, chips, layer, labels, ink, host, pan: () => pan, zoom: () => zoom, glideTo });
+    const padSearch = createPadSearch({ env, chips, layer, labels, ink, host, pan: () => pan, zoom: () => zoom, reveal: (b) => view.reveal(b), partOf: (b) => view.partOf(b), part: () => (view.full() ? 0 : view.at()) });
     const { setSearch, stepSearch, endSearch, refreshSearch } = padSearch;
 
     function drawLabels() {
@@ -149,7 +179,7 @@
       labels.replaceChildren();
       under.replaceChildren();
       chips.clear();
-      labels.append(...noteLabels.all());
+      labels.append(...noteLabels.all(), ...columnHeads({ pad: env.pad, menu: env.menu, push: (step) => history.push(step), changed: () => env.changed(), redraw: drawLabels }));
       for (const l of pad.links) {
         const c = linkChips.chip(l);
         chips.set(l.id, c);
@@ -231,38 +261,25 @@
 
     // Where something from a page goes when it was not dropped somewhere
     // (owner request 2026-11-25: clips made one after another stack, a gap
-    // apart, instead of piling up): under everything on the pad, in line
-    // with the lowest chip (so a run of clips is one column), else at the
-    // left of the view. Chips are measured even while the pad is hidden.
+    // apart, instead of piling up): under everything in the part of the pad
+    // that new things go to (2026-12-31: view.js, `home`; left of the
+    // columns), in line with its lowest chip, else at its left. Chips are
+    // measured even while the pad is hidden.
     const STACK_GAP = 24;
     function stackSpot(pad) {
-      let bottom = -Infinity;
-      for (const s of pad.strokes) bottom = Math.max(bottom, strokeBox(s)[3]);
-      const size = linkChips.sizes(pad.links.map((l) => [l, chips.get(l.id)]));
+      const home = view.home();
+      const mine = (b) => !columnAt(pad, b) && b[0] < Math.max(home.x1, EDGE + 1) && b[2] > home.x0;
+      let bottom = pad.columns.length ? pad.columns[0].y + COLUMN_HEAD - STACK_GAP : -Infinity;
+      for (const s of pad.strokes) if (mine(strokeBox(s))) bottom = Math.max(bottom, strokeBox(s)[3]);
+      const size = chipSizes();
       let lowest = null;
       for (const l of pad.links) {
-        const b = l.y + (size.get(l.id) || [0, 40])[1];
-        bottom = Math.max(bottom, b);
-        if (!lowest || b > lowest.b) lowest = { x: l.x, b };
+        const [w, h] = size.get(l.id) || [120, 40];
+        if (!mine([l.x, l.y, l.x + w, l.y + h])) continue;
+        bottom = Math.max(bottom, l.y + h);
+        if (!lowest || l.y + h > lowest.b) lowest = { x: l.x, b: l.y + h };
       }
-      const x = lowest ? lowest.x : Math.max(20, (24 - pan.x) / zoom);
-      return [Math.round(x), Math.round(bottom === -Infinity ? (40 - pan.y) / zoom : bottom + STACK_GAP)];
-    }
-    // The pad panned so a stacked item shows: glided to it while the pad
-    // is shown (only if it is not in view already), set for next time
-    // while it is not.
-    function showStacked(link, shown, vw, vh) {
-      const [w, h] = (linkChips.sizes([[link, chips.get(link.id)]]).get(link.id) || [120, 40]).map((v) => v * zoom);
-      const [x, y] = [link.x * zoom, link.y * zoom];
-      const to = { ...pan };
-      if (x + to.x < 8 || x + Math.min(w, vw - 16) + to.x > vw - 8) to.x = Math.round(20 - x);
-      if (y + h + to.y > vh - 16) to.y = Math.round(vh - 16 - h - y);
-      if (y + to.y < 16) to.y = Math.round(Math.max(16, vh * 0.35 - h / 2) - y);
-      if (to.x === pan.x && to.y === pan.y) return;
-      if (shown) { glideTo(to); return; }
-      pan = to;
-      savePan();
-      showPan();
+      return [Math.round(lowest ? lowest.x : EDGE), Math.round(bottom === -Infinity ? 14 : bottom + STACK_GAP)];
     }
 
     function render() {
@@ -270,6 +287,7 @@
       pan = { x: env.pad().pan.x, y: env.pad().pan.y };
       zoom = clampZoom(env.pad().pan.z);
       drawLabels();
+      view.settle();
       cancelAnimationFrame(panFrame);
       showPan();
       ink.drawNow();
@@ -293,7 +311,6 @@
       drawLabels();
     }
 
-    let g = null;
     let heardAt = 0;
     const me = {};
 
@@ -312,7 +329,8 @@
       const pen = e.pointerType === 'pen';
       if (e.pointerType === 'touch') fingers.add(e.pointerId);
       // A second finger while one pans: a pinch.
-      if (g && g.kind === 'pan' && g.touch && e.pointerType === 'touch' && e.pointerId !== g.id) { startPinch(e); return; }
+      // (Only in the full window: docked, the pad has the scale that fits.)
+      if (g && g.kind === 'pan' && g.touch && e.pointerType === 'touch' && e.pointerId !== g.id) { if (view.full()) startPinch(e); return; }
       if (g) {
         if (pen || performance.now() - heardAt > STALE_MS) end(g, 'pointercancel', g.last[0], g.last[1]);
         else return;
@@ -320,7 +338,7 @@
       if (!pen && !e.isPrimary) return;
       e.preventDefault();
       capture(host, e.pointerId);
-      stopGlide();
+      view.stop();
       origin = host.getBoundingClientRect();
       heardAt = performance.now();
       if (e.pointerType !== 'touch') penDown(me);
@@ -369,8 +387,7 @@
       if (g.kind === 'pan') {
         if (!g.panning && away <= TAP_PX) return;
         g.panning = true;
-        pan = { x: pan.x + dx, y: pan.y + dy };
-        applyPan();
+        view.moveBy(dx, dy);
       } else if (g.kind === 'lasso') lasso.extend(x, y);
       else if (g.kind === 'move') lasso.drag((e.clientX - g.from[0]) / zoom, (e.clientY - g.from[1]) / zoom);
       else if (g.kind === 'erase') eraseAt(x, y, g.step);
@@ -443,10 +460,11 @@
       setZoom(g.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / g.d0, mid[0] - r.left, mid[1] - r.top);
       applyPan();
     }
-    const zoomDone = () => { stopGlide(); savePan(); env.changed(); };
+    const zoomDone = () => { view.stop(); savePan(); env.changed(); };
     const trackpad = watchTrackpadZoom(host, {
       zoomBy(f, cx, cy) {
-        stopGlide();
+        if (!view.full()) return;
+        view.stop();
         const r = host.getBoundingClientRect();
         setZoom(zoom * f, cx - r.left, cy - r.top);
       },
@@ -460,6 +478,7 @@
       origin = null;
       clearTimeout(done.hold);
       penUp(me);
+      if (viewLate) { viewLate = false; view.changed(); }
       const tap = type === 'pointerup' && Math.hypot(cx - done.from[0], cy - done.from[1]) < TAP_PX && performance.now() - done.t0 < LASSO_HOLD_MS;
       if (done.kind === 'pinch') { zoomDone(); return; }
       if (done.kind === 'lasso') {
@@ -481,7 +500,7 @@
       }
       if (done.kind === 'pan') {
         if (tap && !done.cleared) tapOn(cx, cy);
-        else if (done.panning) { env.pad().pan = { ...pan }; env.changed(); }
+        else if (done.panning) view.release(done.touch && type === 'pointerup');
         return;
       }
       if (done.mouse && tap) {
@@ -519,15 +538,15 @@
     function onWheel(e) {
       if (trackpad.onWheel(e)) return;
       e.preventDefault();
-      stopGlide();
-      pan = { x: pan.x - e.deltaX, y: pan.y - e.deltaY };
-      applyPan();
+      view.stop();
+      const k = e.deltaMode === 1 ? 16 : 1;
+      view.moveBy(-e.deltaX * k, -e.deltaY * k);
       savePan();
       env.changed();
     }
 
     const stopTouch = (e) => {
-      if (!(e.target.closest && e.target.closest('.notepad-link-menu, .notepad-selection-menu, .notepad-text-editor'))) e.preventDefault();
+      if (!(e.target.closest && e.target.closest('.notepad-selection-menu, .notepad-text-editor'))) e.preventDefault();
     };
     host.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove, true);
@@ -537,7 +556,9 @@
     host.addEventListener('touchstart', stopTouch, { passive: false });
     host.addEventListener('touchmove', stopTouch, { passive: false });
     const sizeWatch = new ResizeObserver(() => {
-      if (host.clientWidth && host.clientHeight) seen = { w: host.clientWidth, h: host.clientHeight };
+      if (!host.clientWidth || !host.clientHeight) return;
+      seen = { w: host.clientWidth, h: host.clientHeight };
+      if (!g) view.resized();
     });
     sizeWatch.observe(host);
 
@@ -555,7 +576,8 @@
       zoom: () => zoom,
       // The scale set about the middle of the view (the zoom button: 1).
       zoomTo(nz) {
-        stopGlide();
+        if (!view.full()) return;
+        view.stop();
         setZoom(nz, (host.clientWidth || seen.w) / 2, (host.clientHeight || seen.h) / 2);
         zoomDone();
       },
@@ -563,7 +585,7 @@
       // little in from the view's).
       showItem(l) {
         if (!env.pad().links.includes(l)) return;
-        glideTo({ x: Math.round(24 - l.x * zoom), y: Math.round(40 - l.y * zoom) });
+        view.reveal(boxOf(l), 'top');
       },
       // An item deleted from the list (one undo brings it back).
       removeLink(l) { if (env.pad().links.includes(l)) removeItems([], [l]); },
@@ -586,8 +608,8 @@
         const pad = env.pad();
         const shown = host.clientWidth > 0 && host.clientHeight > 0;
         const vw = shown ? host.clientWidth : seen.w;
-        const vh = shown ? host.clientHeight : seen.h;
-        const half = clip ? Math.max(80, Math.min(clip.w, (vw / zoom) * 0.7)) / 2 : 90;
+        // As wide as a column at most (view.js): they are read in one.
+        const half = clip ? Math.max(80, Math.min(clip.w, COLUMN_W)) / 2 : 90;
         const link = { id: newId('link'), x: 0, y: 0, target };
         if (clip) { link.image = clip.image; if (clip.imageDark) link.imageDark = clip.imageDark; link.w = Math.round(half * 2); }
         const dropped = shown && at;
@@ -600,7 +622,7 @@
         history.push({ kind: 'link', id: link.id });
         drawLabels();
         if (dropped) settle(link, vw, false);
-        else showStacked(link, shown, vw, vh);
+        else view.reveal(boxOf(link), 'near', !shown);
         env.changed();
         return link;
       },
@@ -638,10 +660,11 @@
         texts.commit();
         const pad = env.pad();
         if (!pad.strokes.length && !pad.links.length) return;
-        history.push({ kind: 'clear', strokes: pad.strokes, notes: pad.notes, links: pad.links });
+        history.push({ kind: 'clear', strokes: pad.strokes, notes: pad.notes, links: pad.links, columns: pad.columns });
         pad.strokes = [];
         pad.notes = [];
         pad.links = [];
+        pad.columns = [];
         current = null;
         render();
         env.changed();
@@ -658,7 +681,14 @@
         else this.addText(text, { kind: 'page' }, at, true);
       },
       watch(fn) { watchers.add(fn); return () => watchers.delete(fn); },
-      closeMenus() { linkChips.closeMenu(); lasso.clear(); },
+      closeMenus() { lasso.clear(); },
+      // The full window, or docked (view.js); the parts of the pad shown
+      // one at a time while docked, and going to one.
+      setFull: (on) => view.setFull(on),
+      parts: () => ({ stops: view.stops(), at: view.at() }),
+      goPart: (i) => view.go(i),
+      sort: (o) => sorter.run(o),
+      autoSort: () => sorter.auto(),
       search: setSearch,
       stepSearch,
       endSearch,
@@ -666,5 +696,5 @@
     return api;
   }
 
-  Object.assign(NB, { PEN_WIDTH, RED_INK, HIT_PX, TAP_PX, STILL_PX, LASSO_HOLD_MS, STALE_MS, ERASE_PX, ERASER_BUTTON, GLIDE_MS, createSurface });
+  Object.assign(NB, { PEN_WIDTH, RED_INK, HIT_PX, TAP_PX, STILL_PX, LASSO_HOLD_MS, STALE_MS, ERASE_PX, ERASER_BUTTON, createSurface });
 })();

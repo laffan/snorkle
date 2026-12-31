@@ -92,7 +92,9 @@ impl ContentHost {
     /// Trivially safe off iOS (nothing is retained).
     pub unsafe fn set_chrome_view(&mut self, _view: *mut std::ffi::c_void) {}
 
-    pub fn focus_chrome(&mut self) {}
+    pub fn focus_chrome(&mut self) -> bool {
+        false
+    }
     pub fn hover_focus(&mut self, _on: bool) -> bool {
         false
     }
@@ -263,7 +265,12 @@ pub mod http {
 
 /// No text recognition off iOS and macOS.
 pub mod ocr {
-    pub fn recognize_text(_jpeg: &[u8], _max_chars: usize) -> Option<String> {
+    #[derive(Clone, Debug, Default)]
+    pub struct Read {
+        pub text: String,
+        pub words: Vec<snorkle_core::notebook::Word>,
+    }
+    pub fn recognize_text(_jpeg: &[u8], _max_chars: usize) -> Option<Read> {
         None
     }
 }

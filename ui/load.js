@@ -4,15 +4,15 @@
 // document is parsed first. The list lives here rather than in index.html
 // (the 700-line rule). The Notebook's parts (ui/notebook/, each its own
 // closure; see notebook/base.js) load only when it is first needed
-// (`snorkleLoadNotebook`, 2026-11-23): 2,700 lines the launch no longer
+// (`snorkleLoadNotebook`, 2026-11-23): 4,000 lines the launch no longer
 // parses while the notebook is closed.
 'use strict';
 
 (() => {
-  const NOTEBOOK = ['base', 'ink', 'markdown', 'chips', 'lasso', 'texts', 'search', 'clipboard', 'zoom', 'surface', 'dark', 'list', 'notebook'];
+  const NOTEBOOK = ['base', 'ink', 'markdown', 'chips', 'lasso', 'texts', 'search', 'find', 'clipboard', 'zoom', 'view', 'sort', 'surface', 'dark', 'list', 'notebook'];
   const CHROME = [
-    'core', 'render', 'later', 'downloads', 'history', 'items', 'groups', 'research', 'drag', 'sidebar', 'settings', 'backdrop', 'layout', 'modes', 'backlist', 'focus',
-    'ai', 'archive', 'notebook-dock', 'console', 'palette', 'shortcuts', 'dialogs', 'find', 'keys', 'selection', 'pdf', 'wiring',
+    'core', 'render', 'later', 'downloads', 'history', 'items', 'groups', 'research', 'drag', 'sidebar', 'contextmenu', 'settings', 'backdrop', 'layout', 'modes', 'backlist', 'focus',
+    'ai', 'archive', 'notebook-dock', 'console', 'fuzzy', 'palette', 'shortcuts', 'dialogs', 'find', 'keys', 'selection', 'pdf', 'wiring',
   ];
   const add = (src) => {
     const s = document.createElement('script');

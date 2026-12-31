@@ -247,7 +247,8 @@ pub async fn image_action(
         .unwrap_or(Ok(()))
 }
 
-/// The app's appearance (Settings → General; the chrome stores it).
+/// The browser's own colours (Settings → General → Appearance; the chrome
+/// stores it). Pages follow the system's setting.
 #[tauri::command]
 pub fn set_appearance(mode: String) {
     let mode = snorkle_content::Appearance::from_name(&mode);

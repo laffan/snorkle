@@ -13,7 +13,7 @@ impl ContentHost {
         for (tab, v) in &self.views {
             injection::install(self.mtm, &v.controller, self.scripts_on(*tab, &v.controller));
             let view = self.injections.view_for(*tab);
-            set_dark(&v.web, view.dark, view.night);
+            set_canvas(&v.web, view.dark, view.night);
             if run_now {
                 injection::run_now(self.mtm, &v.web, &self.injections.view_for(*tab).apply_js);
             }
@@ -30,7 +30,7 @@ impl ContentHost {
     }
 
     /// Save for Later's thumbnail (2026-11-09): shows the tab's loaded
-    /// page in light mode, in colour and with its images (`on`), or as its
+    /// page as the site shows it, in colour and with its images (`on`), or as its
     /// view modes say again. Only that page changes: nothing installed for
     /// later loads, and no other tab (a popup shares its opener's content
     /// controller), is touched.
@@ -40,11 +40,11 @@ impl ContentHost {
             injection::run_now(self.mtm, &v.web, &snorkle_core::viewmodes::plain_js());
             // Night vision stays on (`plain_js` leaves it): the page is on
             // screen meanwhile.
-            set_light(&v.web, self.injections.view_for(tab).night);
+            set_canvas(&v.web, false, self.injections.view_for(tab).night);
         } else {
             let view = self.injections.view_for(tab);
             injection::run_now(self.mtm, &v.web, &view.apply_js);
-            set_dark(&v.web, view.dark, view.night);
+            set_canvas(&v.web, view.dark, view.night);
         }
     }
 
@@ -144,13 +144,22 @@ impl ContentHost {
     /// `view` must be a valid `NSView*` that outlives the host, or null.
     pub unsafe fn set_chrome_view(&mut self, view: *mut c_void) {
         self.chrome = unsafe { Retained::retain(view.cast::<NSView>()) };
+        keys::set_chrome(self.chrome.clone());
     }
 
-    /// Gives the chrome's web view keyboard focus.
-    pub fn focus_chrome(&mut self) {
-        if let Some(v) = self.chrome.as_ref() {
-            self.window.makeFirstResponder(Some(v));
+    /// Gives the chrome's web view keyboard focus; whether it has it now.
+    /// Asked for by a chrome field that wants typing, so what had focus
+    /// before the pointer entered the notebook (`hover_focus`) no longer
+    /// gets it back: until 2026-12-31 a new tab opened with the pointer
+    /// over the notebook lost its field to the hidden page as soon as the
+    /// pointer left.
+    pub fn focus_chrome(&mut self) -> bool {
+        self.before_hover = None;
+        let Some(chrome) = self.chrome.as_ref() else { return false };
+        if !keys::has_focus(&self.window, chrome) {
+            self.window.makeFirstResponder(Some(chrome));
         }
+        keys::has_focus(&self.window, chrome)
     }
 
     /// Keyboard focus follows the pointer over the notebook (owner request
@@ -160,9 +169,7 @@ impl ContentHost {
     /// it is still in the window. Returns whether the chrome has focus.
     pub fn hover_focus(&mut self, on: bool) -> bool {
         let Some(chrome) = self.chrome.clone() else { return false };
-        let chrome_has = |w: &NSWindow| {
-            w.firstResponder().is_some_and(|r| r.downcast_ref::<NSView>().is_some_and(|v| v.isDescendantOf(&chrome)))
-        };
+        let chrome_has = |w: &NSWindow| keys::has_focus(w, &chrome);
         if on {
             if !chrome_has(&self.window) {
                 self.before_hover = self.window.firstResponder();
@@ -173,7 +180,7 @@ impl ContentHost {
         if let Some(prev) = self.before_hover.take() {
             let in_window = prev
                 .downcast_ref::<NSView>()
-                .is_some_and(|v| v.window().is_some_and(|w| Retained::as_ptr(&w) == Retained::as_ptr(&self.window)));
+                .is_some_and(|v| !v.isHiddenOrHasHiddenAncestor() && v.window().is_some_and(|w| Retained::as_ptr(&w) == Retained::as_ptr(&self.window)));
             if in_window && chrome_has(&self.window) {
                 self.window.makeFirstResponder(Some(&prev));
             }
@@ -367,9 +374,10 @@ impl ContentHost {
         }
     }
 
-    /// Light, dark or the system's appearance for the window: the chrome
-    /// and the system UI it presents. Content views keep their own
-    /// appearance (Aqua, or Dark Aqua in dark pages mode; `set_dark`).
+    /// The browser's own colours (Settings → General → Appearance): the
+    /// chrome's web view alone. The window keeps the system's setting,
+    /// which is what pages are told (2026-12-31; until then this was set on
+    /// the window, which holds the pages too).
     pub fn set_appearance(&mut self, appearance: crate::Appearance) {
         let named = |name: &NSString| NSAppearance::appearanceNamed(name);
         let a = match appearance {
@@ -377,7 +385,9 @@ impl ContentHost {
             crate::Appearance::Light => named(unsafe { NSAppearanceNameAqua }),
             crate::Appearance::Dark => named(unsafe { NSAppearanceNameDarkAqua }),
         };
-        let _: () = unsafe { msg_send![&*self.window, setAppearance: a.as_deref()] };
+        if let Some(chrome) = self.chrome.as_ref() {
+            let _: () = unsafe { msg_send![&**chrome, setAppearance: a.as_deref()] };
+        }
     }
 
     /// Keyboard shortcut bindings and whether they are suspended (the

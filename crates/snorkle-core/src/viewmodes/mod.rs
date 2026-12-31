@@ -23,13 +23,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::userscripts::{json_str, InjectAt, Injection};
 
+mod tone;
+use tone::{tone_fns, TONE_JS, TONE_STOP_JS};
+
 /// The view modes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Desaturate,
     HideMedia,
-    /// Dark pages: light pages are inverted (media kept as they are).
+    /// Dark pages: what a site shows light is inverted (media kept as they
+    /// are) and media are dimmed; what it shows dark is only dimmed.
     Dark,
     /// Night vision: pages drawn in shades of red only ([`NIGHT_CSS`]).
     /// A setting (Settings → General → Appearance), stored as a launch
@@ -117,6 +121,11 @@ impl ViewModes {
         }
     }
 
+    /// Whether a mode has to know if the page is shown dark ([`tone`]).
+    fn wants_tone(&self) -> bool {
+        (self.hide_media || self.night) && !self.dark
+    }
+
     /// The modes in effect for a tab exempted from `exempt`.
     pub fn for_tab(mut self, exempt: &BTreeSet<Kind>) -> ViewModes {
         for k in exempt {
@@ -172,14 +181,17 @@ const MEDIA_SELECTOR: &str = concat!(
 /// stays a gray box that pulses until it loads, then fades in (the pulse
 /// animates a registered custom property, since the `!important` filter
 /// cannot be animated directly; without `@property` the box is still).
+///
+/// The gray is a dark one on a page shown dark ([`tone`]).
 pub const NO_MEDIA_CSS: &str = concat!(
+    "html.snorkle-page-dark{--snorkle-box:.45;--snorkle-box-bg:#393939}",
     ":root:has(#__snorkle_no_images) :is(img,input[type=image],svg image,video,canvas,object,embed,",
     "nyt-betamax,mux-player,mux-video,media-controller,media-player,hls-video,lite-youtube,lite-vimeo,",
     "iframe[src*=\"youtube.com/embed\"],iframe[src*=\"youtube-nocookie.com/embed\"],",
     "iframe[src*=\"player.vimeo.com\"],iframe[src*=\"dailymotion.com/embed\"],",
     "iframe[src*=\"player.twitch.tv\"],iframe[src*=\"tiktok.com/embed\"],",
     "iframe[src*=\"/embed/\"],iframe[src*=\"player\"],iframe[src*=\"video\"])",
-    "{background-color:#c8c8c8!important;filter:grayscale(1) contrast(0) brightness(1.57)!important;",
+    "{background-color:var(--snorkle-box-bg,#c8c8c8)!important;filter:grayscale(1) contrast(0) brightness(var(--snorkle-box,1.57))!important;",
     "transition:filter .3s ease-out,background-color .3s ease-out!important}",
     "img:not([data-snorkle-reveal]):not(:hover),video:not([data-snorkle-reveal]):not(:hover),[data-snorkle-loading]",
     "{opacity:1!important}",
@@ -190,7 +202,7 @@ pub const NO_MEDIA_CSS: &str = concat!(
     "@property --snorkle-pulse{syntax:'<number>';inherits:false;initial-value:1.57}",
     "@keyframes snorkle-pulse{50%{--snorkle-pulse:1.25}}",
     ":root:has(#__snorkle_no_images) [data-snorkle-loading][data-snorkle-loading][data-snorkle-loading]",
-    "{background-color:#c8c8c8!important;filter:grayscale(1) contrast(0) brightness(var(--snorkle-pulse,1.57))!important;",
+    "{background-color:var(--snorkle-box-bg,#c8c8c8)!important;filter:grayscale(1) contrast(0) brightness(calc(var(--snorkle-pulse,1.57)*var(--snorkle-box,1.57)/1.57))!important;",
     "animation:snorkle-pulse 1.1s ease-in-out infinite!important}",
     "*,*::before,*::after{background-image:none!important}",
     // Video (2026-11-09): WebKit does not reliably apply a filter on a
@@ -200,7 +212,7 @@ pub const NO_MEDIA_CSS: &str = concat!(
     // ids, so this beats the rules above). Inverted dark pages use dark
     // mode's media box instead (DARK_CSS).
     ":root:not(.snorkle-dark):has(#__snorkle_no_images) [data-snorkle-video-box]",
-    "{background-color:#c8c8c8!important;filter:grayscale(1) contrast(0) brightness(1.57)!important;",
+    "{background-color:var(--snorkle-box-bg,#c8c8c8)!important;filter:grayscale(1) contrast(0) brightness(var(--snorkle-box,1.57))!important;",
     "transition:filter .3s ease-out,background-color .3s ease-out!important}",
     ":root:not(.snorkle-dark):has(#__snorkle_no_images) [data-snorkle-video-box]:is(:hover,[data-snorkle-reveal],:has([data-snorkle-reveal]))",
     "{background-color:transparent!important;filter:grayscale(1) contrast(1) brightness(1)!important}",
@@ -323,22 +335,23 @@ pub const DARK_CSS: &str = concat!(
 /// The page's own background: the root's, else the body's; if both are
 /// transparent, the canvas, which is dark only when the page opts into a
 /// dark color scheme (CSS `color-scheme`, or `<meta name="color-scheme">`)
-/// and the web view prefers dark (dark mode also sets that, so sites with
-/// their own dark theme use it and are left alone).
+/// and the system is dark.
 /// Runs at document end, on load and once more 1.5 s later. Constant code.
 ///
-/// Sites get the chance to show their own dark theme first (2026-11-15):
-/// - When dark mode is turned on for a loaded page, the web view's dark
-///   appearance reaches the page a moment after this script; until
-///   `prefers-color-scheme: dark` matches (at most 0.6 s) the first check
-///   waits, with the page hidden by [`DARK_CSS`], so a site that switches
-///   to its dark theme is never inverted on the way.
-/// - Later changes of the preference, of the root's or the body's
-///   `class`, `style` or theme attributes (sites that apply their theme
-///   from a script after loading), and the end of a colour transition on
-///   either are checked again within 0.12 s (changes that only touch this
-///   script's own `snorkle-*` classes are ignored), so a page that turns
-///   dark after it was found light is shown as it is.
+/// The mode is a layer over the page, never a preference told to it
+/// (2026-12-31): the site is told the system's light or dark, shows
+/// whichever of its themes it chooses, and is changed only if that is
+/// light. (From 2026-11-15 until then the mode also made the web view
+/// prefer dark, and the first check waited up to 0.6 s for that to reach
+/// the page.) So the page is checked again when what it shows may have
+/// changed:
+/// - the system turns light or dark (the page is hidden by [`DARK_CSS`]
+///   until it has been checked, so a site changing its theme is never
+///   shown inverted on the way);
+/// - the root's or the body's `class`, `style` or theme attributes change
+///   (sites that apply their theme from a script after loading), or a
+///   colour transition on either ends: within 0.12 s (changes that only
+///   touch this script's own `snorkle-*` classes are ignored).
 ///
 /// It also marks each video's frame with [`MEDIA_BOX_ATTR`] (see
 /// [`DARK_CSS`]): the nearest ancestor whose box matches the video's to
@@ -349,17 +362,10 @@ pub const DARK_CSS: &str = concat!(
 /// every 0.5 s), when a video's size becomes known, and on resize. The
 /// search for shadow roots walks every element, so it runs only with the
 /// light check (document end, load, 1.5 s); later passes reuse its hosts.
-pub const DARK_DETECT_JS: &str = "(function(){\
-function col(c){var m=/rgba?\\(([\\d.]+)[, ]+([\\d.]+)[, ]+([\\d.]+)(?:[,/ ]+([\\d.]+%?))?/.exec(c||'');if(!m)return null;\
-var a=m[4]===undefined?1:(m[4].slice(-1)==='%'?parseFloat(m[4])/100:parseFloat(m[4]));return [(0.2126*m[1]+0.7152*m[2]+0.0722*m[3])/255,a];}\
-function lum(c){var k=col(c);return k&&k[1]>=0.1?k[0]:null;}\
-function check(full){var d=document.documentElement;if(!d)return;d.classList.remove('snorkle-dark-bg');var root=lum(getComputedStyle(d).backgroundColor),l=root;\
-if(document.body){var body=lum(getComputedStyle(document.body).backgroundColor);if(body!==null)l=body;}\
-var light=0,dark=0;[0.25,0.5,0.75].forEach(function(x){[0.25,0.5,0.75].forEach(function(y){var e=document.elementFromPoint(innerWidth*x,innerHeight*y);\
-for(var i=0;e&&i<16;i++,e=e.parentElement){if(/^(IMG|VIDEO|CANVAS|SVG|IFRAME)$/.test(e.tagName))continue;var v=lum(getComputedStyle(e).backgroundColor);if(v!==null){if(v>0.5)light++;else dark++;break;}}});});\
-if(light+dark>=3)l=light>=dark?1:0;\
-if(l===null){var cs=String(getComputedStyle(d).colorScheme||''),mt=document.querySelector(\"meta[name='color-scheme' i]\");if(mt)cs+=' '+mt.content;\
-l=(/dark/.test(cs)&&matchMedia('(prefers-color-scheme: dark)').matches)?0:1;}\
+pub const DARK_DETECT_JS: &str = concat!(
+    "(function(){",
+    tone_fns!(),
+    "function check(full){var d=document.documentElement;if(!d)return;d.classList.remove('snorkle-dark-bg');var k=tone(d),l=k.l,root=k.root;\
 flips(l>0.5);d.classList.toggle('snorkle-dark',l>0.5);d.classList.toggle('snorkle-dark-bg',root===null);boxes(full!==false);watch();d.classList.add('snorkle-dark-checked');}\
 if(window.__snorkleDark){window.__snorkleDark.check();return;}\
 var BOX='data-snorkle-media-box',marked=[],timer=0,hosts=[];\
@@ -397,7 +403,7 @@ var o={attributes:true,attributeOldValue:true,attributeFilter:['class','style','
 aobs.observe(document.documentElement,o);if(b)aobs.observe(b,o);}\
 function onTr(e){var t=e.target;if((t===document.documentElement||t===document.body)&&/background|color/.test(e.propertyName||''))soon();}\
 var mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;\
-function onScheme(){clearTimeout(timer);timer=0;soon();}\
+function onScheme(){clearTimeout(timer);timer=0;document.documentElement.classList.remove('snorkle-dark-checked');soon();}\
 if(mq&&mq.addEventListener)mq.addEventListener('change',onScheme);\
 document.addEventListener('loadedmetadata',onMeta,true);document.addEventListener('transitionend',onTr,true);window.addEventListener('resize',later);\
 window.__snorkleDark={check:check,stop:function(){obs.disconnect();aobs.disconnect();clearTimeout(timer);\
@@ -405,9 +411,8 @@ document.removeEventListener('loadedmetadata',onMeta,true);document.removeEventL
 if(mq&&mq.removeEventListener)mq.removeEventListener('change',onScheme);\
 marked.forEach(function(e){e.removeAttribute(BOX);});marked=[];\
 flipped.forEach(function(e){e.removeAttribute(FLIP);});flipped=[];}};\
-function first(){if(!mq||mq.matches||!mq.addEventListener){check();return;}var done=false;\
-function go(){if(done)return;done=true;mq.removeEventListener('change',go);check();}mq.addEventListener('change',go);setTimeout(go,600);}\
-first();window.addEventListener('load',check);window.addEventListener('pageshow',check);window.addEventListener('pagehide',function(){document.documentElement.classList.remove('snorkle-dark-checked');});setTimeout(check,1500);})();";
+check();window.addEventListener('load',check);window.addEventListener('pageshow',check);window.addEventListener('pagehide',function(){document.documentElement.classList.remove('snorkle-dark-checked');});setTimeout(check,1500);})();"
+);
 
 const DARK_STOP_JS: &str = "(function(){var d=document.documentElement;if(d){d.classList.remove('snorkle-dark');d.classList.remove('snorkle-dark-bg');d.classList.remove('snorkle-dark-checked');}if(window.__snorkleDark&&window.__snorkleDark.stop)window.__snorkleDark.stop();delete window.__snorkleDark;})();";
 
@@ -439,7 +444,8 @@ const DARK_STOP_JS: &str = "(function(){var d=document.documentElement;if(d){d.c
 /// while it checks a page is kept.
 /// - A dark page with a transparent root: the red layer would paint the
 ///   transparent canvas red, so the root is given black
-///   (`snorkle-dark-bg` without `snorkle-dark`: checked, not inverted).
+///   (`snorkle-dark-bg` without `snorkle-dark`: checked, not inverted; or
+///   `snorkle-page-bare`, without dark pages: [`tone`]).
 /// - Top-layer elements (modal dialogs, popovers, full screen) are drawn
 ///   over the root and its layers; each gets a red layer of its own (the
 ///   multiply only, so green and blue are gone but brightness is not
@@ -462,7 +468,7 @@ pub const NIGHT_CSS: &str = concat!(
     "backdrop-filter:invert(1) hue-rotate(180deg) grayscale(1)!important}",
     "html::after{background:#f00!important;-webkit-backdrop-filter:none!important;",
     "backdrop-filter:none!important;mix-blend-mode:multiply!important}",
-    "html.snorkle-dark-checked.snorkle-dark-bg:not(.snorkle-dark){background-color:#000!important}",
+    "html.snorkle-page-bare,html.snorkle-dark-checked.snorkle-dark-bg:not(.snorkle-dark){background-color:#000!important}",
     ":is(:modal,:popover-open,:fullscreen):not(html)::after{content:\"\"!important;display:block!important;",
     "position:absolute!important;inset:0!important;background:#f00!important;",
     "mix-blend-mode:multiply!important;pointer-events:none!important;z-index:2147483647!important}"
@@ -494,6 +500,9 @@ pub fn injections(modes: ViewModes) -> Vec<Injection> {
         });
         out.push(Injection { source: DARK_DETECT_JS.to_string(), at: InjectAt::DocumentEnd, all_frames: false });
     }
+    if modes.wants_tone() {
+        out.push(Injection { source: TONE_JS.to_string(), at: InjectAt::DocumentEnd, all_frames: false });
+    }
     if modes.dim {
         out.push(Injection {
             source: style_js("__snorkle_dim", DIM_CSS, true, false),
@@ -522,6 +531,7 @@ pub fn apply_js(modes: ViewModes) -> String {
         + &style_js("__snorkle_night", NIGHT_CSS, modes.night, false)
         + &style_js("__snorkle_dim", DIM_CSS, modes.dim, false)
         + dark
+        + if modes.wants_tone() { TONE_JS } else { TONE_STOP_JS }
 }
 
 /// Save for Later's thumbnail (2026-11-09): takes black and white, hidden

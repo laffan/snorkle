@@ -910,13 +910,15 @@ confirmation placement) was exercised in Chromium with a mocked Tauri bridge; th
 (Notebook watcher, conversation capture, dark-page detector) in Chromium against synthetic pages.
 The live sites were not reachable or not signed in from this environment.
 
-- **[verify] Pages no longer follow the app's appearance.** A content view without dark pages
+- **[verify] Pages no longer follow the app's appearance** (replaced 2026-12-31: pages follow the
+  system's setting; see the last section). A content view without dark pages
   mode is now forced light (`overrideUserInterfaceStyle` Light / `NSAppearanceNameAqua`) with a
   white canvas; before, it inherited the window's style and, on iPadOS, drew
   `systemBackgroundColor` (black in dark appearance) under pages without a background of their
   own. Check with Settings → Appearance → Dark and dark pages off: plain pages are white, sites
   with a dark theme are light.
-- **[verify] Dark pages mode gives sites their dark theme first.** Turning the moon on for a
+- **[verify] Dark pages mode gives sites their dark theme first** (no longer, 2026-12-31: the system
+  does; the 0.6 s wait is gone). Turning the moon on for a
   loaded page sets the view's dark appearance a moment before the detector runs; the detector
   now waits (≤ 0.6 s, page hidden) for `prefers-color-scheme: dark` to match, and re-checks when
   the preference changes, when the root's or body's class/style/theme attributes change, and
@@ -1796,3 +1798,58 @@ Checked in Chromium (Playwright) against a stub of the app; nothing run on an iP
 - The attached URL bar no longer has its own background or top edge: the window's ground shows
   through around the page.
 
+## Notebook in the sidebar, menus, dark pages, new-tab field (2026-12-31)
+
+Nothing in this round was run on Apple hardware. The chrome's UI was run in Chromium with a mocked
+Tauri bridge (light, dark, iPad, narrow window), the page scripts in Chromium against synthetic
+pages; the native code was type-checked and linted for both platforms.
+
+- **[verify] The system's light or dark reaches pages.** Content views have no appearance of their
+  own now, and the browser's colours are set on the chrome's web view only. Check with the system
+  light and the browser dark, and the other way round: `prefers-color-scheme` in a page is the
+  system's, and changes in an open page when the system's does. Assumed: WebKit fires the
+  `MediaQueryList` change event then; `overrideUserInterfaceStyle = .unspecified` /
+  `appearance = nil` undo an earlier override on a live view.
+- **[verify] The opaque canvas.** With no mode on, a content view is opaque (iPadOS) and its colour past
+  the page's edges is WebKit's. A page with no background should be white with the system dark, as in
+  Safari, and one with `color-scheme: dark` dark. Look for a flash of white before a dark site paints.
+- **[decide] Dark pages with the system light.** The mode is a layer: a site with a dark theme of its
+  own still hears "light", shows its light theme, and is inverted like any other. Before, the mode
+  asked such sites for their own dark theme, which looks better but is the conflation the owner asked
+  to end. With the system dark they show their own theme and only their images are dimmed.
+- **[decide] Save for Later's thumbnails and archives** follow the system's setting too (they were
+  always light).
+- **[verify] Typing on a new tab.** The causes are described in ARCHITECTURE §5b, found by reading and in
+  the mock; the owner's own cases were not reproduced on a device. Try: ⌘T while a page is being typed
+  in; ⌘T with the page behind new tabs on; closing Settings over a new tab; switching apps and back; a
+  hardware keyboard on iPadOS. If a key is still lost, Settings → Console with Record on shows whether
+  `focus_chrome` answered false.
+- **[verify] ⇧⌥ in pages.** ⇧⌥-click extends a selection in some editors, and in WebKit's own text;
+  the cover takes the press first. ⇧⌥ with an arrow key drops the cover until the keys are let go.
+- **[verify] Where Vision says the words are.** `boundingBoxForRange:error:` is documented to give the
+  box of a range of a recognized line, normalised with its origin at the lower left; for the accurate
+  recogniser it may be the box of the word or only of a part of the line. If marks in pictures sit
+  wrong, look at `Word::from_fractions` and `ocr::line_words`. Old clips are read the first time a
+  search finds them, which takes a moment for each.
+- **[decide] Sorting by itself is on** once an AI service is connected, since the request was that AI
+  *keeps* the canvas arranged. It sends titles, sites and first words of older items to that service
+  once a day, says what it did in a toast, and Undo puts everything back. It is turned off in the Sort
+  button's menu. The first time, it waits until there are four older items.
+- **[decide] What "added that day" means.** The local calendar day in which the item was made. An item
+  put into a column by hand is left there. Items dragged out of every column are sorted again the
+  next day.
+- **[decide] The same column names** are used as long as something fits; the service may add new ones,
+  and an emptied column goes. Nothing merges two columns that have grown alike: Sort Everything makes
+  them anew.
+- **[gap] Handwriting** is sorted by the page it was written beside, since it is not read; a loose
+  stroke with no page goes where the service puts "handwriting", usually Other.
+- **[decide] The notebook in narrow windows** (under 700 pt) always has the whole window, as there is no
+  docked sidebar to share.
+- **[decide] The menu's border.** On 2026-12-09 the item menu lost its border on request. The new menu
+  reaches over pages of any colour, so it has a hairline one again.
+- **[verify] Menus on a device:** touch and hold on tabs, pins and bookmarks (450 ms), that WebKit's own
+  callout does not show too, `AccentColor` in the chrome's web view (else the fallback blue), and the
+  keyboard's return to the page after Escape.
+- **[known] `focus.js` at launch.** Its first `loadFocus()` runs before the later scripts are in; if the
+  answer arrives in between, it fails without a word and the ⋯ menu's Focus Mode label is only right
+  once the menu is pressed. Seen in the mock, where answers are instant; older than this round.

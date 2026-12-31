@@ -95,16 +95,16 @@ pub enum ChromeEvent<'a> {
     EdgePointer(Option<(f64, f64)>),
     /// Whether the pointer is over the chrome (`ContentEvents::chrome_pointer`).
     ChromePointer(bool),
-    /// ⌥ pressed or let go (macOS, `ContentEvents::option_key`).
-    OptionKey(bool),
+    /// ⇧⌥ held or let go (macOS, `ContentEvents::clip_keys`).
+    ClipKeys(bool),
     /// `None`: close it (the page was touched or scrolled).
     ImageMenu(TabId, Option<(&'a str, snorkle_core::selection::SelectionRect)>),
     /// Console entries were removed (cleared, or the private session ended).
     ConsoleReset,
     /// A tab's page gained (`true`) or lost a focused text field (C19).
     PageEditing(TabId, bool),
-    /// A notebook capture asked for in a tab's page (C23): ⌥-click on text
-    /// or an image, ⌥-drag or a clip-mode drag, or clip mode left there.
+    /// A notebook capture asked for in a tab's page (C23): ⇧⌥-click on text
+    /// or an image, ⇧⌥-drag or a clip-mode drag, or clip mode left there.
     NotebookPick(TabId, snorkle_core::notebook::Report),
     /// Save for Later: how far saving a tab ("save") or adding pages to a
     /// saved one ("add") is, in percent.

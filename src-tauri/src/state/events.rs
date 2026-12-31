@@ -205,9 +205,9 @@ impl ContentEvents for Events {
     fn chrome_pointer(&self, over: bool) {
         (self.shared.emit)(ChromeEvent::ChromePointer(over));
     }
-    fn option_key(&self, down: bool) {
-        (self.shared.emit)(ChromeEvent::OptionKey(down));
-        // The pages on screen learn it too (2026-11-25): a page hears of ⌥
+    fn clip_keys(&self, down: bool) {
+        (self.shared.emit)(ChromeEvent::ClipKeys(down));
+        // The pages on screen learn it too (2026-11-25): a page hears of ⇧⌥
         // only from its own key events (when it has keyboard focus) or the
         // next pointer move, so its outline was often missing.
         let tabs: Vec<TabId> = {

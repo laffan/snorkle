@@ -145,10 +145,10 @@ body.start-page #toolbar { display: none; }
 .palette-list .t { flex: 0 1 auto; min-width: 0; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .palette-list .h { color: var(--muted); font-size: 13px; flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .palette-list .t:last-child { flex: 1 1 auto; }
-.palette-list .kind { color: var(--muted); font-size: 12px; flex: 0 0 auto; margin-left: auto; }
-.palette-list .kind-mark { flex: 0 0 auto; margin-left: auto; color: var(--muted); }
+/* What kind of place the rows under it are. */
+.palette-list li.section { padding: 10px 12px 4px; color: var(--muted); font-size: 11px; font-weight: 600; cursor: default; }
+@media (any-hover: hover) { .palette-list li.section:hover { background: none; } }
 .glyph { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.glyph.kind-mark { width: 12px; height: 12px; }
 .palette-list mark { background: none; color: inherit; font-weight: 600; }
 /* Define: the definition sits above the field (the field stays where it
    is), scrolling inside its card when long. */
@@ -209,8 +209,6 @@ body.dragging .pin > .unpin { opacity: 0; pointer-events: none; }
 /* Bundled single-colour icons are black; light on dark backgrounds. */
 .pin img.prefab { width: 19px; height: 19px; border-radius: 0; }
 .pin .emoji { font-size: 19px; line-height: 1; pointer-events: none; }
-/* Pin menu (right-click / ⌘-click), placed under the pin in the sidebar. */
-.popup.pin-pop { left: 10px; right: 10px; bottom: auto; min-width: 0; z-index: 6; }
 /* A site's letter until (or instead of) its icon, as Search's Mark: a
    faint tile behind a muted letter, medium weight, corners 0.22 of the
    size. On a pin the tile is the pin's own. */
@@ -225,13 +223,17 @@ body.dragging .pin > .unpin { opacity: 0; pointer-events: none; }
 }
 
 /* ---- selected-text menu (over the page, cut out of it) ------------------- */
-/* Selection and image menus: one action per row. */
+/* As the system's edit menu (2026-12-31; until then a black list): the
+   actions side by side in one capsule, a hairline between them. */
 .sel-pop {
-  position: fixed; z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 4px; min-width: 150px;
-  background: var(--fg); color: var(--bar); border-radius: 12px;
+  position: fixed; z-index: 30; display: flex; padding: 3px; border-radius: 19px;
+  background: var(--ground); color: var(--fg); border: 1px solid var(--card-edge); background-clip: padding-box;
 }
-.sel-pop button { padding: 7px 11px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; text-align: left; }
-.sel-pop button:active { background: rgba(127, 127, 127, .35); }
+.sel-pop button { position: relative; padding: 7px 13px; border-radius: 16px; font-size: 13px; font-weight: 400; white-space: nowrap; }
+html.ipados .sel-pop button { padding: 9px 15px; font-size: 15px; }
+.sel-pop button + button::before { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--line); }
+@media (any-hover: hover) { .sel-pop button:hover { background: var(--g-hover); } }
+.sel-pop button:active { background: var(--g-wash); }
 
 /* ---- settings: AI uses, keyboard ------------------------------------------ */
 .settings-sub {

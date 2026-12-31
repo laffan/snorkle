@@ -22,13 +22,13 @@
 //! (owner request 2026-11-23; before, they sat in a 40 pt strip at the
 //! top of the docked sidebar): [`BUTTON_CORNER`].
 //!
-//! A local flags-changed monitor reports ⌥ being pressed or let go
-//! (2026-11-16), for the chrome's copy button, which sends the page to the
-//! notebook with ⌥.
+//! A local flags-changed monitor reports ⇧⌥ being held together or let go
+//! (2026-11-16; ⌥ alone until 2026-12-31), for the notebook: clipping in
+//! pages, and the chrome's copy button, which sends the page there.
 //!
 //! None can be triggered by a page: all come from the hardware via AppKit
 //! and carry only which shortcut was pressed, a tab id, a pointer position,
-//! or whether ⌥ is down.
+//! or whether ⇧⌥ are down.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -54,6 +54,40 @@ thread_local! {
     );
     /// The editor is recording a key: no shortcut runs.
     static RECORDING: Cell<bool> = const { Cell::new(false) };
+    /// The chrome's web view (`ContentHost::set_chrome_view`), for a key
+    /// pressed while nothing on screen has focus.
+    static CHROME: RefCell<Option<Retained<NSView>>> = const { RefCell::new(None) };
+}
+
+/// The chrome's web view, for [`rescue_focus`].
+pub fn set_chrome(view: Option<Retained<NSView>>) {
+    CHROME.with(|c| *c.borrow_mut() = view);
+}
+
+/// Whether `view` (or a view inside it) is first responder.
+pub fn has_focus(window: &NSWindow, view: &NSView) -> bool {
+    window.firstResponder().is_some_and(|r| r.downcast_ref::<NSView>().is_some_and(|v| v.isDescendantOf(view)))
+}
+
+/// A key that is no shortcut, pressed while nothing on screen can take it:
+/// the window itself is first responder, or a page that is hidden (a new
+/// tab over it) still is. The chrome takes the focus, and this key with it
+/// (2026-12-31; until then such keys were lost, with a beep, until a click).
+fn rescue_focus(window: &NSWindow) {
+    let lost = match window.firstResponder() {
+        None => true,
+        Some(r) => match r.downcast_ref::<NSView>() {
+            Some(v) => v.isHiddenOrHasHiddenAncestor() || v.window().is_none(),
+            None => r.downcast_ref::<NSWindow>().is_some(),
+        },
+    };
+    if !lost {
+        return;
+    }
+    let chrome = CHROME.with(|c| c.borrow().clone());
+    if let Some(chrome) = chrome {
+        window.makeFirstResponder(Some(&chrome));
+    }
 }
 
 /// Keys the editor accepts (as in `crate::validate_binding`).
@@ -228,32 +262,35 @@ pub fn install(
     };
 
     let ev = events.clone();
+    let owner: Retained<NSWindow> = objc2::Message::retain(window);
     let keys = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         let e = unsafe { event.as_ref() };
-        if in_window(e) && key_down(e, &ev) {
-            std::ptr::null_mut()
-        } else {
-            event.as_ptr()
+        if !in_window(e) {
+            return event.as_ptr();
         }
+        if key_down(e, &ev) {
+            return std::ptr::null_mut();
+        }
+        rescue_focus(&owner);
+        event.as_ptr()
     });
     if let Some(m) = unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::KeyDown, &keys) } {
         monitors.push(m);
     }
 
-    // ⌥ alone pressed or let go (only its changes are reported; the
-    // hardware's modifier state, nothing a page can set). ⌥ with ⇧, ⌘ or ⌃
-    // is not the notebook's (⌥⇧ arrows select word by word), so it counts
-    // as let go (2026-11-25; before, ⌥ with anything counted).
+    // ⇧⌥ held together or let go (only its changes are reported; the
+    // hardware's modifier state, nothing a page can set). With ⌘ or ⌃ too
+    // they are not the notebook's, so that counts as let go.
     let ev = events.clone();
-    let option = Cell::new(false);
+    let held = Cell::new(false);
     let flags = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
         let e = unsafe { event.as_ref() };
         if in_window(e) {
             let f = e.modifierFlags();
-            let others = NSEventModifierFlags::Shift | NSEventModifierFlags::Command | NSEventModifierFlags::Control;
-            let down = f.contains(NSEventModifierFlags::Option) && !f.intersects(others);
-            if option.replace(down) != down {
-                ev.option_key(down);
+            let down = f.contains(NSEventModifierFlags::Option | NSEventModifierFlags::Shift)
+                && !f.intersects(NSEventModifierFlags::Command | NSEventModifierFlags::Control);
+            if held.replace(down) != down {
+                ev.clip_keys(down);
             }
         }
         event.as_ptr()

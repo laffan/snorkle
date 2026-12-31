@@ -185,6 +185,7 @@
       edit,
       commit,
       editing: () => (open && open.link ? open.link.id : null),
+      typing: () => !!open,
       bareTap(cx, cy) { if (second('', cx, cy)) create(cx, cy); },
       // A key typed over the canvas: a note where the pointer is, begun
       // with it (or the note being typed, if one is open).

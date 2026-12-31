@@ -13,6 +13,7 @@ function createNotebook() {
     invoke: (cmd, args) => T.core.invoke(cmd, own(cmd) ? { ...(args || {}), space } : args),
     toast,
     copyText,
+    menu: openContextMenu,
     place: () => {
       const t = activeTab();
       return t && t.url && !t.private ? { url: t.url.full, title: t.title || '' } : null;
@@ -22,6 +23,9 @@ function createNotebook() {
     setClipMode,
     dragLink,
     drop: dropOnNotebook,
+    setFull: setNotebookFull,
+    sort: notebookSort(space),
+    readPicture: (id) => T.core.invoke('notebook_picture_words', { space, id }),
     count: (n) => { if (space === notebookSpace) setNotebookCount(n); },
   });
   return notebook;
@@ -97,19 +101,18 @@ $('se-delete').addEventListener('click', () => { if (editingDomain) deleteScript
 // Taps outside close the menu, and the overlaid sidebar in narrow windows.
 document.addEventListener('pointerdown', (ev) => {
   if (menuOpen && !$('menu-pop').contains(ev.target) && ev.target !== $('menu')) closeMenu();
-  if (!$('vm-pop').hidden && !$('vm-pop').contains(ev.target)) closeVmPop();
   if (backPopOpen() && !$('back-pop').contains(ev.target) && ev.target !== $('back')) closeBackPop();
-  if (!$('pin-pop').hidden && !$('pin-pop').contains(ev.target)) closePinPop();
-  if (!$('img-pop').hidden && !$('img-pop').contains(ev.target)) hideImageMenu();
   if (!$('actions-pop').hidden && !$('actions').contains(ev.target)) setActions(false);
   // Taps outside close the overlaid sidebar (narrow) and the flyout.
-  if ((narrow || flyoutMode()) && sidebarShown && !$('sidebar').contains(ev.target)) setSidebar(false);
+  if ((narrow || flyoutMode()) && sidebarShown && !$('sidebar').contains(ev.target) && !ev.target.closest('.ctx-menu')) setSidebar(false);
   // (A page's dialog stays until it is answered or its tab is left.)
   if (confirmAction && !confirmAction.dialog && !$('confirm-pop').contains(ev.target)) closeConfirm();
 });
 document.addEventListener('keydown', (ev) => {
   if (ev.key !== 'Escape' || editing) return;
-  if (!$('edit-modal').hidden) closeEdit();
+  if (ctxMenuOpen()) closeContextMenu();
+  else if (notebookFull()) setNotebookFull(false);
+  else if (!$('edit-modal').hidden) closeEdit();
   else if (historyOpen && $('sidebar').contains(document.activeElement)) setHistory(false);
   else if (!$('copy-modal').hidden) closePageCopy();
   else if (unblock) closeUnblock();
@@ -120,8 +123,6 @@ document.addEventListener('keydown', (ev) => {
   else if (flyoutMode() && sidebarShown) setSidebar(false);
   else if (!$('actions-pop').hidden) setActions(false);
   else if (backPopOpen()) closeBackPop();
-  else if (!$('pin-pop').hidden) closePinPop();
-  else if (!$('img-pop').hidden) hideImageMenu();
   else if (menuOpen) closeMenu();
   else if (modalOpen) setModal(false);
   else if (scriptsOpen) setScripts(false);

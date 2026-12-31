@@ -17,38 +17,23 @@
   const MIN_H = 24;
 
   function createLinkChips(host, env) {
-    let menu = null;
-
-    function closeMenu() {
-      if (!menu) return;
-      menu.off();
-      menu.el.remove();
-      menu = null;
-    }
-
-    function linkMenu(l, chip) {
-      closeMenu();
-      const m = el('div', 'notepad-link-menu');
-      const item = (svg, label, act) => {
-        const b = el('button');
-        b.type = 'button';
-        b.append(svg, el('span', '', label));
-        onPress(b, () => { closeMenu(); act(); });
-        m.appendChild(b);
-        return b;
-      };
-      if (l.text !== undefined) item(ICONS.edit(), 'Edit', () => env.edit(l)).className = 'notepad-menu-edit';
-      item(ICONS.trash(), 'Delete', () => env.remove(l));
-      m.addEventListener('pointerdown', (e) => e.stopPropagation());
-      host.appendChild(m);
-      const hr = host.getBoundingClientRect();
-      const cr = chip.getBoundingClientRect();
-      const below = cr.bottom - hr.top + 6;
-      m.style.left = `${Math.max(6, Math.min(cr.left - hr.left, host.clientWidth - m.offsetWidth - 6))}px`;
-      m.style.top = `${below + m.offsetHeight > host.clientHeight ? cr.top - hr.top - m.offsetHeight - 6 : below}px`;
-      const away = (e) => { if (!m.contains(e.target)) closeMenu(); };
-      setTimeout(() => window.addEventListener('pointerdown', away, true));
-      menu = { el: m, off: () => window.removeEventListener('pointerdown', away, true) };
+    // An item's menu (right-click, or held): the chrome's own
+    // (chrome/contextmenu.js, 2026-12-31), at the pointer; under the item
+    // when held with a finger.
+    function linkMenu(l, chip, ev = null) {
+      const t = l.target;
+      const typed = l.text !== undefined;
+      env.menu([
+        t.url && { label: typed ? 'Go to Its Page' : l.image ? 'Go Back to the Page' : 'Open', icon: 'go', run: () => env.goTo(t) },
+        typed && { label: 'Edit', icon: 'edit', keeps: true, run: () => env.edit(l) },
+        '-',
+        t.url && { label: 'Copy Link', icon: 'link', run: () => env.copyText(t.url.split('#:~:')[0], 'Link copied.') },
+        (typed || t.text) && { label: 'Copy Text', icon: 'text', run: () => env.copyText((typed ? l.text : t.text).trim(), 'Text copied.') },
+        l.image && { label: 'Copy Picture', icon: 'image', run: () => copyClipImage(l) },
+        (l.image || t.kind === 'quote') && !typed && { label: l.fixed ? 'Let It Move' : 'Fix in Place', icon: 'fix', run: () => env.toggleFixed(l) },
+        '-',
+        { label: 'Delete', icon: 'trash', danger: true, run: () => env.remove(l) },
+      ], ev && ev.pointerType !== 'touch' ? { x: ev.clientX, y: ev.clientY } : { node: chip }, { node: chip, touch: !!ev && ev.pointerType === 'touch', label: 'Notebook item' });
     }
 
     function applySize(l, e) {
@@ -337,7 +322,7 @@
     }
 
     function handlePresses(l, e) {
-      e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); linkMenu(l, e); });
+      e.addEventListener('contextmenu', (ev) => { ev.preventDefault(); linkMenu(l, e, { clientX: ev.clientX, clientY: ev.clientY }); });
       e.addEventListener('pointerdown', (ev) => {
         if (l.fixed) return;
         ev.stopPropagation();
@@ -348,7 +333,7 @@
         const z = env.zoom();
         let moved = false;
         let held = false;
-        const hold = setTimeout(() => { held = true; linkMenu(l, e); }, HOLD_MS);
+        const hold = setTimeout(() => { held = true; linkMenu(l, e, ev); }, HOLD_MS);
         capture(e, ev.pointerId);
         const move = (mv) => {
           if (held) return;
@@ -377,7 +362,7 @@
       });
     }
 
-    return { chip, closeMenu, linkAt, sizes };
+    return { chip, linkAt, sizes };
   }
 
   Object.assign(NB, { HOLD_MS, CHIP_TAP_PX, MIN_W, MAX_W, MIN_H, createLinkChips });

@@ -68,7 +68,7 @@ Platform mapping:
 | Share sheet, Files export, `UIReferenceLibraryViewController` | `NSSharingServicePicker`, `NSSavePanel` (window sheet), `showDefinitionForAttributedString:atPoint:` (Look Up) |
 | Memory warning, did-enter-background | libdispatch's memory-pressure source (warning or critical; 2026-11-23, `macos/pressure.rs`); on resigning active the core ticks and the session is written; on quit (`RunEvent::Exit`) the session is written synchronously (`Shared::flush_blocking`) |
 | OS version gate (`os::check`) | Safari's version (`/Applications/Safari.app`), since WebKit updates with Safari on older macOS too (`os::check_macos_safari`, minimum 26.0, newest known 27.2); it is also the version in the user agent |
-| `overrideUserInterfaceStyle` | `NSAppearance` (window; content views in dark pages mode) |
+| `overrideUserInterfaceStyle` | `NSAppearance` (the chrome's web view alone; content views have none of their own, 2026-12-31) |
 | Keychain, `WhenUnlockedThisDeviceOnly` | The data-protection keychain with the same class when the build is signed with an application identifier; otherwise the login keychain (`webkit/keychain.rs`) |
 
 **Window.** No title bar (`titleBarStyle: Overlay`, hidden title): pages run the full height. The
@@ -87,10 +87,9 @@ in desktop mode). On iPadOS the status bar is hidden (2026-11-23; tao's root vie
 drags (and un-fullscreens) a window by its top ~30 pt, so since 2026-11-24 the notebook's quote button
 does not sit there on iPadOS (the sidebar's rows started 30 pt down too, until the owner asked for
 no gap above the pins, 2026-11-24: the first row is now as far from the top as from the left, 10 pt,
-on every platform, the macOS title-bar strip lying over the top 8 pt), and the right panels reach the top but
-the notebook's bar (when it is the top one, `.dock-first`) keeps its buttons below the strip, which
-is filled with the notebook's own background (`IPAD_TOP_STRIP`, `html.ipados`; until the fourth
-round the panels themselves started 30 pt down, leaving a dark band). Pages still reach the top. A
+on every platform, the macOS title-bar strip lying over the top 8 pt), and the right panels reach the
+top. The notebook over the whole window (§5i) keeps its bar below the strip (`html.ipados`), filled
+with its own background. Pages still reach the top. A
 drag of the notebook's quote button begun there went to the system, which shrank the window out of
 full screen (owner report 2026-11-24).
 *Window controls (2026-12-08).* iPadOS 26 draws a windowed app's close, minimise and tile buttons
@@ -232,10 +231,15 @@ are applied asynchronously on the main queue, so WebKit callbacks never re-enter
   headers view, a per-tab outline mode with Detect Headers, was replaced on 2026-11-16 by the
   summary view, §5j, which installs nothing in pages.) The modes are constant styles installed as
   user scripts, plus one `evaluateJavaScript` to update already-loaded pages.
-  **Dark** (off by default; moon button; remembered across launches) makes content web views prefer a dark appearance
-  (`overrideUserInterfaceStyle`), so sites with their own dark theme use it (without the mode a content view is
-  always light over white, whatever the app's appearance; 2026-11-15); a constant detector
-  then checks the page's background (root, body, else the canvas) and, if it is light, marks the
+  **Dark** (off by default; moon button; remembered across launches) is a layer over pages, not a
+  preference told to them (2026-12-31). Sites are told the system's light or dark, always
+  (`prefers-color-scheme`, form controls, scroll bars): a content view has no appearance of its own,
+  and the browser's own colours (Settings → General → Appearance) are set on the chrome's web view
+  alone. (From 2026-11-15 until then a view was light unless the mode was on, and the mode made it
+  prefer dark, so the system's setting never reached a site.) With the mode on, a site already
+  showing dark, by whatever means, is left as it is but for its images, and one showing light is
+  inverted: a constant detector checks what the page shows (nine points of the view, then body, root,
+  else the canvas) and, if it is light, marks the
   root so a constant style inverts the page with hues kept (`invert(1) hue-rotate(180deg)`).
   Sections kept dark (2026-11-08): on an inverted page the detector also marks each element whose
   own opaque background (alpha ≥ 0.5, at least 24×16 pt) the inversion would show bright (shown
@@ -248,9 +252,8 @@ are applied asynchronously on the main queue, so WebKit callbacks never re-enter
   runs with the light check (document end, load, 1.5 s, and DOM changes at most every 0.5 s);
   marks are decided before the root is marked, so nothing transitions from the inverted state.
   Until the detector has run, the page is dimmed to 20% brightness so white pages do not flash
-  while loading. Sites get their own dark theme first (2026-11-15): when the mode is turned on for
-  a loaded page, the first check waits (≤ 0.6 s) for `prefers-color-scheme: dark` to reach the
-  page, and the page is checked again when the preference changes, when the root's or body's
+  while loading. The page is checked again when the system turns light or dark (hidden meanwhile, so
+  a site changing its theme is not shown inverted on the way), when the root's or body's
   `class`, `style` or theme attributes change (a site applying its theme from a script) and when
   their colour transitions end; `<meta name="color-scheme">` counts as opting in. Images, video and embeds are never shown inverted and are dimmed to 60% until
   pointed at (with hide media on, its gray boxes stay, and what it reveals is shown un-inverted). With black and white also on, the root filter includes `grayscale`.
@@ -260,7 +263,9 @@ are applied asynchronously on the main queue, so WebKit callbacks never re-enter
   A filter on a playing `<video>` is not reliably applied by WebKit while the root's inversion
   still is, which showed videos inverted (2026-11-02; see OPEN_QUESTIONS 65).
   Pages are black and white with media hidden by default: images, video, canvas, embedded
-  objects and video-player iframes keep their boxes but are drawn as gray rectangles; pointing
+  objects and video-player iframes keep their boxes but are drawn as gray rectangles (a dark gray on
+  a page showing dark, 2026-12-31: `viewmodes/tone.rs`, which marks the root while hide media or
+  night vision is on without dark pages); pointing
   at one fades it in (0.3 s) in black and white. Media under an overlay (video players, images
   behind links) never get `:hover`, so a pointer tracker marks whatever media are under the
   pointer (`elementsFromPoint`, plus video boxes by geometry). CSS background images are
@@ -304,9 +309,9 @@ are applied asynchronously on the main queue, so WebKit callbacks never re-enter
   with night vision the root's filter is cleared and dark pages' inversion moves into the grey
   layer (`invert(1) hue-rotate(180deg) grayscale(1)`), which draws the same picture; a dark page
   with a transparent root is given a black one (the red layer would otherwise paint the
-  transparent canvas); top-layer elements (`:modal`, `:popover-open`, `:fullscreen`) get a red
-  multiply of their own. The content views' native canvas is pure red (light) or black (dark)
-  while it is on (`set_light` / `set_dark`). The chrome draws the same two layers over its own
+  transparent canvas; `tone.rs` finds such a page while dark pages is off, 2026-12-31); top-layer elements (`:modal`, `:popover-open`, `:fullscreen`) get a red
+  multiply of their own. The content views' native canvas is pure red, or black with dark pages,
+  while it is on (`set_canvas`). The chrome draws the same two layers over its own
   document (`ui/style/`, `applyNightVisionChrome`), keeping a copy of the setting so it is red
   from its first frame. Save for Later's plain preview leaves it on. Native UI (menus, sheets, the
   keyboard, selection handles, full-screen video) is not covered. OPEN_QUESTIONS: Night vision.
@@ -578,7 +583,7 @@ off at the end and clears focus notices. A page blocked by focus mode shows "Foc
 and the end time; the main list is checked first, so a site on both lists shows the main notice.
 The menu item reads "Focus Mode Until <time>…" while it is on. While it is on, pins and bookmarks
 whose saved address it blocks are greyed out (35 % opacity) and their buttons disabled
-(2026-12-09); right-click still opens their item menu and they can still be dragged. The chrome asks
+(2026-12-09); right-click still opens their menu and they can still be dragged. The chrome asks
 `focus_blocked` (addresses in, booleans out; matching stays in `BlockList::blocked_by`) after the
 pins or bookmarks are drawn and whenever focus mode or its list changes (`focus.js`,
 `markFocusBlocked`).
@@ -598,14 +603,16 @@ smaller; sites that serve an enlarged layout to a narrow iPad window get their w
 2026-11-03 this was `WKWebView.pageZoom`, which scaled text and boxes inside the same viewport.)
 
 **Pins and bookmarks:** opening one returns to its tab as it was left (since 2026-11-03; before,
-it always loaded the item's page again). Right-click on one (⌘-click on a pin) opens its menu: Copy URL (the page its tab shows, or the saved
-address if it has no tab), Edit… and Return to Original URL (its tab loads the saved address);
-tabs get the same menu on right-click without Return to Original URL. The menu has no border
-(2026-12-09). Copy URL (and the URL bar's copy button, Copy Address, the console and the notebook's
-copies) puts the text on the system pasteboard natively (`copy_text`, 2026-12-09) instead of
-through `navigator.clipboard`, which did nothing in the chrome's web view (owner report); the web
-API is kept only as the fallback where the app has no pasteboard (Linux). Since 2026-11-24 the menu also
-has the group actions, Remove and Send to (§5l, §5m), and ⌘-click on a bookmark or tab chooses it
+it always loaded the item's page again). Right-click on one (⌘-click on a pin, a finger held on
+one) opens its menu: Copy Link (the page its tab shows, or the saved address if it has no tab),
+Edit… and Return to Original Page (its tab loads the saved address), then where it can go (Move to
+Pins or Bookmarks, its group, Send To ▸, §5l, §5m) and, last, Unpin… or Remove Bookmark; tabs get
+the same menu without Return to Original Page, with Pin, Add Bookmark and Close Tab. How the menus
+look and work: §5o. Copy Link (and the URL bar's copy button, Copy Image Address, the console and
+the notebook's copies) puts the text on the system pasteboard natively (`copy_text`, 2026-12-09)
+instead of through `navigator.clipboard`, which did nothing in the chrome's web view (owner report);
+the web API is kept only as the fallback where the app has no pasteboard (Linux). Since 2026-11-24
+⌘-click on a bookmark or tab chooses it
 instead (§5m). **Edit** (2026-11-09) is one
 dialog for tabs, pins and bookmarks: title, URL and an emoji shown instead of the favicon (typed, or
 chosen from a grid of common emoji). For a pin or bookmark the URL is read like the address bar
@@ -615,13 +622,16 @@ alike (`storage::clean_emoji`; kept when a pin moves into the bookmarks, dropped
 a tab the title is its own name (`Tab::name`, shown instead of the page's title; empty follows the
 page), the emoji `Tab::emoji` (both saved with the session, `Browser::set_tab_label`), and a changed
 URL loads in the tab like the address bar. Bookmark rows are one line, like tabs. **Pins:** up to 12
-(three rows of four); their menu adds Return to Bookmark (moves it to the top of the bookmarks). A
+(three rows of four). A
 pin's × asks first (2026-11-24: "Unpin …?", beside the pin; its tab stays open as an ordinary tab). **Appearance**
-(Settings → General: System, Light, Dark) sets the chrome's colours (`data-theme`) and the
-window's `overrideUserInterfaceStyle`, so system UI follows it. Pages do not (2026-11-15): a
-content view is light over a white canvas unless dark pages mode is on for it (until then a view
-without the mode followed the window, and pages without a background of their own were drawn on
-the system's black).
+(Settings → General: System, Light, Dark) sets the chrome's colours (`data-theme`) and its web
+view's `overrideUserInterfaceStyle`, so its keyboard follows it. Pages and the window do not: they
+have the system's setting (2026-12-31; see View modes, Dark). A page without a background of its own is
+white, as in Safari, unless it declares a dark `color-scheme` and the system is dark (the view is
+opaque, so WebKit paints that canvas).
+
+**Dividers** (2026-12-31): a hairline (`--hair`, one device pixel) lies between the pins, the
+bookmarks and the tabs, inset 14 pt; none beside an empty part.
 
 **Offline copies:** when a pinned or bookmarked page finishes loading, the host saves it as a web
 archive (`createWebArchiveData`), at most every 10 minutes per page, under the pin's or
@@ -675,9 +685,9 @@ says so). Settings → General → Links to apps → Automatic restores WebKit's
 (`googledocs:`) still ask first ("Open App" / "Stay in Browser"), and are blocked without a tap.
 
 **Image menu:** right-click or ⌘-click (not on a linked image) on an image in a page offers Copy
-Image, Share…, Download… and Copy Address (C21). Copy, Share and Download fetch the image natively
+Image, Copy Image Address, Share… and Save Image… (C21; Safari's words since 2026-12-31). Copy, Share and Save fetch the image natively
 (ephemeral session, no cookies, `image/*` only, ≤ 25 MB): Copy puts it on the pasteboard, Share
-opens the share sheet with it as a file, Download opens the Files export picker. A long press is
+opens the share sheet with it as a file, Save opens the Files export picker. A long press is
 WebKit's own (2026-12-02, as in Safari): on iPadOS the image lifts and can be dragged to another
 app or onto the notebook (§5i), or WebKit's image menu shows. Until then a 0.5 s press opened this
 menu and iOS's long-press callout was turned off for images, which also kept WebKit from starting
@@ -689,7 +699,7 @@ page's committed URL, as a popover from the button (so Instapaper and other shar
 appear). Selecting text on a page shows a small menu above it, cut out of the page (2026-12-02;
 until then Google This, Ask AI and Define): **Copy** (WebKit copies the selection itself, `copy:`
 on the tab's web view, as ⌘C), **Send to Notebook** (a quote with a link to the sentence, as
-⌥-click on a selection) and **Research** (a research session about the selection, §5l). A
+⇧⌥-click on a selection) and **Research** (a research session about the selection, §5l). A
 right-click on text selects its sentence (WebKit would select the word) and draws a handle at
 each end of the selection; dragging a handle moves that end. A right-click inside the selection
 keeps it, and a right-click on a link, a field or an image keeps its own menu. A watcher in the
@@ -743,12 +753,11 @@ Native page views sit above the chrome's webview, so the chrome cannot draw over
 in holes (§5f). Panels that should leave the page visible dock beside it instead: the chrome
 reports `right` and `bottom` insets and the host shrinks the content area. Site scripts dock on
 the right, full height; otherwise the AI panel (the summary with the page chat in it, §5j, §5g)
-and the Notebook (§5i) do, in that order from the top, sharing the height when both are open (in
-narrow windows site scripts and the AI panel overlay and hide the page). Each session (everyday
+does (in narrow windows both overlay and hide the page). The Notebook was docked there too until
+2026-12-31; it is in the sidebar now (§5i). Each session (everyday
 browsing and each research session, §5l) has its own: whether the AI panel and the Notebook are open
 (remembered across launches). The right panels' width is dragged at their left edge (260–640 pt, at most 60% of the
-area, remembered). ⌘⇧\ shows or hides the Notebook, as its button does (2026-11-25; until then it hid
-all the right panels without turning them off, and showed them again). The console
+area, remembered). ⌘⇧\ shows or hides the Notebook, as its button does. The console
 docks at the bottom. A ring around the `{ }` row in the ⋯ popup marks pages an enabled site script
 applies to (until 2026-11-24 also a ring on the ⋯ button, which read as a stray white circle in the
 dark appearance). When the content area grows (a panel closes), the
@@ -815,8 +824,8 @@ tabs) and the × of bookmarks and domain headings appear only while the row is p
 touch-only devices: on the active tab or bookmark, and always on domain headings).
 **Save for Later** (2026-11-09; `snorkle_core::later`, `later/`): a tab's tray button (and a
 visit's in History, which loads the page in a hidden tab first, §5f) saves its page. 1.5 s before
-the capture the view modes are taken off the loaded page only (`viewmodes::plain_js`) and its view
-drawn light (`force_plain`), so hidden images and CSS backgrounds load and the archive holds them;
+the capture the view modes are taken off the loaded page only (`viewmodes::plain_js`,
+`force_plain`; its light or dark stays the system's), so hidden images and CSS backgrounds load and the archive holds them;
 the page briefly shows that way before the tab closes (`saved::save`; put back if saving fails). The
 tab's mode settings and the scripts installed for later loads are not touched. It saves the page as
 an **archive** that works offline (below), stores the committed page and title (≤ 200 pages), and
@@ -882,7 +891,7 @@ script navigations and redirects out of the archive go nowhere. "+" opens the sa
 a bar above the pill: each link tapped on the page (same host, at most 30 pages) is chosen or
 unchosen in the core instead of navigating; Add loads each chosen page live in that tab, captures
 it the same way into the same archive (resources shared), and shows the saved copy again.
-Tabs and bookmarks are listed in a resizable sidebar along the left edge (200–420 pt, at most half the window). Dragging a tab into the bookmarks bar bookmarks it there, bookmarks reorder by dragging, dragging one tab onto the middle of another pairs them in split view, onto the top or bottom 30% of a row (or below the last) moves it there (2026-11-09, `Browser::move_tab`; the session keeps the order), and dragging a tab out of its pair unsplits it. A tab's close button appears on hover (on the active tab on touch-only devices); so does a pin's unpin button. Each pin and bookmark has its own tab (`Tab::launcher`, saved in the session): opening it returns to that tab, which is not listed with the other tabs, and the pin or bookmark is shown as selected; removing the pin or bookmark lists the tab again. New Tab (⌘T, or the menu; since 2026-11-08) is a real tab: an empty tab shows the start page on the chrome's surface (no web view exists until it navigates), with the new-tab input a little above the middle of its pane (its middle at 40% of the pane's height; in split view, the focused half) and Arc-style rows under it: typing fuzzy-matches open tabs, pins, bookmarks and then history (the latest 500 visits, one row per page, loaded when the start page opens), and the first rows go to, search for, or, for a single word, define what was typed. Go to, Search and history rows load in that tab; choosing another tab, pin or bookmark switches to it and closes the empty tab (unless it is half of a split), as Chrome's omnibox does. Escape clears the input; its placeholder is "search / url" (2026-11-24). Since 2026-11-24 the start page has no URL bar, its input (52 pt tall, 600 pt wide at most) sits at the middle of the pane (the pill and its AI and Notebook buttons are hidden while an empty tab is shown; ⌘⇧\ still shows or hides the Notebook), lists nothing until something is typed (before, open tabs, pins, bookmarks and recent history were listed at once), is drawn in the sidebar's own background, and its input is a field rounded alike at all four corners, with the rows in a separate card under it. There is at most one empty New Tab (2026-11-24): ⌘T or the menu in an empty tab of the same profile only focuses its input, and an empty tab left for another (never loaded, not half of a split, no pin's or bookmark's) closes (`Browser::new_tab`, `abandoned_blank`). **Define** (single words only, `ai::clean_word`) shows the chat's model's dictionary-style definition in a card above the input (2026-11-09; before, it opened the chat panel), after asking which word was meant if the model thinks it is misspelt (§5g). **Each launch** restores the saved tabs unloaded and greets the user with a new start-page tab after the saved active tab (`Browser::restore_session_with_start_tab`); returning from the background is not a launch and adds nothing, and a cold launch from a link in another app shows that link instead. Empty tabs are never saved, so launches do not pile them up. **Page behind new tabs** (2026-12-06, Settings → General → New tab; off by default): a web page fills the start page's pane behind its field (default address `https://pdimagearchive.org/infinite-view/`, the Public Domain Image Archive's pannable wall of pictures; the address can be changed there, and Rust holds the default since the chrome names no remote addresses). It is one hidden tab of the default profile (`browser/backdrop.rs`, modelled on the History preview's tab): made, without a web view, when the setting is turned on (so its view modes are installed before its page is made), loaded through the navigation policy when a start page of a non-private tab comes on screen, then kept live and shown again for later start pages (discarded under the budget while hidden; loaded again, like a failed load, only when a start page next appears). It is never listed, saved, recorded, reopened or made active, and goes only when the setting is turned off or its address changed. The chrome cuts the field, its rows and the definition card out of it as holes (`ChromeState.backdrop`; `backdrop.js` follows their size), so the page shows around them and takes clicks, scrolling and dragging everywhere else. A link followed in it loads in the start page's tab (the tab then shows that page; the backdrop stays on its own); script and form navigations away from it are cancelled. Its view modes are its own: images are never hidden, and with **Darken images** pictures are in black and white at 35 % brightness until pointed at (`viewmodes::DIM_CSS`; then the app-wide black and white and dark pages do not apply to it, so a picture pointed at shows as it is); night vision applies as everywhere. Private tabs' start pages show no backdrop. (Until 2026-11-08 New Tab opened a palette over the hidden content area and no tab existed until a row was chosen.) The bottom bar holds the menu (New Tab, New Private Tab, Turn On/Off Night Vision, History, Downloads, Console, Settings), New Research Session (a book), dark pages, colour, and show images and video; with a pointer its buttons show only while the sidebar is pointed at or has focus (2026-11-23). Pins are bare icons (a dot under the one whose tab is shown); empty pins and bookmarks take no room and show no explainer text, and open up as dashed drop targets while a row is dragged (2026-11-23). The chrome itself is black and white (grey palette, plus `filter: grayscale(1)` on its root for favicons and emoji). Settings deletes cache, cookies, site data, or logins (cookies and site data) from every profile's store. In windows at least 700 pt wide the sidebar is
+Tabs and bookmarks are listed in a resizable sidebar along the left edge (200–640 pt, at most half the window; 420 until 2026-12-31, when the notebook came to share it). Dragging a tab into the bookmarks bar bookmarks it there, bookmarks reorder by dragging, dragging one tab onto the middle of another pairs them in split view, onto the top or bottom 30% of a row (or below the last) moves it there (2026-11-09, `Browser::move_tab`; the session keeps the order), and dragging a tab out of its pair unsplits it. A tab's close button appears on hover (on the active tab on touch-only devices); so does a pin's unpin button. Each pin and bookmark has its own tab (`Tab::launcher`, saved in the session): opening it returns to that tab, which is not listed with the other tabs, and the pin or bookmark is shown as selected; removing the pin or bookmark lists the tab again. New Tab (⌘T, or the menu; since 2026-11-08) is a real tab: an empty tab shows the start page on the chrome's surface (no web view exists until it navigates), with the new-tab input a little above the middle of its pane (its middle at 40% of the pane's height; in split view, the focused half) and Arc-style rows under it: typing lists what matches it under headings, in this order (2026-12-31): Pins, Bookmarks, Clips (the notebook's items, `notebook_items`: their titles, sites and words, no pictures), History (the latest 2,000 visits, one row per page) and Open Tabs. Matching is fuzzy (`ui/chrome/fuzzy.js`: letters in order, with a word's start, runs of letters and the site weighted up; a looser spelling counts only in titles and sites), and an exact address or a site's first letters still decide what ↩ does; a clip's row shows it in the notebook, and the first rows go to, search for, or, for a single word, define what was typed. Go to, Search and history rows load in that tab; choosing another tab, pin or bookmark switches to it and closes the empty tab (unless it is half of a split), as Chrome's omnibox does. Escape clears the input; its placeholder is "search / url" (2026-11-24). Since 2026-11-24 the start page has no URL bar, its input (52 pt tall, 600 pt wide at most) sits at the middle of the pane (the pill and its AI and Notebook buttons are hidden while an empty tab is shown; ⌘⇧\ still shows or hides the Notebook), lists nothing until something is typed (before, open tabs, pins, bookmarks and recent history were listed at once), is drawn in the sidebar's own background, and its input is a field rounded alike at all four corners, with the rows in a separate card under it. There is at most one empty New Tab (2026-11-24): ⌘T or the menu in an empty tab of the same profile only focuses its input, and an empty tab left for another (never loaded, not half of a split, no pin's or bookmark's) closes (`Browser::new_tab`, `abandoned_blank`). **Define** (single words only, `ai::clean_word`) shows the chat's model's dictionary-style definition in a card above the input (2026-11-09; before, it opened the chat panel), after asking which word was meant if the model thinks it is misspelt (§5g). **Each launch** restores the saved tabs unloaded and greets the user with a new start-page tab after the saved active tab (`Browser::restore_session_with_start_tab`); returning from the background is not a launch and adds nothing, and a cold launch from a link in another app shows that link instead. Empty tabs are never saved, so launches do not pile them up. **Page behind new tabs** (2026-12-06, Settings → General → New tab; off by default): a web page fills the start page's pane behind its field (default address `https://pdimagearchive.org/infinite-view/`, the Public Domain Image Archive's pannable wall of pictures; the address can be changed there, and Rust holds the default since the chrome names no remote addresses). It is one hidden tab of the default profile (`browser/backdrop.rs`, modelled on the History preview's tab): made, without a web view, when the setting is turned on (so its view modes are installed before its page is made), loaded through the navigation policy when a start page of a non-private tab comes on screen, then kept live and shown again for later start pages (discarded under the budget while hidden; loaded again, like a failed load, only when a start page next appears). It is never listed, saved, recorded, reopened or made active, and goes only when the setting is turned off or its address changed. The chrome cuts the field, its rows and the definition card out of it as holes (`ChromeState.backdrop`; `backdrop.js` follows their size), so the page shows around them and takes clicks, scrolling and dragging everywhere else. A link followed in it loads in the start page's tab (the tab then shows that page; the backdrop stays on its own); script and form navigations away from it are cancelled. Its view modes are its own: images are never hidden, and with **Darken images** pictures are in black and white at 35 % brightness until pointed at (`viewmodes::DIM_CSS`; then the app-wide black and white and dark pages do not apply to it, so a picture pointed at shows as it is); night vision applies as everywhere. Private tabs' start pages show no backdrop. (Until 2026-11-08 New Tab opened a palette over the hidden content area and no tab existed until a row was chosen.) The bottom bar holds the menu (New Tab, New Private Tab, Turn On/Off Night Vision, History, Downloads, Console, Settings), New Research Session (a book), dark pages, colour, and show images and video; with a pointer its buttons show only while the sidebar is pointed at or has focus (2026-11-23). Pins are bare icons (a dot under the one whose tab is shown); empty pins and bookmarks take no room and show no explainer text, and open up as dashed drop targets while a row is dragged (2026-11-23). The chrome itself is black and white (grey palette, plus `filter: grayscale(1)` on its root for favicons and emoji). Settings deletes cache, cookies, site data, or logins (cookies and site data) from every profile's store. In windows at least 700 pt wide the sidebar is
 docked: the chrome reports `left = sidebar width` and the native content container starts to its
 right. In narrower windows it slides over the content area, and the content view is hidden
 while it is open (`overlay`), so a page can never draw over the sidebar or the toolbar. Both
@@ -892,6 +901,17 @@ edge; pointing at it (or tapping it, without a pointer) shows the sidebar as a p
 20 pt from the top and bottom, rounded on the right, over the page (a hole); it goes away 0.28 s
 after the pointer leaves it, or on a tap outside or Escape. In narrow windows the tab opens the
 overlaid sidebar instead.
+
+**Keys on a new tab** (2026-12-31, owner report: there were still cases where its field took no
+typing). Three causes were found by reading and in a mock of the bridge: the field was focused in
+the chrome while the native keyboard focus stayed with a page (the one just hidden, or the one shown
+behind new tabs), `focus_chrome` said nothing about failing, and whatever took the focus away
+afterwards (a closing panel, a window switch, a press on the start page) left the field without it.
+Now `focus_chrome` answers whether the chrome's web view became first responder and is asked again a
+few times until it does; the page behind new tabs never takes the focus by itself; a printing key
+typed while nothing has the focus on a start page goes to the field; and on macOS a key pressed while
+the window itself, or a hidden page, is first responder gives the focus to the chrome first
+(`keys::rescue_focus`).
 
 **Back list** (2026-12-08): holding Back for 450 ms (or a right-click on it) lists the tab's
 earlier pages, newest first, at most 15 (`back_list`: WebKit's `backForwardList.backList`, read on
@@ -905,15 +925,43 @@ Navigations the core cancels (blocked addresses) never reach WebKit, so they are
 
 One notebook for every page, not bound to a tab: the notepad of laffan/zotero-helper
 (`src/notepad/`, `NotepadBody.tsx`) ported to the chrome as plain DOM (`ui/notebook/`,
-`ui/notebook.css`). The toggle sits between the menu and Save for Later at the sidebar's foot; the
-notebook docks right of the page with the other right panels (remembered open or closed; ⌘⇧\
-shows or hides it, 2026-11-25). Since 2026-11-25 it is drawn in the sidebar's colour, and its bar is
+`ui/notebook.css`). Its button is in the URL bar, and ⌘⇧\ shows or hides it (remembered open or closed).
+
+**Where it is** (2026-12-31, owner request; until then right of the page). *In the sidebar:* the
+lower part of the tabs' column, under a division that is dragged (its share of the column is
+remembered, `notebookShare`; the tabs keep at least 110 pt, the notebook 150; a double-click sets
+half). It is as wide as the sidebar, and hides with it; opening it shows the sidebar. *Over the whole
+window:* the button at the right of its search field (or Escape, or a link followed, to go back).
+In windows under 700 pt it has only that form. `ui/chrome/notebook-dock.js` moves the one element
+between the two.
+
+**What is in view** (`ui/notebook/view.js`). In the sidebar the pad moves up and down only: one part
+of it at a time, across the panel's whole width, at the scale that fits it (100 % at most), so
+nothing lies out of reach to the side. The parts are the columns (below) and, for what is in none,
+bands of items that lie one above the other; with more than one, a row of ‹ name › under the tools
+goes from one to the next (the name lists them all). A pinch zooms only in the full window, where the
+pad pans any way, always with some of it in view. A finger's pan goes on with the speed it had.
+
+**Columns and sorting** (`ui/notebook/sort.js`; `ai::sort_request`). The pad can have columns: a name, a
+place and a width each (`pad.columns`), headed on the pad in the full window; an item is in the one
+its middle lies in, so dragging it out is all it takes to move it. The Sort button's menu: **Sort Older
+Items** asks the AI service chosen for the Notebook (Settings → AI) to put what was added before
+today, and is in no column yet, into categories, using the columns there are or adding new ones;
+**Sort Everything, Today's Too** makes the columns anew; **Sort Automatically** (on once a service is
+connected) does the first by itself, at most once a day for each notebook, as it is shown. Today's
+items are never moved otherwise, and stay at the left, headed New, where new ones go. Items that
+touch, and ink over an item, move as one. When an item was added is read from its id (`madeAt`).
+What a service is told of an item: what it is, its page's title and site, and its first 200
+characters; never its picture or whole address. It answers with names and numbers only
+(`ai::parse_sort`); the chrome does the moving. The whole arrangement is one Undo.
+
+Since 2026-11-25 it is drawn in the sidebar's colour, and its tools are
 one capsule drawn as the URL bar is (the bar's colour, a hairline border, round ends) with no line
 under it: the quote button and the scissors (plain tools, no longer an orange pill), the list
-(2026-12-09, below; until then the minimap and the scroll link were here), search, a switch of
-ink / red / eraser / lasso, and undo; there is no close button
+(2026-12-09, below), Sort, a switch of
+ink / red / eraser / lasso, and undo, under the search field; there is no close button
 (the Notebook button and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
-stroke costs the same on a full pad), a finger or a wheel pans, a press held still draws a lasso
+stroke costs the same on a full pad), a finger or a wheel moves the pad, a press held still draws a lasso
 (framed selection, Delete, drag to move, ⌫, Escape), two taps type a note in Markdown (headings,
 bold, italic, links, highlights, quotes, tasks, lists), links are chips (dragged, tapped to go,
 held for Delete / Edit, sized by a grip, fixed by a pin under the ink), undo takes back each
@@ -921,7 +969,7 @@ change, and the trash can clears it after asking. A note remembers the page it w
 (its site shows small above it; a tap goes there). Not ported: the floating window, auto-shift,
 Pencil double-tap. **Removed 2026-12-09** (owner request): the minimap (the whole pad small, down
 the left) and the scroll link (the pad glided to what was written about the page shown).
-**Zoom** (2026-12-09): two fingers pinch the pad (the point between them stays under them, and
+**Zoom** (2026-12-09; in the full window only since 2026-12-31): two fingers pinch the pad (the point between them stays under them, and
 moving them together pans), and so does a trackpad: WebKit's `gesturestart`/`gesturechange` events,
 or a wheel event with `ctrlKey` as other engines send it; once a gesture event has been heard,
 wheels with `ctrlKey` are ignored so one pinch cannot zoom twice, and gesture events are ignored
@@ -929,7 +977,7 @@ while fingers are on the screen (on iPadOS a finger pinch sends both). 25 % to 4
 scales (ink, chips, typed notes, labels, the dot grid); new items, pastes, search and drags work in
 the pad's own units. The zoom is kept with the pan (`pan.z`, clamped to the same limits by
 `notebook::clean`, 1 when absent); while it is not 100 % a small label at the canvas's lower right
-shows it, and a press sets it back to 100 % about the middle of the view (`ui/notebook/zoom.js`).
+shows it (in the full window), and a press sets it back to 100 % about the middle of the view (`ui/notebook/zoom.js`).
 **List** (2026-12-09): the list button lays a list over the canvas of every link, quote, clip and
 typed note (what the Notebook button counts; not handwriting), top to bottom as they lie on the pad:
 a 44 pt thumbnail (a clip's picture, cropped from its top left; for the rest an icon of the kind),
@@ -946,13 +994,18 @@ page's title. When the headline is the words of one of the clip's links (a story
 the row shows that link's site and opens it, rather than the page the clip was made on. A trash can at the row's
 right (shown on hover or focus, always on touch-only devices) deletes the item, which Undo brings
 back. It follows the pad while open (`ui/notebook/list.js`; textContent only).
-**Search** (2026-11-16, not in zotero-helper): the magnifier in the bar, or ⌘F while the notebook
-has the focus (⌘G / ⌘⇧G step; elsewhere they still find in the page), opens a field under the bar.
-It finds typed notes' and quotes' words and, for every item including handwritten notes, the title
-and address of the page it came from; every word must appear, case and accents ignored.
-Handwriting itself is not read. Matches are outlined (handwritten notes framed), everything else
-faded; ↩ / ⇧↩ go through them top to bottom and glide the pad to each. Chrome only: no command,
-nothing stored.
+**Search** (2026-11-16, not in zotero-helper; reworked 2026-12-31): a field that is always there,
+first in the bar (⌘F while the notebook has the focus goes to it; ⌘G / ⌘⇧G step; elsewhere they
+still find in the page). It finds typed notes' and quotes' words, clips' words and links, and, for
+every item including handwritten notes, the title and address of the page it came from; every word
+must appear, case and accents ignored. Handwriting itself is not read. The words found are marked
+where they stand, with boxes laid over them: in text, where its letters are drawn (not the CSS Custom
+Highlight API, which WebKit leaves out where text cannot be selected, as here: WebKit bug 278455); in
+a clip's picture, from where text recognition found each word (`target.words`: left, top,
+width, height in ten-thousandths of the picture, and the word; at most 800). Clips made before have
+no such places: the first search that finds one reads its stored picture again
+(`notebook_picture_words`). Items found are outlined too (handwritten notes framed), everything else
+faded; ↩ / ⇧↩ go through them, part by part, top to bottom, and bring each into view.
 
 Since 2026-11-16 the notebook's button sits in the URL bar (since 2026-11-23 between the AI
 button and ⋯), and the URL bar's share button is its last button, right of the address field.
@@ -963,35 +1016,37 @@ address as a link). The paste is caught in a hidden field so the system's own pa
 text; no clipboard permission is asked.
 
 Bringing things in (C23): a constant watcher in every page's client world reports
-- ⌥ held (2026-11-24; reworked 2026-11-25): the element under the pointer is outlined with the clip
+- ⇧⌥ held together (2026-11-24; reworked 2026-11-25; ⌥ alone until 2026-12-31, which sites and the
+  system use for other things): the element under the pointer is outlined with the clip
   stage's dashed border: an image, video or canvas, else the innermost element laid out as a block
   (at least 16 × 12 pt; one larger than the view in both directions is not taken), widened to a
   link that wraps it whole (a story card, as on nytimes.com, where the headline and summary are
-  inside one link). Scrolling up while ⌥ is held grows the outline to the next larger element
-  around it, scrolling down shrinks it back (the page does not scroll meanwhile). ⌥-click clips the
+  inside one link). Scrolling up while ⇧⌥ are held grows the outline to the next larger element
+  around it, scrolling down shrinks it back (the page does not scroll meanwhile). ⇧⌥-click clips the
   outlined element at once, with no confirmation (2026-11-25; until then a link, a sentence or a
-  selection got a "Send to Notebook" button first, and ⌥-click on a link added a link instead): its
+  selection got a "Send to Notebook" button first, and a click on a link added a link instead): its
   report is the element's box cut to the view, and the region read back for it is that element's own
-  text and links (below). ⌥-click works whether or not the page heard ⌥ go down: a page hears key
-  events only while it has keyboard focus, and before, an ⌥-click without a key event or pointer move
-  in between was swallowed and did nothing (and so was a second ⌥-click without letting ⌥ go). The
-  press's own modifier state now counts, and on macOS the app tells the pages on screen when ⌥ alone
-  goes down or up (`notebook::alt_js`, from the window's modifier monitor), so the outline shows
+  text and links (below). ⇧⌥-click works whether or not the page heard the keys go down: a page hears key
+  events only while it has keyboard focus, and before, a click without a key event or pointer move
+  in between was swallowed and did nothing (and so was a second click without letting go). The
+  press's own modifier state now counts, and on macOS the app tells the pages on screen when ⇧⌥
+  go down or up (`notebook::alt_js`, from the window's modifier monitor), so the outline shows
   without focus. After a clip the outline hides until the pointer moves on;
-- ⌥-click on a selection: the selection is quoted at once (read as the selection menu reads it,
+- ⇧⌥-click on a selection: the selection is quoted at once (read as the selection menu reads it,
   C20; a quote linking back with a text fragment, `#:~:text=`); until 2026-11-25 behind "Send to
   Notebook";
-- ⌥-drag, or a drag while the scissors are on (clip mode, which then ends): while ⌥ is held over
+- ⇧⌥-drag, or a drag while the scissors are on (clip mode, which then ends): while ⇧⌥ are held over
   a page (key events, or the modifier state of pointer moves), and in clip mode, a cover lies over
   the page: a crosshair, and every press goes to it, so no text is selected and nothing is
-  followed (2026-11-16). Holding ⌥ alone does not dim the page; it dims once a drag begins (the
+  followed (2026-11-16). Holding ⇧⌥ alone does not dim the page; it dims once a drag begins (the
   stage's shade around its box), and in clip mode the cover also fades it slightly (2026-11-16,
-  replacing a fade whenever ⌥ was held). ⌥ with ⇧ (or ⌘, ⌃) is not the notebook's: no cover,
-  no ⌥-click, no clip, so ⌥⇧ arrows select word by word as usual. A drag draws a dashed box that stays as a stage, as
+  replacing a fade whenever they were held). ⇧⌥ with ⌘ or ⌃ is not the notebook's, and any
+  other key pressed while they are held takes the cover away until they are let go, so ⇧⌥ with the
+  arrows selects word by word as usual. A drag draws a dashed box that stays as a stage, as
   zotero-helper's clip mode: its corners size it, a press inside moves it, a press outside draws
   another; Clip (or ↩) makes the clip, × (or Escape) drops it. Every handler takes only real input
   (`isTrusted`). A clip carries the text it shows, for search, not shown: the page's text laid out
-  in the region (and images' `alt`; for an ⌥-clicked element, only the element's own, 2026-11-25),
+  in the region (and images' `alt`; for a ⇧⌥-clicked element, only the element's own, 2026-11-25),
   read before the picture, and the lines Apple's on-device text recognition (Vision,
   `webkit/ocr.rs`) reads in the picture that the page's text lacks. Its links are the element's
   links laid out in the region and the link the element is inside, if any; for a drawn box, the
@@ -1029,9 +1084,10 @@ another page). Before, a tap on a clip whose page was the one shown did nothing 
 finds a clip by its links' words and sites; the export lists them under its picture.
 
 Where things from pages land (2026-11-25): where they were dropped on the canvas; otherwise
-(⌥-click, a clip drawn on the page, the quote button, Send Page to Notebook) under everything on
-the pad, 24 pt below the lowest item and in line with the lowest chip, so clips made one after
-another form one column. The pad then pans to the new item: it glides there while the notebook is
+(⇧⌥-click, a clip drawn on the page, the quote button, Send Page to Notebook) under everything in
+the part of the pad that new things go to (left of the columns, 2026-12-31), 24 pt below the lowest
+item and in line with the lowest chip, so clips made one after another form one column; a clip is
+shown at most 340 pt wide, a column's width, until it is sized. The pad then goes to the new item: it glides there while the notebook is
 shown (unless the item is in view already), and is left there for next time while it is hidden.
 Chips are measured even while the notebook is hidden (laid out apart, off screen), and a clip's
 picture has its proportions (read from its JPEG or PNG header) before it is decoded, so a chip's
@@ -1167,7 +1223,7 @@ renames in place. Every session is a row at the foot of the sidebar, above its b
 above them, shown with the foot's buttons (while the sidebar is pointed at, has the focus, one of
 its menus is open or a row is dragged; always on touch-only devices) (its name and tab count; a click enters it, or leaves it when it is shown). Each session
 has a menu (≡: on its row while it is pointed at, always right of its topic inside the session, and
-on right-click on its row): **Export Notebook** (below), **Send Tabs to Main** (every tab of the
+on right-click on its row; §5o): **Export Notebook** (below), **Send Tabs to Main** (every tab of the
 session with a page goes to everyday browsing; from inside the session, everyday browsing is then
 shown with the first of them) and **Delete** (closes its tabs and deletes its notebook, after a
 confirmation).
@@ -1205,7 +1261,7 @@ shown becomes a link where it is let go; dropped on a research session's row, it
 that session's notebook, below everything in it (`notebook_add_page`: the address from the core or
 the store, never a private tab; `notebook::add_page` on the stored notebook, or the open notebook
 itself when that session is shown). The tab stays where it is. ⌘⇧D sends the page shown to the
-notebook as a link, as ⌥-click on the copy button does.
+notebook as a link, as ⇧⌥-click on the copy button does.
 
 New tabs, popups and ⌘-clicked links open in their opener's session; closing a session's last tab
 opens an empty one there (the session stays until deleted). Pins' and bookmarks' tabs are everyday
@@ -1233,8 +1289,8 @@ session they were in. At most 50 sessions; topics are cleaned like titles (≤ 8
 Rows are chosen with ⌘-click (adds or removes one; the tab shown is chosen with the first) and
 ⇧-click (every row from the last clicked, folded groups skipped), tabs or bookmarks, one kind at a
 time; a plain click opens a row and ends the choice, as does Escape. Right-click on a chosen row acts
-on all of them: Group These Tabs / Bookmarks (one row: Add to New Group), Remove from Group, Remove
-(closes tabs, removes bookmarks) and Send to (§5l). A new group's name is ready to be typed.
+on all of them (§5o): Group 3 Tabs (one row: Add to New Group), Remove from Group, Send 3 To ▸ (§5l)
+and, last, Close 3 Tabs or Remove 3 Bookmarks. A new group's name is ready to be typed.
 
 A **tab group** (core: `Browser::groups`, `Tab::group`) is a named, foldable run of tabs of one
 profile and one session; its tabs stay next to each other (`compact_groups`). Its heading shows the
@@ -1295,6 +1351,25 @@ History preview covers them for now); one that drops out gets `Effect::PauseMedi
 its frames, video and audio alike (WebKit's call does not tell them apart), including a picture in
 picture. The page or the user can play it again. Opening menus, panels or Settings over the page does
 not pause it.
+
+## 5o. Menus (2026-12-31)
+
+Everything that is right-clicked in the chrome (tabs, pins, bookmarks, groups, research sessions, the
+view-mode buttons, a notebook item, a column's heading), the notebook's Sort and parts buttons, and an
+image in a page open one kind of menu (`ui/chrome/contextmenu.js`, `openContextMenu`), drawn and
+behaving as the system's context menus do (Apple's Human Interface Guidelines, Context menus and
+Menus). It opens at the pointer, or beside the row for a finger held on it; before, it was a list
+under the row, as wide as the sidebar and shut in by it. It may reach over the page, which is cut out
+under it (§5f), hence its hairline border. A symbol and a verb each, in title case; an ellipsis where
+the choice asks for more; at most three groups, what deletes last and in red; what does not apply is
+left out, not greyed; one level of submenu (Send To). The row pointed at is marked in the system's
+accent colour (macOS) or grey (iPadOS), and the row it acts on stays outlined.
+
+Keys: ↑ ↓ choose, → ← go in and out of a submenu, a letter goes to the next item starting with it, ↩ or
+Space takes it, Escape closes. The menu borrows the keyboard from a page that had it
+(`hover_focus`) and gives it back. A press elsewhere, scrolling the sidebar, resizing and leaving the
+window close it. With a finger, touch and hold opens it, and moving on from there drags the row
+(`drag.js`). The menu over selected page text (§5f) is one row of words with hairlines between them.
 
 ## 6. Credentials
 

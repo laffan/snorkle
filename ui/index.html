@@ -61,6 +61,10 @@
       <ul id="history-list" class="history-list" aria-label="Visits"></ul>
     </div>
     <div id="research-list" role="tablist" aria-label="Research sessions" hidden></div>
+    <!-- The Notebook (ui/notebook/): the column's lower part, under a
+         division to drag; over the whole window it is moved to the body. -->
+    <div id="notebook-resize" role="separator" aria-orientation="horizontal" aria-label="Resize the notebook" hidden></div>
+    <aside id="notebook" aria-label="Notebook" hidden></aside>
     <div id="side-bottom">
       <button id="menu" class="icon" aria-label="Menu" aria-haspopup="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       <!-- A new research session (2026-11-24: in the night vision eye's
@@ -83,21 +87,6 @@
       <button id="menu-downloads" role="menuitem">Downloads</button>
       <button id="menu-console" role="menuitem">Console</button>
       <button id="menu-settings" role="menuitem">Settings</button>
-    </div>
-    <!-- Long-press on a view-mode button. -->
-    <div id="vm-pop" class="popup vm-pop" role="menu" hidden>
-      <div id="vm-title" class="vm-title"></div>
-      <button id="vm-tab" role="menuitem"></button>
-    </div>
-    <!-- Right-click on a pin, bookmark or tab (⌘-click on a pin); groups,
-         Remove and Send to are built in #item-more (chrome/groups.js). -->
-    <div id="pin-pop" class="popup pin-pop" role="menu" hidden>
-      <button id="item-copy" role="menuitem">Copy URL</button>
-      <button id="item-edit" role="menuitem">Edit…</button>
-      <button id="item-original" class="item-only" role="menuitem">Return to Original URL</button>
-      <div class="menu-sep pin-only" role="separator"></div>
-      <button id="pin-to-bookmark" class="pin-only" role="menuitem">Return to Bookmark</button>
-      <div id="item-more"></div>
     </div>
     <div id="sidebar-resize" class="resize-edge" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"></div>
     <!-- The sidebar's toggle, attached to its right edge (it moves with
@@ -179,7 +168,7 @@
         </button>
         <input id="url-input" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false"
                enterkeyhint="go" placeholder="search / url" aria-label="Search or enter address" hidden>
-        <button id="copy-url" class="icon omni-share omni-copy" aria-label="Copy this page’s address" title="Copy address (⌥: send to the notebook)"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/><path class="nb-arrow" d="M11.5 14.5h6M15 12l2.5 2.5L15 17"/></svg></button>
+        <button id="copy-url" class="icon omni-share omni-copy" aria-label="Copy this page’s address" title="Copy address (⇧⌥: send to the notebook)"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/><path class="nb-arrow" d="M11.5 14.5h6M15 12l2.5 2.5L15 17"/></svg></button>
       </div>
       <!-- AI (2026-11-23): the summary of the page and the chat about it,
            docked right of the page together (summary above, chat below). -->
@@ -343,7 +332,7 @@
           <div class="option">
             <div>
               <div class="option-title">Dark pages</div>
-              <div class="muted small">Remembered: the moon button changes this setting too.</div>
+              <div class="muted small">Darkens sites that are showing light, and dims images. Sites already dark are left as they are. The moon button changes this setting too.</div>
             </div>
             <div class="seg" role="group" aria-label="Dark pages at launch">
               <button data-launch-mode="dark" data-on="true" aria-pressed="false">On</button>
@@ -354,7 +343,7 @@
           <div class="option">
             <div>
               <div class="option-title">Appearance</div>
-              <div class="muted small">The browser's own colours, menus and keyboard. Pages are not affected: dark pages mode (the moon button) is what lets sites show their dark themes.</div>
+              <div class="muted small">The browser's own colours. Sites are not affected: they get the system's light or dark setting.</div>
             </div>
             <select id="appearance" aria-label="Appearance">
               <option value="system">System</option>
@@ -671,26 +660,11 @@
     <div id="chat-model-menu" class="popup chat-model-menu" role="menu" aria-label="Model" hidden></div>
   </aside>
 
-  <!-- The Notebook (ui/notebook/), docked right of the page with the other
-       right panels: ink, typed notes, quotes and clips from any page. -->
-  <aside id="notebook" class="sheet" aria-label="Notebook" hidden></aside>
-
-
   <!-- Over the text selected on a page (cut out of the page, like the pill). -->
   <div id="sel-pop" class="sel-pop" role="menu" aria-label="Selected text" hidden>
     <button id="sel-copy" role="menuitem">Copy</button>
     <button id="sel-notebook" role="menuitem">Send to Notebook</button>
     <button id="sel-research" role="menuitem">Research</button>
-  </div>
-
-  <!-- Right-click or ⌘-click on an image in a page (C21; long-press is
-       WebKit's own since 2026-12-02: the image lifts to be dragged). The
-       image's address is never shown; it is only fetched for an action. -->
-  <div id="img-pop" class="sel-pop" role="menu" aria-label="Image" hidden>
-    <button id="img-copy" role="menuitem">Copy Image</button>
-    <button id="img-share" role="menuitem">Share…</button>
-    <button id="img-download" role="menuitem">Download…</button>
-    <button id="img-copy-url" role="menuitem">Copy Address</button>
   </div>
 
   <div id="drop-line" hidden></div>

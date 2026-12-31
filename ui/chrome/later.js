@@ -237,17 +237,17 @@ function renderStart(tab) {
     startTab = tab.id;
     input.value = '';
     paletteSel = 0;
-    loadPaletteHistory();
+    loadPalettePlaces();
   }
   // The field's words are short (owner request 2026-11-24); what it
   // searches is in its label.
   input.placeholder = 'search / url';
-  input.setAttribute('aria-label', tab.private ? 'Search or enter an address (private)'
-    : state.space ? 'Search this session’s tabs, or enter an address' : 'Search tabs and bookmarks, or enter an address');
+  input.setAttribute('aria-label', state.space ? 'Search this session’s clips, history and tabs, or enter an address'
+    : `Search pins, bookmarks, clips and history, or enter an address${tab.private ? ' (private)' : ''}`);
   // Other tabs' titles and addresses are rows: re-render when they change
   // (not on every progress update, so a click is not lost to a rebuild).
   const key = JSON.stringify(state.tabs.map((t) => [t.id, t.title, t.url && t.url.full]));
-  if (fresh || key !== startTabsKey) { startTabsKey = key; renderPalette(); }
+  if (fresh || key !== startTabsKey) { startTabsKey = key; paletteChanged(); renderPalette(); }
   if (fresh || !startShown) focusInput(input);
 }
 

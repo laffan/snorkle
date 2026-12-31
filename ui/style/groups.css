@@ -92,11 +92,7 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .tab.chosen, .bm.chosen { box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 35%, transparent) inset; }
 .tab.chosen:not(.active), .bm.chosen:not(.active) { background: var(--s-hover); }
 
-/* ---- the item menu's lower part ---- */
-#item-more { display: flex; flex-direction: column; }
-#item-more:empty { display: none; }
 .menu-label { font-size: 12px; color: var(--muted); padding: 6px 12px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.popup.pin-pop { max-height: calc(100% - 16px); overflow-y: auto; }
 .group-head .group-rename { margin: 3px 4px; padding: 4px 8px; font-size: 13px; font-weight: 700; }
 /* History replaces the sidebar's contents, the sessions' row included. */
 body.history-open #research-list { display: none; }

@@ -16,7 +16,7 @@ impl ContentHost {
         for (tab, v) in &self.views {
             injection::install(self.mtm, &v.controller, self.scripts_on(*tab, &v.controller));
             let view = self.injections.view_for(*tab);
-            set_dark(&v.web, view.dark, view.night);
+            set_canvas(&v.web, view.dark, view.night);
             if run_now {
                 injection::run_now(self.mtm, &v.web, &self.injections.view_for(*tab).apply_js);
             }
@@ -34,7 +34,7 @@ impl ContentHost {
     }
 
     /// Save for Later's thumbnail (2026-11-09): shows the tab's loaded
-    /// page in light mode, in colour and with its images (`on`), or as its
+    /// page as the site shows it, in colour and with its images (`on`), or as its
     /// view modes say again. Only that page changes: nothing installed for
     /// later loads, and no other tab (a popup shares its opener's content
     /// controller), is touched.
@@ -44,11 +44,11 @@ impl ContentHost {
             injection::run_now(self.mtm, &v.web, &snorkle_core::viewmodes::plain_js());
             // Night vision stays on (`plain_js` leaves it): the page is on
             // screen meanwhile.
-            set_light(&v.web, self.injections.view_for(tab).night);
+            set_canvas(&v.web, false, self.injections.view_for(tab).night);
         } else {
             let view = self.injections.view_for(tab);
             injection::run_now(self.mtm, &v.web, &view.apply_js);
-            set_dark(&v.web, view.dark, view.night);
+            set_canvas(&v.web, view.dark, view.night);
         }
     }
 
@@ -56,8 +56,8 @@ impl ContentHost {
     /// `snorkle_core::ai::PAGE_TEXT_JS`). `done` runs on the main thread.
     /// Save for Later: a JPEG thumbnail of what the tab's view shows now
     /// (its visible bounds, `THUMB_WIDTH` points wide at the screen's
-    /// scale, as the view is drawn now: `saved::save` turns view modes off and
-    /// draws it light first), or `None` without a live view or if
+    /// scale, as the view is drawn now: `saved::save` turns view modes off
+    /// first; light or dark is the system's), or `None` without a live view or if
     /// WebKit cannot draw it (e.g. a view that is not on screen).
     pub fn thumbnail(&mut self, tab: TabId, done: crate::ThumbDone) {
         let Some(v) = self.views.get(&tab) else {
@@ -186,10 +186,10 @@ impl ContentHost {
     /// Gives the chrome's web view keyboard focus, so an input the chrome
     /// focuses after a shortcut (new-tab palette, find) receives typing
     /// even when a page, or nothing, was first responder.
-    pub fn focus_chrome(&mut self) {
-        if let Some(v) = self.chrome.borrow().as_ref() {
-            v.becomeFirstResponder();
-        }
+    /// Whether it took it.
+    pub fn focus_chrome(&mut self) -> bool {
+        let chrome = self.chrome.borrow().clone();
+        chrome.is_some_and(|v| v.becomeFirstResponder())
     }
 
     /// Keyboard focus following the pointer over the notebook is a macOS
@@ -354,9 +354,6 @@ impl ContentHost {
         crate::webkit::dialogs::answer(ask, ok, text);
     }
 
-    /// Light, dark or the system's appearance for the window: the chrome
-    /// and the system UI it presents. Content views keep their own
-    /// override (light, or dark in dark pages mode; `set_dark`).
     /// Settings → General → Swipe between pages (also future views, through
     /// `crate::swipe_navigation`).
     pub fn set_swipe_navigation(&mut self, on: bool) {
@@ -381,9 +378,14 @@ impl ContentHost {
         }
     }
 
+    /// The browser's own colours (Settings → General → Appearance): the
+    /// chrome's web view alone, with the keyboard it brings up. The window
+    /// keeps the system's setting, which is what pages are told
+    /// (2026-12-31; until then this was set on the window, which holds the
+    /// pages too).
     pub fn set_appearance(&mut self, appearance: crate::Appearance) {
-        if let Some(window) = self.root.window() {
-            window.setOverrideUserInterfaceStyle(match appearance {
+        if let Some(chrome) = self.chrome.borrow().as_ref() {
+            chrome.setOverrideUserInterfaceStyle(match appearance {
                 crate::Appearance::System => UIUserInterfaceStyle::Unspecified,
                 crate::Appearance::Light => UIUserInterfaceStyle::Light,
                 crate::Appearance::Dark => UIUserInterfaceStyle::Dark,

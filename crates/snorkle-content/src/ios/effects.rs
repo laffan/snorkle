@@ -197,7 +197,7 @@ impl ContentHost {
         container.addSubview(&web);
         apply_mask(&container, &crate::holes_over(&self.holes.borrow(), rect_tuple(frame)), None);
         let view = self.injections.view_for(tab);
-        set_dark(&web, view.dark, view.night);
+        set_canvas(&web, view.dark, view.night);
         self.root.addSubview(&container);
         injection::install(mtm, &controller, self.scripts_on(tab, &controller));
         rules::register(tab, controller.clone());
@@ -268,7 +268,8 @@ impl ContentHost {
     /// ⌘T, …) until the next tap: closing a tab with ⌘W worked once and the
     /// next ⌘W did nothing (owner report 2026-11-24). Once the effects being
     /// applied are done (queued on the main queue), if nothing has focus,
-    /// the page in front takes it, else the chrome.
+    /// the page in front takes it, else the chrome; behind a new tab's
+    /// field (`crate::backdrop_shown`), always the chrome (2026-12-31).
     fn refocus_soon(&self) {
         if REFOCUS_QUEUED.with(|q| q.replace(true)) {
             return;
@@ -290,7 +291,7 @@ impl ContentHost {
                 .rev()
                 .filter(|c| !c.isHidden() && c.downcast_ref::<keys::KeyContainer>().is_some())
                 .find_map(|c| c.subviews().iter().find(|s| s.isKindOfClass(WKWebView::class())));
-            let took = page.is_some_and(|w| w.becomeFirstResponder());
+            let took = !crate::backdrop_shown() && page.is_some_and(|w| w.becomeFirstResponder());
             if !took {
                 if let Some(c) = chrome.as_deref() {
                     c.becomeFirstResponder();

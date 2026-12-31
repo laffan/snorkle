@@ -309,7 +309,7 @@ fn wall_ms() -> u64 {
 }
 
 /// Shows the tab's loaded page without view modes (black and white,
-/// hidden media, dark) and in light mode, then waits for it to show its
+/// hidden media, dark), then waits for it to show its
 /// images. Only that page changes: the tab's view-mode settings and the
 /// scripts installed for its (and its popups') later loads stay as they
 /// are, so no other tab is affected.

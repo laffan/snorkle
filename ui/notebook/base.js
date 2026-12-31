@@ -2,13 +2,17 @@
 // (src/notepad/, NotepadBody.tsx), ported to plain DOM for the chrome. One
 // notebook, not bound to a page or a tab: strokes, notes typed in Markdown,
 // quotes and clips from any page, kept natively (`notebook.json`, checked
-// in Rust: snorkle_core::notebook::clean). It lives in the right panel; the
-// chrome (ui/chrome/notebook-dock.js) hosts it and brings things in from pages.
+// in Rust: snorkle_core::notebook::clean). It lives in the sidebar, under
+// the tabs, or over the whole window (2026-12-31; in the right panel until
+// then); the chrome (ui/chrome/notebook-dock.js) hosts it and brings things
+// in from pages. What of it is in view, and its columns: notebook/view.js;
+// sorting it into them: notebook/sort.js.
 //
 // What is the same as in zotero-helper: one continuous surface — a slim bar
 // of tools over a canvas with a faint dot grid that pans. The pen (a Pencil
 // only, since 2026-11-16) writes in the theme's ink or in red; a finger, a
-// mouse or trackpad drag, or a wheel pans; held still for half a second any
+// mouse or trackpad drag, or a wheel moves it (up and down only in the
+// sidebar); held still for half a second any
 // press draws a lasso, which selects strokes and links (framed, with Delete; dragged to
 // move; ⌫ deletes, Escape lets go). The eraser takes out what it passes
 // over. Two taps (or a double-click) on the bare canvas type a note in
@@ -16,8 +20,8 @@
 // right-clicked) for a menu with Delete (and Edit for a typed note); quotes
 // and clips are sized by a dotted grip and fixed by a pin (then drawn under
 // the ink, to be written over). Undo takes back each change; the trash can
-// clears the pad once confirmed. Two fingers (or a trackpad) pinch it to
-// zoom (2026-12-09); the list names every link, quote, clip and typed note.
+// clears the pad once confirmed. In the full window two fingers (or a
+// trackpad) pinch it to zoom (2026-12-09); the list names every link, quote, clip and typed note.
 // (The map, which showed the whole pad small, was taken out 2026-12-09.)
 //
 // What differs, for web pages instead of a PDF: a note remembers the page
@@ -85,6 +89,10 @@
     search: () => icon([['circle', { cx: '7', cy: '7', r: '4.6' }], ['path', { d: 'M10.4 10.4L14 14' }]], 16, { 'stroke-width': '1.7' }),
     list: () => icon([['path', { d: 'M5.8 4h8M5.8 8h8M5.8 12h8' }], ['circle', { cx: '2.6', cy: '4', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '8', r: '.6', fill: 'currentColor' }], ['circle', { cx: '2.6', cy: '12', r: '.6', fill: 'currentColor' }]], 16, { 'stroke-width': '1.6' }),
     expand: () => icon([['path', { d: 'M9.5 2.5h4v4M6.5 13.5h-4v-4' }], ['path', { d: 'M13.5 2.5L9 7M2.5 13.5L7 9' }]], 14, { 'stroke-width': '1.6' }),
+    full: () => icon([['path', { d: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10' }]], 15, { 'stroke-width': '1.6' }),
+    unfull: () => icon([['path', { d: 'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5' }]], 15, { 'stroke-width': '1.6' }),
+    columns: () => icon([['path', { d: 'M2.5 3h3M2.5 6.5h3v6h-3zM6.7 3h3M6.7 6.5h3v3.2h-3zM10.9 3h3M10.9 6.5h3v4.6h-3z' }]], 16, { 'stroke-width': '1.4' }),
+    down: () => icon([['path', { d: 'M4.5 6.5L8 10l3.5-3.5' }]], 11, { 'stroke-width': '1.8' }),
     note: () => icon([['path', { d: 'M3 2.5h7l3 3v8H3z' }], ['path', { d: 'M5.5 7.5h5M5.5 10h3.5' }]], 12, { 'stroke-width': '1.4' }),
     picture: () => icon([['rect', { x: '2', y: '3', width: '12', height: '10', rx: '1.5' }], ['circle', { cx: '5.7', cy: '6.4', r: '1.1' }], ['path', { d: 'M2.5 11.5l3.5-3 2.5 2 2-1.6 3 2.6' }]], 12, { 'stroke-width': '1.4' }),
     undo: () => icon([['path', { d: 'M5.5 3.5L2.5 6.5l3 3' }], ['path', { d: 'M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7' }]], 16, { 'stroke-width': '2' }),
@@ -137,7 +145,7 @@
 
   // ---- the model (model.ts) ----------------------------------------------------
 
-  const emptyPad = () => ({ strokes: [], notes: [], links: [], pan: { x: 0, y: 0 } });
+  const emptyPad = () => ({ strokes: [], notes: [], links: [], columns: [], pan: { x: 0, y: 0 } });
   const newId = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
   /** A page's site, for the small labels: its host without `www.`. */
@@ -261,7 +269,10 @@
     else if (step.kind === 'recolor') for (const [st, c] of step.was) st.color = c;
     else if (step.kind === 'text') step.link.text = step.was;
     else if (step.kind === 'size') { step.link.w = step.was.w; step.link.h = step.was.h; }
-    else if (step.kind === 'paste') {
+    else if (step.kind === 'arrange') {
+      for (const m of step.moves) shiftItems(pad, m.strokes, m.links, -m.dx, -m.dy);
+      pad.columns = step.columns;
+    } else if (step.kind === 'paste') {
       pad.strokes = pad.strokes.filter((s) => !step.strokes.includes(s.id));
       pad.links = pad.links.filter((l) => !step.links.includes(l.id));
       pad.notes = pad.notes.filter((n) => !step.notes.includes(n.id));
@@ -273,6 +284,7 @@
       pad.strokes.push(...step.strokes);
       pad.notes.push(...step.notes);
       if (step.kind !== 'erase') pad.links.push(...step.links);
+      if (step.columns) pad.columns = step.columns;
     }
   }
 

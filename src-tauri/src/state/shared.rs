@@ -171,6 +171,7 @@ impl Shared {
         }
         if notify {
             let state = self.view();
+            snorkle_content::set_backdrop_shown(state.backdrop);
             (self.emit)(ChromeEvent::State(&state));
         } else {
             // Progress alone: the tab's numbers, not the whole state.

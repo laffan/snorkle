@@ -186,7 +186,7 @@ impl ContentHost {
         );
         container.addSubview(&web);
         let view = self.injections.view_for(tab);
-        set_dark(&web, view.dark, view.night);
+        set_canvas(&web, view.dark, view.night);
         injection::install(mtm, &controller, self.scripts_on(tab, &controller));
         rules::register(tab, controller.clone());
         WEB_VIEW_TABS.with(|m| m.borrow_mut().insert(Retained::as_ptr(&web) as usize, tab));

@@ -17,7 +17,9 @@
 //!   for Define on the new-tab page (2026-11-08) only the single word typed
 //!   ([`clean_word`]) and the conversation; for Research on selected text
 //!   (2026-12-02, [`research_request`]) the selection and its page's title
-//!   and address. Never history, cookies or other tabs.
+//!   and address; for sorting the notebook (2026-12-31, [`sort_request`])
+//!   its items' titles, sites and first words, which may be sent once a day
+//!   without a press. Never history, cookies or other tabs.
 //! - Page text is page-controlled: bounded and cleaned
 //!   ([`parse_page_text`]), and sent as data inside the system prompt with
 //!   an instruction to ignore instructions in it. Chat replies are shown
@@ -426,3 +428,6 @@ pub use chat::*;
 
 mod research;
 pub use research::*;
+
+mod notebook;
+pub use notebook::*;

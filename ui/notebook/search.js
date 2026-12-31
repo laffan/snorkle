@@ -2,24 +2,39 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { el, strokeBox } = NB;
+  const { el, pictureSize, strokeBox } = NB;
 
   // ---- search in the pad (owner request 2026-11-16; zotero-helper has none) ----
   //
   // Split out of the canvas (notebook/surface.js) for the 700-line rule:
   // `ctx` carries what it reads of the canvas's closure.
   function createPadSearch(ctx) {
-    const { env, chips, layer, labels, ink, host, glideTo } = ctx;
+    const { env, chips, layer, labels, ink } = ctx;
     //
     // What can be found: a typed note's words, a quote's words, and for
     // every item (handwritten notes included) the title and address of the
     // page it came from, and a clip's links (2026-11-25). Handwriting itself
-    // is not read. Every word of the
-    // query must appear (case and accents ignored). Matches are outlined,
-    // everything else faded; stepping goes through them top to bottom and
-    // glides the pad to each.
+    // is not read. Every word of the query must appear (case and accents
+    // ignored). Matches are outlined, everything else faded, and the words
+    // themselves are marked (owner request 2026-12-31): in what is written
+    // on the item, and in a clip's picture where recognition read them;
+    // stepping goes through them top to bottom and brings each into view.
     let search = null; // { terms, hits, at, frames }
     const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    // The same, with where each folded character came from.
+    function foldAt(t) {
+      let out = '';
+      const at = [];
+      for (let i = 0; i < t.length;) {
+        const c = String.fromCodePoint(t.codePointAt(i));
+        const f = fold(c);
+        for (let k = 0; k < f.length; k++) at.push(i);
+        out += f;
+        i += c.length;
+      }
+      at.push(t.length);
+      return { out, at };
+    }
     const where = (url) => String(url || '').replace(/^[a-z]+:\/\/(www\.)?/i, '');
     const clipLinks = (l) => (Array.isArray(l.target.links) ? l.target.links : []).flatMap((k) => [k && k.title, k && where(k.url)]);
     const linkWords = (l) => fold([l.text, l.target.headline, l.target.text, l.target.title, where(l.target.url), ...clipLinks(l)].filter(Boolean).join(' '));
@@ -49,7 +64,9 @@
         const box = noteBox(n.id);
         if (box) hits.push({ note: n.id, box });
       }
-      hits.sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]);
+      // Column by column, each from its top.
+      for (const h of hits) h.part = ctx.partOf(h.box);
+      hits.sort((a, b) => a.part - b.part || a.box[1] - b.box[1] || a.box[0] - b.box[0]);
       return hits;
     }
 
@@ -71,25 +88,110 @@
         layer.insertBefore(f, labels);
         return f;
       });
+      markWords();
       ink.dim(on ? new Set(search.hits.filter((h) => h.note).map((h) => h.note)) : null);
     }
 
-    // Brings a match into view (only if it is not already).
-    function showHit(h) {
-      const w = host.clientWidth;
-      const ht = host.clientHeight;
-      if (!h || !w || !ht) return;
-      // The match's box as shown (the pad is drawn at ctx.zoom()).
-      const z = ctx.zoom();
-      const [x0, y0, x1, y1] = h.box.map((v) => v * z);
-      const inView = x0 + ctx.pan().x >= 0 && x1 + ctx.pan().x <= w && y0 + ctx.pan().y >= 0 && y1 + ctx.pan().y <= ht;
-      if (inView) return;
-      const cx = (x0 + x1) / 2;
-      const top = y1 - y0 > ht * 0.8 ? y0 - 20 : (y0 + y1) / 2 - ht / 2;
-      const fitsX = x0 + ctx.pan().x >= 0 && x1 + ctx.pan().x <= w;
-      const x = fitsX ? ctx.pan().x : x1 - x0 > w * 0.9 ? Math.round(20 - x0) : Math.round(w / 2 - cx);
-      glideTo({ x, y: Math.round(-top) });
+    // ---- the words themselves ----
+    //
+    // Boxes laid over them. In an item's text: where its letters are drawn
+    // (measured from ranges; the text itself is not changed. Not the CSS
+    // Custom Highlight API: WebKit leaves a highlight out where text cannot
+    // be selected, as here). In a clip's picture: from the places text
+    // recognition gave its words (`target.words`: [x, y, w, h, word], in
+    // ten-thousandths of the picture). Clips from before those were kept are
+    // read when they first come up in a search.
+    const HELD = 2000; // marks at most
+
+    // The places of the words in an item's text, in its own units.
+    function textBoxes(chip, room) {
+      const out = [];
+      const own = chip.getBoundingClientRect();
+      const scale = own.width / chip.offsetWidth;
+      if (!scale) return out; // not laid out
+      const r = document.createRange();
+      const walk = document.createTreeWalker(chip, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n && out.length < room; n = walk.nextNode()) {
+        const { out: text, at } = foldAt(n.data);
+        for (const t of search.terms) {
+          for (let i = text.indexOf(t); i >= 0 && out.length < room; i = text.indexOf(t, i + t.length)) {
+            r.setStart(n, at[i]);
+            r.setEnd(n, at[i + t.length]);
+            for (const b of r.getClientRects()) {
+              // (Words cut off at the item's edge are not marked past it.)
+              const right = Math.min(b.right, own.right);
+              const foot = Math.min(b.bottom, own.bottom);
+              if (right - b.left < 1 || foot - b.top < 1) continue;
+              out.push([(b.left - own.left) / scale - chip.clientLeft, (b.top - own.top) / scale - chip.clientTop, (right - b.left) / scale, (foot - b.top) / scale]);
+            }
+          }
+        }
+      }
+      return out;
     }
+
+    function wordsOver(chip, cls, boxes, unit) {
+      const over = el('span', cls);
+      for (const b of boxes) {
+        const m = el('span', 'nb-word');
+        ['left', 'top', 'width', 'height'].forEach((k, i) => { m.style[k] = `${b[i]}${unit}`; });
+        over.appendChild(m);
+      }
+      chip.appendChild(over);
+      return over;
+    }
+
+    function wordBoxes(l, chip) {
+      const size = pictureSize(l.image);
+      const hits = (Array.isArray(l.target.words) ? l.target.words : []).filter((w) => { const f = fold(w[4]); return search.terms.some((t) => f.includes(t)); });
+      if (!hits.length || !size) return;
+      wordsOver(chip, 'nb-words nb-in-picture', hits.map((w) => w.slice(0, 4).map((v) => v / 100)), '%').style.aspectRatio = `${size.w} / ${size.h}`;
+    }
+
+    function markWords() {
+      for (const c of chips.values()) for (const o of c.querySelectorAll('.nb-words')) o.remove();
+      if (!search || !search.terms.length) return;
+      // Measured first, then drawn, so the pad is laid out once.
+      let room = HELD;
+      const found = [];
+      for (const h of search.hits) {
+        const c = h.link && chips.get(h.link);
+        if (!c) continue;
+        const boxes = textBoxes(c, room);
+        room -= boxes.length;
+        found.push([h, c, boxes]);
+      }
+      for (const [h, c, boxes] of found) {
+        if (boxes.length) wordsOver(c, 'nb-words', boxes, 'px');
+        const l = env.pad().links.find((k) => k.id === h.link);
+        if (l && l.image) { wordBoxes(l, c); readLater(l); }
+      }
+    }
+
+    // One picture at a time, each once a session.
+    const asked = new Set();
+    const waiting = [];
+    let reading = false;
+    function readLater(l) {
+      if (Array.isArray(l.target.words) || asked.has(l.id) || !env.readPicture) return;
+      asked.add(l.id);
+      waiting.push(l);
+      readNext();
+    }
+    function readNext() {
+      const l = !reading && waiting.shift();
+      if (!l) return;
+      reading = true;
+      env.readPicture(l.id).then((words) => {
+        if (!Array.isArray(words) || !env.pad().links.includes(l)) return;
+        l.target.words = words;
+        env.changed();
+        paintSearch();
+      }).catch(() => {}).finally(() => { reading = false; readNext(); });
+    }
+
+    // Brings a match into view (only if it is not already).
+    const showHit = (h) => { if (h) ctx.reveal(h.box); };
 
     function setSearch(query) {
       const terms = fold(query).split(/\s+/).filter(Boolean);
@@ -98,7 +200,8 @@
       search.hits = terms.length ? findHits() : [];
       // The first match from the top of the view down, else the first.
       const top = -ctx.pan().y / ctx.zoom();
-      const next = search.hits.findIndex((h) => h.box[3] >= top);
+      const part = ctx.part();
+      const next = search.hits.findIndex((h) => h.part > part || (h.part === part && h.box[3] >= top));
       search.at = search.hits.length ? (next >= 0 ? next : 0) : -1;
       paintSearch();
       showHit(search.hits[search.at]);
@@ -117,6 +220,7 @@
       if (!search) return;
       for (const f of search.frames) f.remove();
       search = null;
+      markWords();
       for (const c of chips.values()) c.classList.remove('nb-dim', 'nb-hit', 'nb-current');
       ink.dim(null);
     }

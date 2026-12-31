@@ -125,7 +125,7 @@ function renderResearchList(space) {
     row.append(open, acts);
     row.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
-      openResearchMenu(r, row);
+      openResearchMenu(r, menuAt(ev, row), row);
     });
     list.appendChild(row);
   }
@@ -151,35 +151,23 @@ function researchMenuButton(session, anchor) {
   b.setAttribute('aria-haspopup', 'menu');
   b.title = 'Export Notebook, Send Tabs to Main, Delete';
   b.appendChild(svgIcon('M5 7h14M5 12h14M5 17h14'));
-  // A press outside the menu closes it first (wiring.js): a second press
-  // on the button that opened it only closes it.
-  let wasOpen = false;
-  b.addEventListener('pointerdown', () => {
-    const r = session();
-    wasOpen = !!r && !$('pin-pop').hidden && $('pin-pop').dataset.space === r.id;
-  });
   b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     const r = session();
-    if (!r || wasOpen) { wasOpen = false; return; }
-    openResearchMenu(r, anchor);
+    if (r) openResearchMenu(r, { node: b }, anchor);
   });
   return b;
 }
 
 // A session's menu (its ≡, or right-click on its row): Export Notebook,
 // Send Tabs to Main, Delete.
-function openResearchMenu(r, anchor) {
-  openPinPop({ url: '', id: null }, anchor, 'group');
-  $('pin-pop').dataset.space = r.id;
-  for (const id of ['item-copy', 'item-edit', 'item-original', 'pin-to-bookmark']) $(id).hidden = true;
-  for (const e of $('pin-pop').querySelectorAll('.pin-only, .item-only')) e.hidden = true;
-  const more = $('item-more');
-  more.replaceChildren(el('div', 'menu-label', r.name));
-  more.appendChild(menuButton('Export Notebook', () => exportResearchNotebook(r)));
-  more.appendChild(menuButton('Send Tabs to Main', () => sendResearchTabsHome(r)));
-  more.appendChild(menuButton('Delete', () => deleteResearch(r)));
-  placePinPop(anchor);
+function openResearchMenu(r, at, node) {
+  openContextMenu([
+    { label: 'Export Notebook…', icon: 'export', run: () => exportResearchNotebook(r) },
+    { label: 'Send Tabs to Main', icon: 'send', run: () => sendResearchTabsHome(r) },
+    '-',
+    { label: 'Delete Session…', icon: 'trash', danger: true, keeps: true, run: () => deleteResearch(r) },
+  ], at, { key: r.id, node, label: r.name });
 }
 
 // The session's notebook as one page, saved where the user chooses (the
@@ -310,12 +298,13 @@ function switchNotebookSpace(space) {
   notebookPage = '';
   const nb = $('notebook');
   nb.replaceChildren();
-  nb.className = 'sheet';
+  nb.className = '';
   notebookSpace = space;
   loadNotebookCount();
   notebookOpen = notebookOpenFor(space);
   chatOpen = pref(space ? 'aiOpen:' + space : 'aiOpen') === '1';
   if (chatOpen) archiveOpen = false;
+  notebookWide = false;
   if (notebookOpen) ensureNotebook();
   applyNotebook();
   applyChat();

@@ -9,9 +9,9 @@
 // no images); dark shows a moon when on, a sun when off.
 
 const VIEW_BUTTONS = [
-  { id: 'color', mode: 'desaturate', name: 'Black and white pages' },
-  { id: 'images', mode: 'hide_media', name: 'Hide images and video' },
-  { id: 'dark', mode: 'dark', name: 'Dark pages' },
+  { id: 'color', mode: 'desaturate', name: 'Black and white pages', menu: 'Black and White Pages' },
+  { id: 'images', mode: 'hide_media', name: 'Hide images and video', menu: 'Hide Images and Video' },
+  { id: 'dark', mode: 'dark', name: 'Dark pages', menu: 'Dark Pages' },
 ];
 
 // The summary is shown with the chat, in the AI sidebar (one button in
@@ -127,22 +127,17 @@ document.querySelectorAll('[data-launch-mode]').forEach((b) => b.addEventListene
 
 // Long press (or right click) on a view-mode button.
 let vmPress = null;
-let vmTarget = null;
 function openVmPop(b) {
   const tab = state && state.active;
   if (tab === null || tab === undefined) return;
-  vmTarget = b;
   const exempt = exemptFor(tab, b.mode);
-  const appOn = viewModes.modes[b.mode];
-  $('vm-title').textContent = `${b.name}: ${appOn ? 'on' : 'off'} for all tabs`;
-  const item = $('vm-tab');
-  item.disabled = !appOn && !exempt;
-  item.textContent = exempt ? 'Use the app setting for this tab' : appOn ? 'Disable for this tab' : 'Turn it on to set it per tab';
-  closeMenu();
-  $('vm-pop').hidden = false;
-  syncMenuOpen();
+  const on = viewModes.modes[b.mode];
+  openContextMenu([
+    { label: `${b.menu} in All Tabs`, on, run: () => toggleMode(b.mode) },
+    // Only while it is on: there is nothing to except a tab from otherwise.
+    (on || exempt) && { label: 'Off for This Tab', on: exempt, run: () => applyViewModes(T.core.invoke('set_tab_view_exempt', { tab, mode: b.mode, exempt: !exempt })) },
+  ], { node: $(b.id) }, { label: b.name });
 }
-function closeVmPop() { $('vm-pop').hidden = true; vmTarget = null; syncMenuOpen(); }
 
 for (const b of VIEW_BUTTONS) {
   const btn = $(b.id);
@@ -162,10 +157,3 @@ for (const b of VIEW_BUTTONS) {
     toggleMode(b.mode);
   });
 }
-$('vm-tab').addEventListener('click', () => {
-  const b = vmTarget;
-  const tab = state && state.active;
-  closeVmPop();
-  if (!b || tab === null) return;
-  applyViewModes(T.core.invoke('set_tab_view_exempt', { tab, mode: b.mode, exempt: !exemptFor(tab, b.mode) }));
-});

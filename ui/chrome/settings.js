@@ -199,6 +199,7 @@ const AI_USES = [
   { id: 'ask', label: 'Page Chat', note: 'The chat about the page shown.' },
   { id: 'research', label: 'Research', note: 'Plans the five tabs of a research session started from selected text.' },
   { id: 'summary', label: 'Summary View', note: 'Summarizes the page in the summary view.' },
+  { id: 'notebook', label: 'Notebook', note: 'Sorts items from before today into columns, once a day (titles, sites and first words are sent, no pictures). Turn it off from the notebook’s Sort button.' },
 ];
 let aiConfigured = { anthropic: false, openai: false };
 // The summary view replaced the headers view (2026-11-16): it starts with

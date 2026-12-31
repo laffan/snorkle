@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { ICONS, RED_INK, SVG_NS, WRITING_PAUSE_MS, capture, createItemList, createSurface, darkCopy, el, emptyPad, icon, pageOf, penRestedMs, pref, setPref } = NB;
+  const { ICONS, RED_INK, SVG_NS, WRITING_PAUSE_MS, capture, createFindField, createItemList, createSurface, darkCopy, el, emptyPad, icon, pageOf, penRestedMs, pref, setPref } = NB;
 
   // ---- the notebook: its bar over the canvas (NotepadBody.tsx) ----------------------------------
 
@@ -17,6 +17,12 @@
   //   setClipMode(on) → Promise<boolean>; dragLink(phase, x, y, fromX, fromY)
   //   → Promise<target|null> on 'end'; count(n) — the number of items
   //   (chips, not strokes) after each change, for the notebook's button;
+  //   menu(items, at, opts) — the chrome's context menu;
+  //   setFull(on) — the notebook over the whole window, or back in the
+  //   sidebar (the chrome then calls the notebook's own `setFull`);
+  //   sort — the AI service that sorts older items (notebook/sort.js);
+  //   readPicture(id) → Promise<words> — where the words are in a stored
+  //   clip's picture (notebook/search.js);
   //   copyText(text, done) → Promise — plain text on the system clipboard
   //   (natively; toasts `done`, or that it failed).
   function create(root, env) {
@@ -76,7 +82,7 @@
     quoteBtn.appendChild(ICONS.quote());
     const clipBtn = el('button', 'notepad-tool notepad-clip-btn');
     clipBtn.type = 'button';
-    clipBtn.title = 'Clip — drag over the page to put that part of it in the notebook (⌥-drag works any time)';
+    clipBtn.title = 'Clip — drag over the page to put that part of it in the notebook (⇧⌥-drag works any time)';
     clipBtn.setAttribute('aria-label', 'Clip part of the page');
     clipBtn.setAttribute('aria-pressed', 'false');
     clipBtn.appendChild(ICONS.scissors());
@@ -100,7 +106,10 @@
     bigBtn.hidden = true;
     const listPair = el('span', 'notepad-list-pair');
     listPair.append(listBtn, bigBtn);
-    const searchBtn = toolBtn(ICONS.search(), 'Search the notebook (⌘F here)', 'Search the notebook');
+    const sortBtn = toolBtn(ICONS.columns(), 'Sort into columns', 'Sort into columns');
+    sortBtn.setAttribute('aria-haspopup', 'menu');
+    const fullBtn = toolBtn(ICONS.full(), 'Open in the full window', 'Open in the full window');
+    fullBtn.classList.add('notepad-full');
     const grab = el('div', 'notepad-bar-grab');
     const modes = el('div', 'notepad-modes');
     modes.setAttribute('role', 'radiogroup');
@@ -123,39 +132,17 @@
     const undoBtn = toolBtn(ICONS.undo(), 'Undo (⌘Z)', 'Undo');
     undoBtn.classList.add('notepad-undo');
     undoBtn.disabled = true;
-    capsule.append(fromPages, listPair, searchBtn, grab, modes, undoBtn);
-    bar.appendChild(capsule);
+    capsule.append(fromPages, listPair, sortBtn, grab, modes, undoBtn);
 
-    // Search (2026-11-16): a field under the bar; ↩ / ⇧↩ (or the arrows)
-    // step through the matches, Escape closes it.
-    const searchRow = el('div', 'notepad-search');
-    searchRow.hidden = true;
-    const searchInput = el('input');
-    searchInput.type = 'text';
-    searchInput.setAttribute('enterkeyhint', 'search');
-    searchInput.placeholder = 'Search notes, quotes and pages';
-    searchInput.setAttribute('aria-label', 'Search the notebook');
-    searchInput.setAttribute('autocapitalize', 'off');
-    searchInput.setAttribute('autocorrect', 'off');
-    searchInput.spellcheck = false;
-    searchInput.maxLength = 200;
-    const searchCount = el('span', 'notepad-search-count');
-    searchCount.setAttribute('aria-live', 'polite');
-    const stepBtn = (d, label, title) => {
-      const b = el('button', 'notepad-tool', d < 0 ? '‹' : '›');
-      b.type = 'button';
-      b.title = title;
-      b.setAttribute('aria-label', label);
-      b.addEventListener('click', () => stepSearch(d));
-      return b;
-    };
-    const searchPrev = stepBtn(-1, 'Previous match', 'Previous (⇧↩)');
-    const searchNext = stepBtn(1, 'Next match', 'Next (↩)');
-    const searchClose = el('button', 'notepad-tool', '×');
-    searchClose.type = 'button';
-    searchClose.title = 'Close search (Esc)';
-    searchClose.setAttribute('aria-label', 'Close search');
-    searchRow.append(searchInput, searchCount, searchPrev, searchNext, searchClose);
+    // Search comes first, always open (notebook/find.js).
+    const find = createFindField({
+      search: (q) => { setList(false); return surface ? surface.search(q) : { at: -1, count: 0 }; },
+      step: (d) => (surface ? surface.stepSearch(d) : { at: -1, count: 0 }),
+      end: () => { if (surface) surface.endSearch(); },
+    });
+    const top = el('div', 'notepad-top');
+    top.append(find.row, fullBtn);
+    bar.append(top, capsule);
 
     const main = el('div', 'notepad-main');
     const listBox = el('div', 'notepad-list');
@@ -171,7 +158,24 @@
     zoomBtn.title = 'Back to 100 %';
     zoomBtn.hidden = true;
     main.append(canvas, trash, zoomBtn);
-    root.append(bar, searchRow, main);
+    // Docked, the parts of the pad (view.js) by name: the one shown, and
+    // to either side of it; only when there are several.
+    const parts = el('div', 'notepad-parts');
+    parts.hidden = true;
+    const partStep = (d) => { const p = surface && surface.parts(); if (p) surface.goPart(p.at + d); };
+    const partPrev = toolBtn(document.createTextNode('‹'), 'The column before', 'The column before');
+    const partName = el('button', 'notepad-part');
+    partName.type = 'button';
+    partName.setAttribute('aria-haspopup', 'menu');
+    const partNext = toolBtn(document.createTextNode('›'), 'The next column', 'The next column');
+    partPrev.addEventListener('click', () => partStep(-1));
+    partNext.addEventListener('click', () => partStep(1));
+    partName.addEventListener('click', () => {
+      const p = surface.parts();
+      env.menu(p.stops.map((s, i) => ({ label: s.name, on: i === p.at, run: () => surface.goPart(i) })), { node: partName }, { key: 'nb-parts', node: partName, label: 'Columns' });
+    });
+    parts.append(partPrev, partName, partNext);
+    root.append(bar, parts, main);
 
     // --- state of the bar
     let tool = 'pen';
@@ -181,6 +185,7 @@
     let listBig = pref(BIG_KEY, '0') === '1';
     let clipping = false;
     let confirming = null;
+    let full = false;
 
     function renderBar() {
       const shown = borrowed ? 'lasso' : tool;
@@ -229,9 +234,18 @@
       renderBar();
     }
 
+    function showParts() {
+      const p = surface && surface.parts();
+      parts.hidden = full || !p || p.stops.length < 2;
+      if (parts.hidden) return;
+      partName.replaceChildren(el('span', '', p.stops[p.at].name), ICONS.down());
+      partPrev.disabled = p.at === 0;
+      partNext.disabled = p.at === p.stops.length - 1;
+    }
+
     function showZoom(z) {
       const pct = Math.round(z * 100);
-      zoomBtn.hidden = pct === 100;
+      zoomBtn.hidden = !full || pct === 100;
       zoomBtn.textContent = `${pct} %`;
       zoomBtn.setAttribute('aria-label', `Zoom ${pct} %; back to 100 %`);
     }
@@ -252,57 +266,23 @@
     lassoBtn.addEventListener('click', () => surface && surface.setTool('lasso'));
     undoBtn.addEventListener('click', () => surface && surface.undo());
     listBtn.addEventListener('click', () => setList(!list));
+    fullBtn.addEventListener('click', () => env.setFull(!full));
+    // Sorting older items into columns (sort.js), or everything.
+    sortBtn.addEventListener('click', () => {
+      const s = env.sort;
+      env.menu(s.ready() ? [
+        { label: 'Sort Older Items', icon: 'columns', run: () => { setList(false); surface.sort({}); } },
+        { label: 'Sort Everything, Today’s Too', icon: 'columns', run: () => { setList(false); surface.sort({ everything: true }); } },
+        '-',
+        { label: 'Sort Automatically', on: s.auto(), run: () => { s.setAuto(!s.auto()); if (s.auto()) surface.autoSort(); } },
+      ] : [{ label: 'Set Up an AI Service…', icon: 'view', run: () => s.setUp() }], { node: sortBtn }, { key: 'nb-sort', node: sortBtn, label: 'Sort into columns' });
+    });
     bigBtn.addEventListener('click', () => {
       listBig = !listBig;
       setPref(BIG_KEY, listBig ? '1' : '0');
       if (list) list.render();
       renderBar();
     });
-
-    function showCount(r) {
-      const q = searchInput.value.trim();
-      searchCount.textContent = !q ? '' : r.count ? `${r.at + 1}/${r.count}` : 'None';
-      searchCount.classList.toggle('none', !!q && !r.count);
-      searchPrev.disabled = searchNext.disabled = r.count < 2;
-    }
-    function openSearch() {
-      searchRow.hidden = false;
-      searchBtn.classList.add('active');
-      searchBtn.setAttribute('aria-pressed', 'true');
-      searchInput.focus();
-      searchInput.select();
-      if (surface && searchInput.value.trim()) showCount(surface.search(searchInput.value));
-    }
-    function closeSearch() {
-      searchRow.hidden = true;
-      searchBtn.classList.remove('active');
-      searchBtn.setAttribute('aria-pressed', 'false');
-      if (surface) surface.endSearch();
-      searchCount.textContent = '';
-    }
-    function stepSearch(d) {
-      if (!surface) return;
-      showCount(surface.stepSearch(d));
-    }
-    let searchTimer = 0;
-    searchInput.addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => { if (surface) showCount(surface.search(searchInput.value)); }, 120);
-    });
-    searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        clearTimeout(searchTimer);
-        if (surface && e.key === 'Enter' && !searchCount.textContent && searchInput.value.trim()) { showCount(surface.search(searchInput.value)); return; }
-        stepSearch(e.shiftKey || e.key === 'ArrowUp' ? -1 : 1);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        closeSearch();
-      }
-    });
-    searchBtn.addEventListener('click', () => (searchRow.hidden ? openSearch() : closeSearch()));
-    searchClose.addEventListener('click', closeSearch);
 
     // The scissors: clip mode in the page shown, on or off.
     clipBtn.addEventListener('click', () => {
@@ -522,6 +502,10 @@
       // A note being typed keeps the focus (and the notebook) until done.
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('textarea, input') && root.contains(document.activeElement)) return;
       if (root.contains(document.activeElement)) root.blur();
+      // Nor does a field elsewhere in the chrome give it to the page
+      // (2026-12-31: a new tab's field, opened while the pointer was here,
+      // lost the keyboard as the pointer left).
+      if (typingElsewhere()) return;
       env.invoke('hover_focus', { on: false }).catch(() => {});
     });
     canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') hoverAt = [e.clientX, e.clientY]; });
@@ -547,6 +531,7 @@
         try {
           const p = JSON.parse(json);
           if (p && Array.isArray(p.strokes)) pad = { ...emptyPad(), ...p };
+          if (!Array.isArray(pad.columns)) pad.columns = [];
         } catch (e) { /* kept as empty */ }
       }
     }).catch((e) => env.toast(`Couldn't read the notebook: ${e}`)).finally(() => {
@@ -562,14 +547,21 @@
         openLink: (href) => env.openLink(href),
         toolChanged: (t) => { tool = t; renderBar(); },
         lassoBorrowed: (b) => { borrowed = b; renderBar(); },
-        searchChanged: (r) => { if (!searchRow.hidden) showCount(r); },
+        searchChanged: (r) => find.show(r),
         zoomChanged: showZoom,
+        partsChanged: showParts,
+        sort: env.sort,
+        sorting: (on) => sortBtn.classList.toggle('waiting', on),
+        readPicture: env.readPicture,
         toast: (m) => env.toast(m),
+        menu: (items, at, opts) => env.menu(items, at, opts),
         copyText: copyOut,
         flush,
       });
       surface.setColor(color);
+      surface.setFull(full);
       showZoom(surface.zoom());
+      showParts();
       renderBar();
       reportCount();
       for (const f of waiting.splice(0)) f();
@@ -611,6 +603,13 @@
         if (pageLoading && endQuoteDrag) endQuoteDrag();
       },
       clipping: () => clipping,
+      // An item by its id (the start page's search).
+      showItem(id) {
+        whenReady(() => {
+          const l = pad.links.find((x) => x.id === id);
+          if (l) { setList(false); surface.showItem(l); }
+        });
+      },
       // Something from a page: a quote (target only), or a clip.
       addQuote(target) { whenReady(() => surface.addLink(target)); },
       // A tab dragged from the sidebar (2026-11-24): a link where it was
@@ -620,23 +619,36 @@
       // A clip's text (for search; not shown), when the words read in its
       // picture come. Set on the clip's target itself: the clip keeps that
       // object, and may still be on its way into the pad.
-      setClipText(target, text) {
-        if (!target || typeof text !== 'string' || !text.trim()) return;
-        target.text = text.slice(0, 4000);
+      // `words`: where recognition read them (for search's marks).
+      setClipText(target, text, words) {
+        if (!target) return;
+        if (Array.isArray(words)) target.words = words;
+        if (typeof text === 'string' && text.trim()) target.text = text.slice(0, 4000);
+        else if (!Array.isArray(words)) return;
         whenReady(() => {
           if (!pad.links.some((l) => l.target === target)) return;
           saveSoon();
-          if (!searchRow.hidden && searchInput.value.trim()) showCount(surface.search(searchInput.value));
+          find.again();
         });
       },
       shown() {
-        whenReady(() => { surface.render(); renderBar(); });
+        whenReady(() => { surface.render(); renderBar(); setTimeout(() => { if (surface) surface.autoSort(); }, 600); });
       },
       // ⌘F / ⌘G / ⌘⇧G while the notebook has the focus: its own search.
       hasFocus: () => root.contains(document.activeElement),
-      findKey(name) {
-        if (name === 'find' || searchRow.hidden) openSearch();
-        else stepSearch(name === 'find_prev' ? -1 : 1);
+      findKey: (name) => find.key(name),
+      // Over the whole window, or docked in the sidebar (the chrome has
+      // moved it): panned any way and zoomed, or up and down only. The
+      // quote button and the scissors need the page: docked only.
+      setFull(on) {
+        if (full === on) return;
+        full = on;
+        root.classList.toggle('full', on);
+        fullBtn.replaceChildren(on ? ICONS.unfull() : ICONS.full());
+        fullBtn.title = on ? 'Back to the sidebar (Esc)' : 'Open in the full window';
+        fullBtn.setAttribute('aria-label', fullBtn.title);
+        if (surface) { surface.closeMenus(); surface.setFull(on); showZoom(surface.zoom()); }
+        showParts();
       },
       hidden() {
         if (surface) { surface.commitText(); surface.closeMenus(); }

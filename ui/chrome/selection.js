@@ -95,7 +95,7 @@ $('sel-notebook').addEventListener('click', () => {
   if (!t) return;
   ensureNotebook().then((nb) => {
     nb.addQuote({ kind: 'quote', url: textFragmentUrl(t.url.full, s.text), title: t.title || '', text: s.text });
-    if (!notebookShown()) toast('Sent to the notebook.');
+    if (!notebookInView()) toast('Sent to the notebook.');
   });
 });
 // Research asks first what the reader wants to know about the selection
@@ -116,80 +116,76 @@ $('sel-research').addEventListener('click', () => {
 // The page's image watcher reports an image's address and where it was
 // asked for. Copy, Share and Download have the host fetch the image (no
 // cookies); Copy Address copies the URL.
-let imageMenu = null; // { tab, url }
-function hideImageMenu() {
-  if (!imageMenu && $('img-pop').hidden) return;
-  imageMenu = null;
-  $('img-pop').hidden = true;
-  reportLayout();
-}
+let imageMenu = null; // the tab whose image it is for
+function hideImageMenu() { if (imageMenu !== null) closeContextMenu(); }
 T.event.listen('image_menu', (e) => {
   const { tab, url, rect } = e.payload;
-  if (!url || !rect) { if (imageMenu && imageMenu.tab === tab) hideImageMenu(); return; }
+  // The page was pressed or scrolled: the menu goes.
+  if (!url || !rect) { if (imageMenu === tab) hideImageMenu(); return; }
   const shown = state && (tab === state.active || (state.split && (tab === state.split.left || tab === state.split.right)));
   if (!shown || modalOpen || panel) return;
   hideSelection();
-  imageMenu = { tab, url };
-  placeOverPage($('img-pop'), tab, rect);
-});
-for (const [id, action] of [['img-copy', 'copy'], ['img-share', 'share'], ['img-download', 'download']]) {
-  $(id).addEventListener('click', () => {
-    if (!imageMenu) return;
-    const r = $('img-pop').getBoundingClientRect();
-    const url = imageMenu.url;
-    hideImageMenu();
+  const pane = paneBox(tab);
+  const k = pane.w / rect.vw;
+  const at = { x: pane.x + rect.x * k, y: pane.y + rect.y * k };
+  const act = (action) => () => {
     if (action === 'copy') toast('Copying image…');
-    T.core.invoke('image_action', { url, action, x: r.left, y: r.top, w: r.width, h: r.height })
+    T.core.invoke('image_action', { url, action, x: at.x, y: at.y, w: 1, h: 1 })
       .then(() => { if (action === 'copy') toast('Image copied.'); })
       .catch((err) => toast(String(err)));
-  });
-}
-$('img-copy-url').addEventListener('click', () => {
-  if (!imageMenu) return;
-  const url = imageMenu.url;
-  hideImageMenu();
-  copyText(url, 'Image address copied.');
+  };
+  openContextMenu([
+    { label: 'Copy Image', icon: 'image', run: act('copy') },
+    { label: 'Copy Image Address', icon: 'link', run: () => copyText(url, 'Address copied.') },
+    '-',
+    { label: 'Share…', icon: 'export', run: act('share') },
+    { label: 'Save Image…', icon: 'download', run: act('download') },
+  ], at, { label: 'Image', closed: () => { imageMenu = null; } });
+  imageMenu = tab;
 });
 
-// Copy: the page's committed address (from Rust's DisplayUrl). With ⌥
-// (2026-11-16): the page goes to the notebook as a link instead, and
-// while ⌥ is held the button shows an arrow (⌥ as macOS reports it
-// whatever has focus, `option_key`, or as the chrome's own events see it).
-let optionHeld = false;
-function setOptionHeld(on) {
-  if (optionHeld === on) return;
-  optionHeld = on;
+// Copy: the page's committed address (from Rust's DisplayUrl). With ⇧⌥,
+// the notebook's keys (2026-12-31; ⌥ alone until then), the page goes to
+// the notebook as a link instead, and while they are held the button
+// shows an arrow (as macOS reports them whatever has focus, `clip_keys`,
+// or as the chrome's own events see them).
+let clipKeysHeld = false;
+const clipKeys = (ev) => ev.altKey && ev.shiftKey && !ev.metaKey && !ev.ctrlKey;
+function setClipKeysHeld(on) {
+  if (clipKeysHeld === on) return;
+  clipKeysHeld = on;
   const b = $('copy-url');
   b.classList.toggle('to-notebook', on);
   b.setAttribute('aria-label', on ? 'Send this page to the notebook' : 'Copy this page’s address');
-  b.title = on ? 'Send this page to the notebook' : 'Copy address (⌥: send to the notebook)';
+  b.title = on ? 'Send this page to the notebook' : 'Copy address (⇧⌥: send to the notebook)';
 }
-T.event.listen('option_key', (e) => setOptionHeld(!!e.payload));
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Alt') setOptionHeld(true); }, true);
-document.addEventListener('keyup', (ev) => { if (ev.key === 'Alt') setOptionHeld(false); }, true);
+T.event.listen('clip_keys', (e) => setClipKeysHeld(!!e.payload));
+for (const type of ['keydown', 'keyup']) {
+  document.addEventListener(type, (ev) => { if (ev.key === 'Alt' || ev.key === 'Shift') setClipKeysHeld(clipKeys(ev)); }, true);
+}
 for (const type of ['pointerenter', 'pointermove']) {
-  $('copy-url').addEventListener(type, (ev) => setOptionHeld(ev.altKey && !ev.metaKey && !ev.ctrlKey));
+  $('copy-url').addEventListener(type, (ev) => setClipKeysHeld(clipKeys(ev)));
 }
-window.addEventListener('blur', () => setOptionHeld(false));
+window.addEventListener('blur', () => setClipKeysHeld(false));
 $('copy-url').addEventListener('click', (ev) => {
   const t = activeTab();
   if (!t) return;
   if (!t.url) { toast('Open a page to copy its address.'); return; }
-  if (ev.altKey || optionHeld) {
+  if (clipKeys(ev) || clipKeysHeld) {
     sendPageToNotebook(t);
     return;
   }
   copyText(t.url.full, 'Address copied.');
 });
 
-// The page shown goes to the notebook as a link (⌥-click on the copy
+// The page shown goes to the notebook as a link (⇧⌥-click on the copy
 // button; ⌘⇧D since 2026-11-24).
 function sendPageToNotebook(t) {
   if (!t || !t.url) { toast('Open a page to send it to the notebook.'); return; }
   if (t.private) { toast('Private tabs don’t send anything to the notebook.'); return; }
   ensureNotebook().then((nb) => {
     nb.addQuote({ kind: 'page', url: t.url.full, title: t.title || t.url.registrable });
-    toast(notebookShown() ? 'Page added to the notebook.' : 'Page sent to the notebook.');
+    toast(notebookInView() ? 'Page added to the notebook.' : 'Page sent to the notebook.');
   });
 }
 

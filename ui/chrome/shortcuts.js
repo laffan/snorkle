@@ -68,10 +68,10 @@ function runShortcut(name, via = 'native') {
   } else if (name === 'toggle_notebook') {
     // ⌘⇧\ (2026-11-25): as the notebook's button. Until then it hid and
     // showed all the right panels.
-    setNotebook(!notebookShown());
+    setNotebook(!notebookInView());
   } else if (name === 'bookmark') {
     bookmarkShortcut();
-  } else if ((name === 'find' || name === 'find_next' || name === 'find_prev') && notebook && notebookShown() && notebook.hasFocus()) {
+  } else if ((name === 'find' || name === 'find_next' || name === 'find_prev') && notebook && notebookInView() && (notebookFull() || notebook.hasFocus())) {
     // In the notebook, ⌘F / ⌘G search the notebook instead of the page.
     notebook.findKey(name);
   } else if (name === 'find') {

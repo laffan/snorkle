@@ -60,7 +60,7 @@ let modalOpen = false;
 let scriptsOpen = false;
 let menuOpen = false;
 let chatOpen = false;
-// The Notebook (ui/notebook/; remembered): docked with the right panels.
+// The Notebook (ui/notebook/; remembered): in the sidebar, under the tabs.
 let notebookOpen = false;
 let notebook = null;
 // The sidebar shown as a pop-over from the left-edge tab (sidebar closed).

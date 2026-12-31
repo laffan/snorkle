@@ -41,7 +41,7 @@
 //!   handler; `imagemenu::parse_report` parses it strictly.
 //! - Notebook (channel C23, every page, owner request 2026-11-15): a
 //!   constant watcher (`snorkle_core::notebook::watch_js`) added with the
-//!   selection watcher posts ⌥-click and ⌥-drag reports (geometry only) to
+//!   selection watcher posts ⇧⌥-click and ⇧⌥-drag reports (geometry only) to
 //!   the same handler; `notebook::parse_report` parses them strictly. The
 //!   notebook's quote button reads the sentence under a point with
 //!   [`read_now`] (`notebook::drop_js`, two numbers) when it is let go.

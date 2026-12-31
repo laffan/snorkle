@@ -160,6 +160,8 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         notebook::load_notebook,
         notebook::save_notebook,
         notebook::notebook_count,
+        notebook::notebook_items,
+        notebook::notebook_picture_words,
         notebook::notebook_clip,
         notebook::notebook_clip_words,
         notebook::notebook_picture,
@@ -174,6 +176,7 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::new_research,
         commands::start_research,
         ai::research_tabs,
+        ai::sort_notebook,
         commands::enter_research,
         commands::rename_research,
         commands::delete_research,
@@ -361,7 +364,7 @@ fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::
             ChromeEvent::Selection(tab, rect) => {
                 handle.emit_to(CHROME_LABEL, "selection", serde_json::json!({ "tab": tab, "rect": rect }))
             }
-            ChromeEvent::OptionKey(down) => handle.emit_to(CHROME_LABEL, "option_key", down),
+            ChromeEvent::ClipKeys(down) => handle.emit_to(CHROME_LABEL, "clip_keys", down),
             ChromeEvent::ChromePointer(over) => handle.emit_to(CHROME_LABEL, "chrome_pointer", over),
             ChromeEvent::EdgePointer(at) => handle.emit_to(
                 CHROME_LABEL,

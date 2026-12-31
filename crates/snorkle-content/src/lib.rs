@@ -175,7 +175,8 @@ pub enum DataKind {
     Logins,
 }
 
-/// The app's appearance (Settings → General): the window's interface style.
+/// The browser's own colours (Settings → General → Appearance): its web
+/// view's interface style, never the pages'.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Appearance {
     System,
@@ -350,9 +351,10 @@ pub trait ContentEvents: 'static {
     /// leave it for a page, so the chrome uses `false` to know the pointer
     /// is no longer over its sidebar (2026-11-24).
     fn chrome_pointer(&self, _over: bool) {}
-    /// ⌥ was pressed or let go, whatever has keyboard focus (macOS; the
-    /// chrome marks what ⌥ changes, as the copy button's "to notebook").
-    fn option_key(&self, _down: bool) {}
+    /// ⇧⌥, the notebook's keys, were pressed or let go, whatever has
+    /// keyboard focus (macOS; the chrome marks what they change, as the copy
+    /// button's "to notebook").
+    fn clip_keys(&self, _down: bool) {}
     /// Whether a main-frame download of `url` may start in `tab`
     /// (`policy::may_download`, and not too many at once). Downloads are
     /// refused unless the app implements this.

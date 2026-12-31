@@ -164,9 +164,9 @@ function reportLayout(opts) {
   // beside the page (shrinking the content area), float over it as a
   // hole (the pill, its popup, toasts: the page is cut out there), or set
   // `overlay`, which hides the page.
-  const overlay = !!panel || modalOpen || !$('edit-modal').hidden || !$('copy-modal').hidden || !$('unblock-modal').hidden || focusModalOpen() || (scriptsOpen && narrow) || (chatShown() && narrow) || (notebookShown() && narrow) || (narrow && sidebarShown);
-  // Docked right panels (site scripts; or the summary, the chat and the
-  // notebook, one above the other when several are open) take the right of the
+  const overlay = !!panel || modalOpen || !$('edit-modal').hidden || !$('copy-modal').hidden || !$('unblock-modal').hidden || focusModalOpen() || (scriptsOpen && narrow) || (chatShown() && narrow) || notebookFull() || (narrow && sidebarShown);
+  // Docked right panels (site scripts, or the summary and the chat in one
+  // panel) take the right of the
   // content area, full height, at the width the user dragged.
   const docks = rightPanels();
   const dockW = docks.length ? clampRight(rightWidth, left) : 0;
@@ -333,7 +333,7 @@ function floatingHoles() {
     if (f && pill) f.h = Math.max(1, pill.y - f.y);
     if (f) out.push(f);
   }
-  for (const id of ['actions-pop', 'back-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'img-pop', 'toast', 'os-banner', 'pdf-bar']) {
+  for (const id of ['actions-pop', 'back-pop', 'confirm-pop', 'pick-bar', 'capture-bar', 'sel-pop', 'ctx-menu', 'ctx-sub', 'toast', 'os-banner', 'pdf-bar']) {
     const e = $(id);
     if (!e || e.hidden) continue;
     const h = hole(e, 15);
@@ -356,7 +356,7 @@ function floatingHoles() {
     const overlapsY = h.y < fly.y + fly.h && h.y + h.h > fly.y;
     if (!overlapsY || h.x >= edge) return h;
     if (h.x + h.w <= edge + 8) return null;
-    return { ...h, w: h.x + h.w - edge, x: edge };
+    return { ...h, w: h.x + h.w - edge, x: edge, c: h.c & 10 };
   }).filter(Boolean) : out;
   kept.push(...side);
   return kept;
@@ -391,23 +391,18 @@ function sidebarHoles() {
 }
 
 // The panels docked on the right of the content area: site scripts while
-// open; otherwise the summary, the chat and the notebook (in that order
-// from the top).
+// open; otherwise the summary and the chat. (The notebook was here until
+// 2026-12-31; it is in the sidebar.)
 function rightPanels() {
   if (narrow) return [];
   if (scriptsOpen) return [$('scripts-pop')];
   const out = [];
   if (summaryShown()) out.push($('summary'));
-  if (notebookShown()) out.push($('notebook'));
   return out;
 }
 
 function chatShown() {
   return chatOpen;
-}
-
-function notebookShown() {
-  return notebookOpen && !scriptsOpen;
 }
 
 // ---- ad blocking ------------------------------------------------------

@@ -4,7 +4,8 @@
 // ---- drag and drop ------------------------------------------------------
 //
 // Touch: long-press, then move; a move before the long-press fires is a
-// scroll. Mouse and trackpad: press and move (no delay, as on a desktop).
+// scroll. Held on without moving, the row's menu opens, as the system's
+// touch and hold (2026-12-31); moving on from there closes it and drags. Mouse and trackpad: press and move (no delay, as on a desktop).
 // Tab → bookmarks bar: bookmark it at that position. Tab → the middle of
 // another tab: split view; → the top or bottom edge of one (or below the
 // last): moved there. A tab of a split pair → anywhere off its pair:
@@ -21,6 +22,7 @@
 // moved lets its click through.
 
 const DRAG_DELAY_MS = 280;
+const HOLD_MENU_MS = 320; // after the row has lifted
 const MOVE_TOLERANCE_PX = 8;
 let pendingDrag = null;
 let dragState = null;
@@ -60,6 +62,15 @@ function startDrag() {
   document.body.classList.add('dragging');
   dragState = { item: p.item, node: p.node, ghost, x: p.x, y: p.y, dx: p.x - rect.left, dy: p.y - rect.top, target: null, moved: false };
   showDropZone(p.item);
+  if (!p.mouse) dragState.hold = setTimeout(() => holdMenu(p), HOLD_MENU_MS);
+}
+
+function holdMenu(p) {
+  if (!dragState || dragState.moved) return;
+  const ev = new MouseEvent('contextmenu', { bubbles: false, cancelable: true });
+  ev.heldRow = true;
+  p.node.dispatchEvent(ev);
+  dragState.menu = ctxMenuOpen();
 }
 
 // While dragging something that can be bookmarked, the bookmarks list
@@ -270,13 +281,15 @@ function showDropFeedback(target) {
 function endDrag(commit) {
   const d = dragState;
   dragState = null;
+  clearTimeout(d.hold);
   document.body.classList.remove('dragging');
   document.querySelectorAll('.drop-zone').forEach((n) => n.remove());
   d.ghost.remove();
   d.node.classList.remove('drag-src');
   showDropFeedback(null);
-  // Only a drag that moved replaces the click (see above).
-  if (d.moved) {
+  // Only a drag that moved replaces the click (see above), or a hold that
+  // opened the row's menu.
+  if (d.moved || d.menu) {
     suppressClick = true;
     setTimeout(() => { suppressClick = false; }, 0);
   }
@@ -347,7 +360,11 @@ function dragMoveTo(x, y) {
     else cancelPending(); // touch: the user is scrolling
   }
   if (!dragState) return;
-  if (!dragState.moved && Math.hypot(x - dragState.x, y - dragState.y) > MOVE_TOLERANCE_PX) dragState.moved = true;
+  if (!dragState.moved && Math.hypot(x - dragState.x, y - dragState.y) > MOVE_TOLERANCE_PX) {
+    dragState.moved = true;
+    clearTimeout(dragState.hold);
+    if (dragState.menu) closeContextMenu();
+  }
   dragState.ghost.style.left = x - dragState.dx + 'px';
   dragState.ghost.style.top = y - dragState.dy + 'px';
   dragState.target = dropTargetAt(x, y);

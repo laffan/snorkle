@@ -1,6 +1,6 @@
 // Browser chrome (see core.js): choosing several tabs or bookmarks (⇧- and
-// ⌘-click), tab groups and bookmark groups in the sidebar, and the row
-// menu's group actions, Remove and Send to (owner request 2026-11-24).
+// ⌘-click), tab groups and bookmark groups in the sidebar, and sending
+// pages to a session (owner request 2026-11-24).
 'use strict';
 
 // ---- choosing rows -----------------------------------------------------------
@@ -105,11 +105,7 @@ function groupNode(kind, g, count, active) {
   const acts = el('span', 'row-actions');
   acts.appendChild(close);
   head.append(toggle, acts);
-  head.addEventListener('contextmenu', (ev) => {
-    ev.preventDefault();
-    cancelPending();
-    openGroupMenu(kind, g, head);
-  });
+  head.addEventListener('contextmenu', (ev) => groupMenu(ev, head, kind, g));
   head.addEventListener('pointerdown', (ev) => armDrag(ev, head, { kind: kind === 'tab' ? 'tgroup' : 'bgroup', group: g.id }));
   box.appendChild(head);
   return box;
@@ -211,7 +207,7 @@ function renameWhenDrawn(kind, id) {
   afterRender();
 }
 
-// ---- the row menu: groups, Remove, Send to ---------------------------------------
+// ---- sending to a session (the menus: contextmenu.js) ----------------------------
 
 // Where tabs can be sent: everyday browsing (when not in it), the other
 // research sessions, and a new one.
@@ -222,13 +218,6 @@ function sendTargets() {
   for (const r of (state && state.research) || []) if (r.id !== here) out.push({ to: r.id, label: r.name });
   out.push({ to: 'new', label: 'New Research Session' });
   return out;
-}
-
-function menuButton(label, run) {
-  const b = el('button', null, label);
-  b.setAttribute('role', 'menuitem');
-  b.addEventListener('click', () => { closePinPop(); run(); });
-  return b;
 }
 
 // Sends tabs (`tabs`, moved) or pins' and bookmarks' pages (`urls`,
@@ -261,109 +250,4 @@ async function sendTo(to, { tabs = [], urls = [] }) {
   } catch (e) {
     toast(String(e));
   }
-}
-
-function sendSection(more, what) {
-  more.appendChild(el('div', 'menu-sep'));
-  more.appendChild(el('div', 'menu-label', 'Send to'));
-  for (const t of sendTargets()) more.appendChild(menuButton(t.label, () => sendTo(t.to, what)));
-}
-
-// Fills the item menu's lower part for a pin, bookmark(s) or tab(s), and
-// hides the one-item rows when several are chosen.
-function fillItemMore(kind, keys) {
-  const more = $('item-more');
-  more.replaceChildren();
-  const several = keys.length > 1;
-  if (several) {
-    for (const id of ['item-copy', 'item-edit', 'item-original', 'pin-to-bookmark']) $(id).hidden = true;
-    for (const e of $('pin-pop').querySelectorAll('.pin-only')) e.hidden = true;
-    more.appendChild(el('div', 'menu-label', `${keys.length} ${kind === 'tab' ? 'tabs' : 'bookmarks'}`));
-  } else {
-    more.appendChild(el('div', 'menu-sep'));
-  }
-  if (kind === 'pin') {
-    more.replaceChildren();
-    sendSection(more, { urls: keys });
-    return;
-  }
-  if (kind === 'tab') {
-    const tabs = keys.map((id) => state.tabs.find((t) => t.id === id)).filter(Boolean);
-    const groupable = tabs.filter((t) => t.launcher === null && !t.saved);
-    if (groupable.length) {
-      more.appendChild(menuButton(several ? 'Group These Tabs' : 'Add to New Group', () => {
-        T.core.invoke('group_tabs', { tabs: groupable.map((t) => t.id), name: '' })
-          .then((id) => { clearChosen(); if (id !== null && id !== undefined) renameWhenDrawn('tab', id); })
-          .catch((e) => toast(String(e)));
-      }));
-    }
-    if (tabs.some((t) => t.group !== null)) {
-      more.appendChild(menuButton('Remove from Group', () => invoke('ungroup_tabs', { tabs: tabs.map((t) => t.id) })));
-    }
-    more.appendChild(menuButton('Remove', () => { clearChosen(); invoke('close_tabs', { tabs: tabs.map((t) => t.id) }); }));
-    const movable = groupable.filter((t) => t.sheet_over === null);
-    if (movable.length) sendSection(more, { tabs: movable.map((t) => t.id) });
-    return;
-  }
-  // Bookmarks.
-  const items = keys.map((url) => bookmarks.find((b) => b.url === url)).filter(Boolean);
-  more.appendChild(menuButton(several ? 'Group These Bookmarks' : 'Add to New Group', () => {
-    T.core.invoke('group_bookmarks', { urls: items.map((b) => b.url), name: '' })
-      .then((id) => { clearChosen(); if (id) renameNewGroup = { kind: 'bookmark', id }; return loadBookmarks(); })
-      .catch((e) => toast(String(e)));
-  }));
-  if (items.some((b) => b.group)) {
-    more.appendChild(menuButton('Remove from Group', async () => {
-      for (const b of items.filter((x) => x.group)) {
-        await T.core.invoke('move_bookmark', { url: b.url, index: bookmarks.indexOf(b), group: null }).catch(() => {});
-      }
-      loadBookmarks();
-    }));
-  }
-  more.appendChild(menuButton('Remove', () => {
-    clearChosen();
-    invoke('remove_bookmarks', { urls: items.map((b) => b.url) }).then(loadBookmarks);
-  }));
-  sendSection(more, { urls: items.map((b) => b.url) });
-}
-
-// A group heading's menu (right-click): Rename, Ungroup, Move to
-// Bookmarks (tab groups), Remove and Send to.
-function openGroupMenu(kind, g, head) {
-  openPinPop({ url: '', id: null }, head, 'group');
-  for (const id of ['item-copy', 'item-edit', 'item-original', 'pin-to-bookmark']) $(id).hidden = true;
-  for (const e of $('pin-pop').querySelectorAll('.pin-only, .item-only')) e.hidden = true;
-  const more = $('item-more');
-  more.replaceChildren(el('div', 'menu-label', g.name));
-  more.appendChild(menuButton('Rename', () => renameGroup(kind, g.id)));
-  if (kind === 'tab') {
-    const tabs = tabGroupMembers(g.id);
-    more.appendChild(menuButton('Ungroup', () => invoke('edit_tab_group', { group: g.id, ungroup: true })));
-    const priv = tabs.every((id) => (state.tabs.find((t) => t.id === id) || {}).private);
-    if (!priv) {
-      more.appendChild(menuButton('Move to Bookmarks', () => {
-        T.core.invoke('bookmark_tab_group', { group: g.id })
-          .then((id) => { if (!id) toast('Nothing to bookmark yet.'); return loadBookmarks(); })
-          .catch((e) => toast(String(e)));
-      }));
-    }
-    more.appendChild(menuButton('Remove', () => removeGroup('tab', g.id)));
-    sendSection(more, { tabs });
-  } else {
-    more.appendChild(menuButton('Ungroup', () => invoke('edit_bookmark_group', { id: g.id, ungroup: true }).then(loadBookmarks)));
-    more.appendChild(menuButton('Remove', () => removeGroup('bookmark', g.id)));
-    sendSection(more, { urls: bookmarkGroupMembers(g.id) });
-  }
-  placePinPop(head);
-}
-
-// Keeps the item menu inside the sidebar (it grew with the Send section).
-function placePinPop(node) {
-  const pop = $('pin-pop');
-  const side = $('sidebar').getBoundingClientRect();
-  const r = node.getBoundingClientRect();
-  let top = r.bottom - side.top + 6;
-  const h = pop.offsetHeight;
-  if (top + h > side.height - 8) top = Math.max(8, r.top - side.top - h - 6);
-  pop.style.top = Math.round(top) + 'px';
 }

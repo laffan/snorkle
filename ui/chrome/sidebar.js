@@ -9,7 +9,7 @@
 // tab is chosen.
 const NARROW_PX = 700;
 const MIN_SIDEBAR = 200;
-const MAX_SIDEBAR = 420;
+const MAX_SIDEBAR = 640; // 420 until the notebook moved in (2026-12-31)
 let narrow = window.innerWidth < NARROW_PX;
 // The sidebar has two modes (remembered): `attached`, a full-height
 // column beside the page that the toggle shows and hides, and `flyout`,
@@ -20,9 +20,9 @@ let sidebarShown = true;
 
 
 // Appearance (Settings → General): system, light or dark. The chrome's
-// colours follow `data-theme`; the host sets the window's interface
-// style, so system UI (share sheet, keyboard) matches. Pages keep their
-// own appearance (light, or dark in dark pages mode; 2026-11-15).
+// colours follow `data-theme`; the host sets the chrome's own web view, so
+// its keyboard matches. Pages (and the system's own sheets) follow the
+// system's setting, never this one (2026-12-31).
 function applyAppearance(mode) {
   if (!['system', 'light', 'dark'].includes(mode)) mode = 'system';
   if (mode === 'system') delete document.documentElement.dataset.theme;
@@ -204,6 +204,8 @@ function applySidebar(animate) {
   b.toggle('edge-away', edgeAway());
   if (animate) slideStartedAt = Date.now();
   $('sidebar').setAttribute('aria-hidden', String(!sidebarShown));
+  // The notebook goes out of sight with it: what is being typed is kept.
+  if (!sidebarShown && notebook && notebookOpen && !notebookFull()) notebook.hidden();
   const tab = $('edge-tab');
   tab.setAttribute('aria-expanded', String(sidebarShown));
   tab.setAttribute('aria-label', flyoutMode() ? 'Tabs (flyout; click to attach)' : sidebarShown ? 'Hide tabs' : 'Show tabs');
@@ -297,7 +299,7 @@ const endResize = () => {
 $('sidebar-resize').addEventListener('pointerup', endResize);
 $('sidebar-resize').addEventListener('pointercancel', endResize);
 
-// The right panel's width (summary, chat, notebook, site scripts), dragged at its
+// The right panel's width (summary, chat, site scripts), dragged at its
 // left edge and remembered.
 const MIN_RIGHT = 260;
 const MAX_RIGHT = 640;
@@ -345,7 +347,12 @@ let hoverTimer = 0;
 const LEAVE_MS = 150;
 let tabPointer = 'mouse';
 function sidebarBusy() {
-  return menuOpen || !$('vm-pop').hidden || !!dragState || !!resize || $('confirm-pop').classList.contains('anchored');
+  if (menuOpen || ctxMenuOpen() || !!dragState || !!resize || $('confirm-pop').classList.contains('anchored')) return true;
+  // The notebook in use: written in, its division or its quote button
+  // dragged, or something on its way to it from the page.
+  const nb = $('notebook');
+  return !nb.hidden && (!!nbDrag || linkDrag.tab !== null || clipTab !== null || (!!pageDrag && !pageDrag.ended)
+    || (nb.contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
 }
 function hideFlyoutSoon() {
   clearTimeout(flyTimer);
@@ -422,7 +429,7 @@ function openMenu() { menuOpen = true; $('menu-pop').hidden = false; document.bo
 function closeMenu() { menuOpen = false; $('menu-pop').hidden = true; syncMenuOpen(); }
 // Keeps the chrome fully opaque while any of its menus is open.
 function syncMenuOpen() {
-  const open = menuOpen || !$('vm-pop').hidden || !$('pin-pop').hidden || !$('actions-pop').hidden || !$('back-pop').hidden || findOpen || !$('confirm-pop').hidden;
+  const open = menuOpen || ctxMenuOpen() || !$('actions-pop').hidden || !$('back-pop').hidden || findOpen || !$('confirm-pop').hidden;
   document.body.classList.toggle('menu-open', open);
 }
 

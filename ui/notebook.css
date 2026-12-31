@@ -2,8 +2,8 @@
    notepad-clips.css, notepad-texts.css), on Snorkle's colours. One
    continuous surface in the sidebar's colour (2026-11-25): a slim capsule
    of tools over the canvas, which the pen writes on in the theme's ink (or
-   red) and a finger pans. Docked right of the page, with the other right
-   panels. */
+   red) and a finger pans. In the sidebar, under the tabs, or over the
+   whole window (2026-12-31; until then docked right of the page). */
 .notepad {
   --notepad-ink: var(--fg);
   --nb-text: var(--fg);
@@ -26,23 +26,56 @@
   overflow: hidden;
   touch-action: none;
 }
-#notebook.sheet.dock { padding: 0; }
 #notebook:focus { outline: none; }
-#notebook:not(.dock) { padding: 0; height: calc(100% - env(safe-area-inset-top) - 80px); }
+/* In the sidebar: the lower part of the column, to the height the
+   division above it is dragged to (chrome/notebook-dock.js). */
+#sidebar > #notebook { flex: 0 1 var(--nb-h, 50%); min-height: 150px; container-type: inline-size; }
+#notebook-resize {
+  position: relative; flex: 0 0 9px; margin: 0 14px; cursor: row-resize; touch-action: none;
+}
+#notebook-resize::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; border-top: 1px solid var(--hair); }
+#notebook-resize::after {
+  content: ""; position: absolute; left: 50%; top: 2.5px; width: 28px; height: 4px; margin-left: -14px; border-radius: 2px;
+  background: var(--faint); opacity: 0; transition: opacity .14s ease-out, width .14s ease-out, margin-left .14s ease-out;
+}
+#notebook-resize:hover::after, body.resizing-notebook #notebook-resize::after { opacity: 1; width: 40px; margin-left: -20px; }
+@media (any-hover: none) { #notebook-resize { flex-basis: 15px; } #notebook-resize::before { top: 7px; } #notebook-resize::after { top: 5.5px; opacity: 1; } }
+@media (min-resolution: 2dppx) { #notebook-resize::before { border-top-width: .5px; } }
+/* The whole window: above the sidebar and the page (the host hides it). */
+#notebook.full { position: fixed; inset: 0; z-index: 40; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .notepad-bar {
   display: flex;
-  align-items: center;
-  padding: 8px 8px 4px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px 8px 4px;
   -webkit-user-select: none;
   user-select: none;
+}
+/* Search first, always open, with the full-window button; then the tools.
+   In the full window all in one row. */
+.notepad-top { display: flex; align-items: center; gap: 4px; }
+.notepad-top .notepad-search { flex: 1; min-width: 0; }
+.notepad.full .notepad-bar { flex-direction: row; align-items: center; gap: 8px; padding: 10px 14px 6px; }
+.notepad.full .notepad-top { display: contents; }
+.notepad.full .notepad-search { flex: 0 1 320px; }
+.notepad.full .notepad-full { order: 9; }
+.notepad.full .notepad-from-pages { display: none; }
+/* macOS shows the window's buttons in this corner while it is pointed at. */
+html:not(.ipados) .notepad.full .notepad-bar { padding-left: 84px; }
+/* A narrow window: the search over the tools. */
+@media (max-width: 720px) {
+  .notepad.full .notepad-bar { flex-wrap: wrap; gap: 6px 8px; }
+  .notepad.full .notepad-search { flex: 1 1 200px; }
+  .notepad.full .notepad-full { order: 0; }
+  .notepad.full .notepad-capsule { flex: 1 0 100%; }
 }
 /* The tools in one capsule, drawn as the URL bar is (bar.css,
    #toolbar.urlpill): the bar's colour, a hairline border, round ends
    (2026-11-25; before, a line under the bar and an orange pill for the
    quote button and the scissors). */
 .notepad-capsule {
-  display: flex; flex: 1; min-width: 0; align-items: center; gap: 2px;
-  padding: 3px 6px; border-radius: 19px; background: var(--nb-raised); border: 1px solid var(--nb-border);
+  display: flex; flex: 1; flex-wrap: wrap; min-width: 0; align-items: center; gap: 2px;
+  padding: 3px 5px; border-radius: 17px; background: var(--nb-raised); border: 1px solid var(--nb-border);
 }
 @media (min-resolution: 2dppx) { .notepad-capsule { border-width: .5px; } }
 .notepad-bar-grab { flex: 1; align-self: stretch; min-width: 8px; }
@@ -54,6 +87,16 @@
 .notepad-tool:hover:not(:disabled) { background: var(--nb-select); color: var(--nb-text); }
 .notepad-tool.active { background: var(--nb-select); color: var(--nb-text); }
 .notepad-tool:disabled { opacity: 0.35; }
+/* A narrow sidebar: the tools closer together, still in one row. */
+@container (max-width: 300px) {
+  .notepad-capsule { gap: 0; padding: 3px 4px; }
+  .notepad-capsule .notepad-tool { width: 26px; }
+  .notepad-capsule .notepad-mode { width: 22px; }
+  .notepad-capsule .notepad-from-pages { gap: 0; margin-right: 0; }
+  .notepad-capsule .notepad-bar-grab { min-width: 0; }
+}
+.notepad-tool.waiting { animation: notepad-waiting 1.1s ease-in-out infinite alternate; }
+@keyframes notepad-waiting { from { opacity: 1; } to { opacity: .25; } }
 /* What the pen does: one switch of four parts — ink, red, the eraser, the
    lasso — the part in force filled. */
 .notepad-modes {
@@ -80,15 +123,36 @@
 .notepad-quote-btn.waiting { opacity: 0.35; cursor: progress; }
 /* iPadOS: a drag begun in the window's top ~30 pt moves the window (or
    leaves full screen), so the notebook's bar, at the top of the window,
-   keeps its buttons below that strip; the strip is the notebook's own
-   background (2026-11-24; core.js, IPAD_TOP_STRIP). */
-html.ipados #notebook.dock-first .notepad-bar { padding-top: 30px; }
+   keeps its buttons below that strip, and below the window's own
+   buttons (--wc-top), over the whole window; the strip is the notebook's
+   own background (2026-11-24; core.js, IPAD_TOP_STRIP). */
+html.ipados .notepad.full .notepad-bar { padding-top: max(30px, var(--wc-top, 0px)); }
 .notepad-quote-btn svg, .notepad-clip-btn svg { width: 15px; height: 15px; }
 .notepad-undo { color: var(--nb-text); opacity: 0.8; }
 /* Under the bar: the canvas (or the list over it); the trash can at its
    lower left, the zoom at its lower right. (Until 2026-12-09 a minimap
    could stand beside the canvas.) */
 .notepad-main { position: relative; flex: 1; min-height: 0; display: flex; }
+/* Docked: which part of the pad is shown (notebook/view.js). */
+.notepad-parts { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 0 8px 2px; -webkit-user-select: none; user-select: none; }
+.notepad-parts[hidden] { display: none; }
+.notepad-parts .notepad-tool { width: 26px; height: 24px; font-size: 17px; }
+.notepad-part {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 24px; padding: 0 9px; border-radius: 12px;
+  color: var(--nb-text); font-size: 12px; font-weight: 600;
+}
+.notepad-part span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notepad-part svg { flex: none; color: var(--nb-dim); }
+@media (any-hover: hover) { .notepad-part:hover { background: var(--nb-select); } }
+/* A column's name, over a line as wide as the column. */
+.notepad-column {
+  position: absolute; height: 26px; padding: 0 2px; border-bottom: 1px solid var(--nb-border); color: var(--nb-text);
+  font-size: 14px; font-weight: 600; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.notepad:not(.full) .notepad-column { display: none; }
+.notepad-column.new { color: var(--nb-dim); }
+.notepad-column.menu-target { border-bottom-color: var(--nb-accent); }
+.notepad-column-name { width: 100%; height: 22px; padding: 0; border: 0; outline: none; background: transparent; color: var(--nb-text); font: inherit; }
 /* A very faint dot grid, moving with the canvas as it pans. A hand: a
    mouse or trackpad pans it (only a pencil draws). */
 .notepad-canvas {
@@ -139,20 +203,18 @@ html.ipados #notebook.dock-first .notepad-bar { padding-top: 30px; }
   position: absolute; border: 1.5px dashed var(--nb-accent); border-radius: 6px;
   background: color-mix(in srgb, var(--nb-accent) 6%, transparent); pointer-events: none;
 }
-.notepad-selection-menu, .notepad-link-menu {
+.notepad-selection-menu {
   padding: 3px; border: 1px solid var(--nb-border); border-radius: 8px; background: var(--nb-raised);
 }
 .notepad-selection-menu { position: absolute; bottom: calc(100% + 6px); left: 0; pointer-events: auto; }
 /* The pad is drawn at its zoom (--nb-zoom, notebook/surface.js); the
    selection's Delete stays its own size. */
 .notepad-selection-menu { transform: scale(calc(1 / var(--nb-zoom, 1))); transform-origin: 0 100%; }
-.notepad-link-menu { position: absolute; z-index: 4; }
-.notepad-link-menu button, .notepad-selection-menu button {
+.notepad-selection-menu button {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: none; border-radius: 6px;
   background: transparent; color: var(--nb-bad); font-size: 12px; white-space: nowrap;
 }
-.notepad-link-menu button:hover, .notepad-selection-menu button:hover { background: var(--nb-select); }
-.notepad-link-menu button.notepad-menu-edit { color: var(--nb-text); }
+.notepad-selection-menu button:hover { background: var(--nb-select); }
 /* Clearing the pad: a faint trash can, and the question it asks. */
 .notepad-trash {
   position: absolute; z-index: 3; left: 6px; bottom: 6px; display: inline-flex; align-items: center; justify-content: center;
@@ -326,16 +388,19 @@ html.ipados #notebook.dock-first .notepad-bar { padding-top: 30px; }
   background-color: color-mix(in srgb, #f19837 7%, transparent);
 }
 
-/* Search: a field under the bar; matches outlined, the rest faded. */
-.notepad-search { display: flex; align-items: center; gap: 2px; padding: 0 6px 6px; }
-.notepad-search[hidden] { display: none; }
-.notepad-search input {
-  flex: 1; min-width: 0; border: 1px solid var(--nb-border); border-radius: 8px; background: var(--field);
-  color: var(--nb-text); padding: 5px 8px; font-size: 13px; outline: none;
+/* Search: matches outlined, the rest faded, the words marked. */
+.notepad-search {
+  display: flex; align-items: center; height: 30px; padding: 0 3px 0 9px; border-radius: 15px; background: var(--field); color: var(--nb-dim);
 }
-.notepad-search-count { font-size: 12px; color: var(--nb-dim); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; padding: 0 4px; }
+.notepad-search:focus-within { box-shadow: 0 0 0 1px var(--nb-border); }
+.notepad-search-icon { flex: none; width: 13px; height: 13px; }
+.notepad-search input {
+  flex: 1; min-width: 40px; height: 100%; border: 0; background: transparent; color: var(--nb-text); padding: 0 6px; font-size: 13px; outline: none;
+}
+.notepad-search-count { font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 2px; }
 .notepad-search-count.none { color: var(--nb-text); font-weight: 600; }
-.notepad-search .notepad-tool { font-size: 18px; width: 26px; }
+.notepad-search .notepad-tool { font-size: 17px; width: 22px; height: 24px; }
+.notepad-search .notepad-tool[hidden] { display: none; }
 .notepad-link.nb-dim, .notepad-text.nb-dim { opacity: 0.22; }
 .notepad-link.nb-hit, .notepad-text.nb-hit { outline: 2px solid color-mix(in srgb, #f19837 50%, transparent); outline-offset: 3px; border-radius: 6px; }
 .notepad-link.nb-current, .notepad-text.nb-current { outline-color: #f19837; }
@@ -343,6 +408,12 @@ html.ipados #notebook.dock-first .notepad-bar { padding-top: 30px; }
   position: absolute; border: 2px solid color-mix(in srgb, #f19837 50%, transparent); border-radius: 8px; pointer-events: none;
 }
 .nb-note-hit.nb-current { border-color: #f19837; background: color-mix(in srgb, #f19837 8%, transparent); }
+/* The words found, over an item's text, or over a clip's picture (inside
+   the clip's padding). */
+.nb-words { position: absolute; left: 0; top: 0; pointer-events: none; }
+.nb-in-picture { left: 4px; top: 4px; width: calc(100% - 8px); }
+.nb-word { position: absolute; border-radius: 2px; background: rgb(255 208 0 / .38); box-shadow: 0 0 0 2px rgb(255 208 0 / .38); }
+.nb-current .nb-word { background: rgb(255 179 0 / .4); box-shadow: 0 0 0 2px #f08c00; }
 
 /* Chips laid out apart to be measured while the notebook is hidden
    (notebook/chips.js `sizes`): never seen. */

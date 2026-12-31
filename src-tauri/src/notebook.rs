@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use snorkle_content::ocr::Read;
 use snorkle_core::console::Level;
 use snorkle_core::notebook;
 use snorkle_core::tabs::{Life, TabId};
@@ -74,6 +75,22 @@ pub async fn notebook_count(s: S<'_>, space: Option<String>) -> Result<usize, St
     let shared = s.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         shared.store.as_ref().and_then(|st| st.notebook_in(space.as_deref())).map_or(0, |j| notebook::item_count(&j))
+    })
+    .await
+    .map_err(|_| "Couldn't read the notebook.".to_string())
+}
+
+/// The stored notebook's items as words, newest first
+/// (`notebook::entries`; no pictures), for a new tab's search. Everyday
+/// browsing's, or a research session's own.
+#[tauri::command]
+pub async fn notebook_items(s: S<'_>, space: Option<String>) -> Result<Vec<notebook::Entry>, String> {
+    if !known_space(&s, space.as_deref()) {
+        return Ok(Vec::new());
+    }
+    let shared = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        shared.store.as_ref().and_then(|st| st.notebook_in(space.as_deref())).map_or_else(Vec::new, |j| notebook::entries(&j))
     })
     .await
     .map_err(|_| "Couldn't read the notebook.".to_string())
@@ -147,9 +164,8 @@ fn region_text(tab: TabId, rect: (f64, f64, f64, f64)) -> notebook::Region {
 /// The page's text in the region, then the lines on-device recognition
 /// reads in the picture that the page's text does not already have (text
 /// drawn in images, canvases, video), cleaned and capped.
-fn clip_text(shared: &Shared, tab: Option<TabId>, page: String, jpeg: &[u8]) -> String {
+fn clip_text(page: String, read: &str) -> String {
     let seen = page.to_lowercase();
-    let read = recognized(shared, tab, jpeg);
     let extra: Vec<&str> =
         read.lines().map(str::trim).filter(|l| !l.is_empty() && !seen.contains(&l.to_lowercase())).collect();
     let all = if extra.is_empty() {
@@ -163,10 +179,10 @@ fn clip_text(shared: &Shared, tab: Option<TabId>, page: String, jpeg: &[u8]) -> 
 }
 
 /// The text on-device recognition reads in a clip, on a thread of its
-/// own: "" when it fails, panics or takes longer than
+/// own: nothing when it fails, panics or takes longer than
 /// [`RECOGNITION_LIMIT`] (it is then left to finish, and its answer
 /// dropped).
-fn recognized(shared: &Shared, tab: Option<TabId>, jpeg: &[u8]) -> String {
+fn recognized(shared: &Shared, tab: Option<TabId>, jpeg: &[u8]) -> Read {
     let started = Instant::now();
     let (tx, rx) = mpsc::channel();
     let jpeg = jpeg.to_vec();
@@ -174,14 +190,15 @@ fn recognized(shared: &Shared, tab: Option<TabId>, jpeg: &[u8]) -> String {
         let _ = tx.send(snorkle_content::ocr::recognize_text(&jpeg, notebook::MAX_REGION_CHARS));
     });
     if spawned.is_err() {
-        return String::new();
+        return Read::default();
     }
     match rx.recv_timeout(RECOGNITION_LIMIT) {
         Ok(read) => {
             let read = read.unwrap_or_default();
             let msg = format!(
-                "notebook clip: recognition read {} chars in {} ms",
-                read.chars().count(),
+                "notebook clip: recognition read {} chars ({} words placed) in {} ms",
+                read.text.chars().count(),
+                read.words.len(),
                 started.elapsed().as_millis()
             );
             shared.log(Level::Debug, tab, &msg);
@@ -189,11 +206,11 @@ fn recognized(shared: &Shared, tab: Option<TabId>, jpeg: &[u8]) -> String {
         }
         Err(mpsc::RecvTimeoutError::Timeout) => {
             shared.log(Level::Warn, tab, "notebook clip: recognition took too long; kept without it");
-            String::new()
+            Read::default()
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             shared.log(Level::Warn, tab, "notebook clip: recognition failed; kept without it");
-            String::new()
+            Read::default()
         }
     }
 }
@@ -306,26 +323,58 @@ pub async fn notebook_picture(s: S<'_>, data: String) -> Result<Clip, String> {
     .map_err(|_| "This picture can't be added to the notebook.".to_string())?
 }
 
-/// The clip's text with the words on-device recognition reads in its
-/// picture added (lines the page's text does not already have: text drawn
-/// in images, canvases, video), cleaned and capped; `None` when it adds
-/// nothing or the clip is no longer kept. Only pictures the app drew
-/// itself are read (kept by [`notebook_clip`] under `words`).
+/// What recognition adds to a clip: its text with the lines the page's
+/// text did not already have (text drawn in images, canvases, video),
+/// cleaned and capped, when there are any; and where the words are in its
+/// picture (2026-12-31), for the search to mark them.
+#[derive(serde::Serialize)]
+pub struct ClipWords {
+    text: Option<String>,
+    words: Vec<notebook::Word>,
+}
+
+/// Reads a clip's picture ([`ClipWords`]); `None` when the clip is no
+/// longer kept. Only pictures the app drew itself are read (kept by
+/// [`notebook_clip`] under `words`).
 #[tauri::command]
-pub async fn notebook_clip_words(s: S<'_>, words: u64) -> Result<Option<String>, String> {
+pub async fn notebook_clip_words(s: S<'_>, words: u64) -> Result<Option<ClipWords>, String> {
     let entry = WORDS_PENDING.lock().ok().and_then(|mut q| q.iter().position(|e| e.0 == words).map(|i| q.remove(i)));
     let Some((_, jpeg, page)) = entry else { return Ok(None) };
     let shared = s.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let page = snorkle_core::ai::clean_multiline(&page, notebook::MAX_REGION_CHARS);
-        let text = clip_text(&shared, None, page.clone(), &jpeg);
-        (text != page).then_some(text)
+        let read = recognized(&shared, None, &jpeg);
+        let text = clip_text(page.clone(), &read.text);
+        Some(ClipWords { text: (text != page).then_some(text), words: read.words })
     })
     .await
     .map_err(|_| "Couldn't read the clip.".to_string())
 }
 
-/// ⌥-click on a link (C23 `link` report): the linked page's title, from
+/// Where the words are in the picture of a clip stored before they were
+/// kept (2026-12-31), asked for when a search finds it. The picture is the
+/// stored one, a JPEG the app made (`notebook::stored_picture`), named by
+/// its id: the chrome hands over no bytes.
+#[tauri::command]
+pub async fn notebook_picture_words(
+    s: S<'_>,
+    space: Option<String>,
+    id: String,
+) -> Result<Vec<notebook::Word>, String> {
+    if !known_space(&s, space.as_deref()) {
+        return Err("That notebook is gone.".into());
+    }
+    let shared = s.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let json = shared.store.as_ref().and_then(|st| st.notebook_in(space.as_deref()));
+        let jpeg = json.and_then(|j| notebook::stored_picture(&j, &id)).ok_or("That clip is not stored yet.")?;
+        Ok(recognized(&shared, None, &jpeg).words)
+    })
+    .await
+    .map_err(|_| "Couldn't read the clip.".to_string())?
+}
+
+/// ⇧⌥-click on a link (C23 `link` report): the linked page's title, from
 /// the start of that page fetched without cookies (`http::fetch_page_head`,
 /// `notebook::page_title`); `None` when it has none or cannot be loaded.
 /// From a non-private tab only; the address is checked again here.
@@ -356,7 +405,7 @@ pub fn notebook_clip_back(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64) ->
 }
 
 /// The notebook's scissors: clip mode on or off in `tab`'s page (a drag
-/// there then clips, without ⌥).
+/// there then clips, without ⇧⌥).
 #[tauri::command]
 pub fn notebook_clip_mode(s: S<'_>, tab: u64, on: bool) -> Result<(), String> {
     let tab = TabId(tab);
@@ -370,7 +419,7 @@ pub fn notebook_clip_mode(s: S<'_>, tab: u64, on: bool) -> Result<(), String> {
 
 /// The quote button dragged over `tab`'s page: show where it would land
 /// (`fx`, `fy`: fractions of the page's view; `from_y`: where the line
-/// leaves the page's right edge). `fx < 0` takes the marker away.
+/// leaves the page's left edge). `fx < 0` takes the marker away.
 #[tauri::command]
 pub fn notebook_link_hover(s: S<'_>, tab: u64, fx: f64, fy: f64, from_y: f64) {
     let tab = TabId(tab);

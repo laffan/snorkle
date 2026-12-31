@@ -590,3 +590,22 @@ async fn research_plan(
     let (status, body) = send(s, p, Some(model), &format!("research plan ({model})"), req).await?;
     ai::parse_research(p, status, &body)
 }
+
+/// The notebook's older items sorted into columns (2026-12-31): the model
+/// names the categories and says which item goes where; the chrome moves
+/// them (`ui/notebook/sort.js`). `items` are words only, cleaned and capped
+/// in `ai::sort_request`. The one AI request the chrome may make without a
+/// press (once a day, unless turned off).
+#[tauri::command]
+pub async fn sort_notebook(
+    s: S<'_>,
+    provider: Provider,
+    model: String,
+    items: Vec<ai::SortItem>,
+    columns: Vec<String>,
+) -> Result<Vec<ai::SortColumn>, String> {
+    let req = ai::sort_request(provider, &key(provider)?, &model, &items, &columns)?;
+    let what = format!("sort the notebook, {} items ({model})", items.len());
+    let (status, body) = send(&s, provider, Some(&model), &what, req).await?;
+    ai::parse_sort(provider, status, &body, items.len())
+}
