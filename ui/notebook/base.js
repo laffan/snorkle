@@ -7,7 +7,8 @@
 // then); the chrome (ui/chrome/notebook-dock.js) hosts it and brings things
 // in from pages. What of it is in view, and its columns: notebook/view.js;
 // how it moves (coasting, its edges): notebook/motion.js;
-// sorting it into them: notebook/sort.js.
+// sorting it into them: notebook/sort.js; in the sidebar it is kept as a
+// list (one left edge, no gaps, dragged into order): notebook/flow.js.
 //
 // What is the same as in zotero-helper: one continuous surface — a slim bar
 // of tools over a canvas with a faint dot grid that pans. The pen (a Pencil
@@ -267,6 +268,9 @@
   }
 
   function takeBack(pad, step) {
+    // What the sidebar's list moved for it (flow.js), or as a whole.
+    for (const m of [...(step.moves || [])].reverse()) shiftItems(pad, m.strokes, m.links, -m.dx, -m.dy);
+    if (step.kind === 'flow') return;
     if (step.kind === 'link') pad.links = pad.links.filter((l) => l.id !== step.id);
     else if (step.kind === 'move') shiftItems(pad, step.strokes, step.links, -step.dx, -step.dy);
     else if (step.kind === 'fix') step.link.fixed = !step.link.fixed || undefined;
@@ -274,10 +278,8 @@
     else if (step.kind === 'recolor') for (const [st, c] of step.was) st.color = c;
     else if (step.kind === 'text') step.link.text = step.was;
     else if (step.kind === 'size') { step.link.w = step.was.w; step.link.h = step.was.h; }
-    else if (step.kind === 'arrange') {
-      for (const m of step.moves) shiftItems(pad, m.strokes, m.links, -m.dx, -m.dy);
-      pad.columns = step.columns;
-    } else if (step.kind === 'paste') {
+    else if (step.kind === 'arrange') pad.columns = step.columns;
+    else if (step.kind === 'paste') {
       pad.strokes = pad.strokes.filter((s) => !step.strokes.includes(s.id));
       pad.links = pad.links.filter((l) => !step.links.includes(l.id));
       pad.notes = pad.notes.filter((n) => !step.notes.includes(n.id));

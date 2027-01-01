@@ -428,13 +428,15 @@
         if (ev.pointerType === 'touch') fingerPress(ev, e, env, tap, () => carry(ev, tap, true));
         else carry(ev, tap, false);
       });
-      // The item moves with the pointer. Held on without moving, its menu
-      // opens; a finger that moves on from there closes it and drags.
+      // The item moves with the pointer; in the sidebar, in its list
+      // (`hand`, flow.js). Held on without moving, its menu opens; a finger
+      // that moves on from there closes it and drags.
       function carry(ev, tap, lifted) {
         const from = { x: ev.clientX, y: ev.clientY, lx: l.x, ly: l.y };
         const z = env.zoom();
         let moved = false;
         let held = false;
+        let hand;
         // Past the pad's edge: its links, on their way to the tab list.
         const links = env.dragOut ? outLinks(l) : [];
         let out = false;
@@ -452,11 +454,17 @@
           if (!moved) return;
           clearTimeout(hold);
           if (held) { held = false; env.closeMenu(); }
-          l.x = Math.round(from.lx + (mv.clientX - from.x) / z);
-          l.y = Math.round(from.ly + (mv.clientY - from.y) / z);
-          put();
-          if (!links.length || (!out && !past(mv))) return;
-          out = past(mv);
+          if (hand === undefined) hand = env.hand(l);
+          const off = links.length > 0 && past(mv);
+          const [dx, dy] = [(mv.clientX - from.x) / z, (mv.clientY - from.y) / z];
+          if (hand) hand.to(dx, dy, off ? null : mv.clientY);
+          else {
+            l.x = Math.round(from.lx + dx);
+            l.y = Math.round(from.ly + dy);
+            put();
+          }
+          if (!out && !off) return;
+          out = off;
           env.dragOut(out ? 'move' : 'cancel', links, mv.clientX, mv.clientY);
         };
         const up = (u) => {
@@ -471,11 +479,12 @@
             // the tab list took, gone from here.
             const took = env.dragOut(u.type === 'pointerup' ? 'end' : 'cancel', links, u.clientX, u.clientY);
             [l.x, l.y] = [from.lx, from.ly];
-            put();
+            if (hand) hand.back();
+            else put();
             if (took && leaves(l)) env.remove(l);
             return;
           }
-          if (moved) env.moved(l, l.x - from.lx, l.y - from.ly);
+          if (hand) { if (u.type === 'pointerup') hand.drop(); else hand.back(); } else if (moved) env.moved(l, l.x - from.lx, l.y - from.ly);
           else if (u.type === 'pointerup') tap(u);
         };
         e.addEventListener('pointermove', move);

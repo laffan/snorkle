@@ -39,8 +39,7 @@
     let pan = { x: 0, y: 0 };
     // The scale the pad is drawn at (notebook/zoom.js).
     let zoom = 1;
-    let lifted = null;
-    let lift = { x: 0, y: 0 };
+    let lifted = null; // strokes shown away from their place: [dx, dy] by stroke
     // While a search shows matches: the notes drawn in full (others faint).
     let keep = null;
     let themeInk = '';
@@ -82,8 +81,7 @@
       for (const s of strokes()) {
         if (s.points.length < 2) continue;
         const { box, path } = shapeOf(s.points);
-        const up = lifted && lifted.has(s);
-        const [ox, oy] = up ? [lift.x, lift.y] : [0, 0];
+        const [ox, oy] = (lifted && lifted.get(s)) || [0, 0];
         if (box[2] + ox < vx0 || box[0] + ox > vx1 || box[3] + oy < vy0 || box[1] + oy > vy1) continue;
         if (s.color !== color || s.width !== width) style((color = s.color), (width = s.width));
         ctx.globalAlpha = keep && !keep.has(s.note) ? 0.2 : 1;
@@ -183,9 +181,10 @@
         keep = notes;
         redraw();
       },
+      // Strokes shown away from their place: a list, all by (dx, dy), or a
+      // Map of each one's own [dx, dy].
       lift(list, dx = 0, dy = 0) {
-        lifted = list && list.length ? new Set(list) : null;
-        lift = { x: dx, y: dy };
+        lifted = list instanceof Map ? list : new Map((list || []).map((s) => [s, [dx, dy]]));
         redraw();
       },
       destroy() {

@@ -253,7 +253,9 @@ function tabAfter(id) {
 function showDropFeedback(target) {
   document.querySelectorAll('.drop-target').forEach((n) => n.classList.remove('drop-target'));
   document.querySelectorAll('.drop-zone.hot').forEach((n) => n.classList.remove('hot'));
-  $('notebook').classList.toggle('nb-drop', !!target && target.kind === 'notebook');
+  const overNotebook = !!target && target.kind === 'notebook';
+  $('notebook').classList.toggle('nb-drop', overNotebook);
+  if (notebook) notebook.hover(overNotebook ? target : null);
   if (target && target.kind === 'rs-notebook') target.row.classList.add('drop-target');
   document.querySelectorAll('.tab-group.leaving').forEach((n) => n.classList.remove('leaving'));
   const line = $('drop-line');

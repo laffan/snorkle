@@ -1015,6 +1015,20 @@ so are the grip that sizes an item, fixed items, the mouse and the Pencil (which
 finger begins a pinch in the full window. Meanwhile the press is the pad's (`pan`, `surface.js`), which gives
 it up when the item is lifted (`take`).
 
+**In the sidebar, a list** (`ui/notebook/flow.js`; 2027-01-01, owner request: "much more like a list than a
+canvas"). The pad is still one surface with a place for everything, and in the full window that is all it is.
+In the sidebar, a change lays out the part it is in: its rows one under the other, 24 pt apart, in line at
+one left edge by what is seen of them (a clip's picture, a quote's bar, a link's icon, a note's words). What
+is added goes in where it is let go, the rows below making way while it is still held over them (a tab, a
+link, a quote) or typed; without a place of its own, last. What is deleted, sized or rewritten closes its gap
+or makes room. An item dragged (or several, by the lasso) goes to another place in the list, the others
+sliding aside as it passes; held near the top or the foot, the list scrolls under it. A row is an item with
+the ink on it or within 10 pt of it; items that were put side by side in the full window stay so, as one row;
+ink on its own keeps its shape and its distance from the left. Looking at the pad in the sidebar, writing and
+rubbing out move nothing, so a pad laid out freely in the full window stays as it is until something in that
+part of it is changed in the sidebar. What moved is kept in the change's own history step (`moves`), so one Undo takes
+back both. A page sent to a notebook that is not open (`notebook::add_page`) is put at the same left edge.
+
 **Columns and sorting** (`ui/notebook/sort.js`; `ai::sort_request`). The pad can have columns: a name, a
 place and a width each (`pad.columns`), headed on the pad in the full window; an item is in the one
 its middle lies in, so dragging it out is all it takes to move it. The Sort button's menu: **Sort Older

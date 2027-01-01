@@ -27,6 +27,7 @@
     let strokes = [];
     let links = [];
     let box = null;
+    let hand; // in the sidebar's list: what is dragged (flow.js)
 
     function begin(x, y) {
       clear();
@@ -119,14 +120,19 @@
       }
     }
 
-    function drag(dx, dy) {
+    function drag(dx, dy, clientY) {
       const t = `translate(${dx}px, ${dy}px)`;
+      frame.style.transform = t;
+      if (hand === undefined) hand = env.hand(links, strokes);
+      if (hand) { hand.to(dx, dy, clientY); return; }
       env.lift(strokes, dx, dy);
       for (const l of links) { const c = env.chipOf(l.id); if (c) c.style.transform = t; }
-      frame.style.transform = t;
     }
 
     function drop(dx, dy) {
+      const held = hand;
+      hand = undefined;
+      if (held) { held.drop(); showFrame(); return; }
       env.lift(null, 0, 0);
       for (const l of links) { const c = env.chipOf(l.id); if (c) c.style.transform = ''; }
       if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) env.moved(strokes, links, dx, dy);
@@ -192,6 +198,7 @@
     }
 
     return {
+      of: (id) => els.get(id),
       all() {
         els.clear();
         corners.clear();

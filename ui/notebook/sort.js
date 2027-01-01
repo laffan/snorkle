@@ -18,9 +18,8 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { COLUMN_GAP, COLUMN_HEAD, COLUMN_W, EDGE, columnAt, siteOf, strokeBox } = NB;
+  const { COLUMN_GAP, COLUMN_HEAD, COLUMN_W, EDGE, LEAD, ROW_GAP, columnAt, insetOf, siteOf, strokeBox } = NB;
 
-  const STACK = 20; // between a column's units
   const INK_ITEM = 10; // ink this near an item belongs to it
   const INK_INK = 20; // and to other ink
   const MOST = 200; // units described at once
@@ -129,6 +128,8 @@
         if (!dx && !dy) return;
         step.moves.push({ strokes: u.strokes.map((s) => s.id), links: u.links.map((l) => l.id), dx, dy });
       };
+      // In line by what is seen of them, as in the sidebar (flow.js).
+      const leadOf = (u) => (u.links.length ? Math.min(...u.links.map((l) => l.x + insetOf(l))) : u.box[0]);
       const made = [];
       for (const c of columns) {
         const left = c.x ?? x;
@@ -142,11 +143,11 @@
         let foot = y + COLUMN_HEAD;
         for (const u of c.members) {
           move(u, Math.round(x - left), 0);
-          foot = Math.max(foot, u.box[3] + STACK);
+          foot = Math.max(foot, u.box[3] + ROW_GAP);
         }
         for (const u of c.added.sort((a, b) => a.made - b.made || a.box[1] - b.box[1])) {
-          move(u, Math.round(x - u.box[0]), Math.round(foot - u.box[1]));
-          foot += u.box[3] - u.box[1] + STACK;
+          move(u, Math.round(x + LEAD - leadOf(u)), Math.round(foot - u.box[1]));
+          foot += u.box[3] - u.box[1] + ROW_GAP;
         }
         made.push({ name: c.name, x: Math.round(x), y, w: c.w });
         x += c.w + COLUMN_GAP;
@@ -217,5 +218,5 @@
     };
   }
 
-  Object.assign(NB, { madeAt, unitsOf, createSorter });
+  Object.assign(NB, { madeAt, unitsOf, boxGap: gap, joinBox: join, createSorter });
 })();

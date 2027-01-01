@@ -399,7 +399,7 @@
     // the file (the notebook only passes the file on).
     // A note being typed takes a drop into its words as usual.
     let dropDepth = 0;
-    const dropShown = (on) => main.classList.toggle('drop-target', on);
+    const dropShown = (on) => { main.classList.toggle('drop-target', on); if (!on && surface) surface.hover(null); };
     const intoText = (e) => e.target && e.target.closest && e.target.closest('textarea');
     canvas.addEventListener('dragenter', (e) => {
       if (intoText(e)) return;
@@ -413,6 +413,7 @@
       e.stopPropagation();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       dropShown(true);
+      if (surface) surface.hover({ x: e.clientX, y: e.clientY });
     });
     canvas.addEventListener('dragleave', () => {
       dropDepth = Math.max(0, dropDepth - 1);
@@ -638,13 +639,18 @@
       addLinksAt(targets, at) {
         whenReady(() => {
           let y = at.y;
+          let after = null;
           for (const t of targets) {
-            const l = surface.addLink(t, null, { x: at.x, y });
+            const l = surface.addLink(t, null, { x: at.x, y, after });
             const c = canvas.querySelector(`[data-link="${l.id}"]`);
             y += (c ? c.getBoundingClientRect().height : 30) + 6;
+            after = l;
           }
         });
       },
+      // Something dragged over it in the chrome (window coordinates; null:
+      // no longer): the sidebar's list makes room where it would go.
+      hover(at) { if (surface) surface.hover(at); },
       addClip(image, target) { whenReady(() => placeClip(image, target, null)); },
       // A clip's text (for search; not shown), when the words read in its
       // picture come. Set on the clip's target itself: the clip keeps that

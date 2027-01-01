@@ -1933,6 +1933,14 @@ pages; the native code was type-checked and linted for both platforms.
 - **[verify] Swipe and hold on an iPad.** Run with real touch events in Chromium and made-up ones in
   WebKitGTK. What to look at: whether 280 ms to lift an item feels as the tabs do, and that WebKit's own
   callout or a text selection does not start under the hold.
+- **[fixed 2027-01-01, owner request: "more like a list than a canvas"] Items in the sidebar** lay wherever they
+  were let go, and a deleted one left a gap. Now a list there: one left edge, one gap, dragged into order.
+- **[decide] A pad laid out freely in the full window** is lined up by the first change made to it in the
+  sidebar (one Undo takes it back; what was side by side stays so). The two views share one set of places. The
+  other way would be to keep a second set for the sidebar.
+- **[verify] Dragging in the list on an iPad.** Run with real touch events in Chromium and made-up pointer
+  events in WebKitGTK. What to look at: that the rows slide smoothly with many clips, and the speed at which
+  the list scrolls under an item held at its foot.
 - **[decide] The Notebook has no shortcut.** ⌘⇧\ went back to the right sidebar (owner request 2027-01-01),
   which leaves the ☰ menu. A shortcut needs a key of its own in Settings → Keyboard; none was chosen.
 - **[decide] ⌘⇧\ under the expanded notebook** does nothing: the right sidebar is behind it. It could put the

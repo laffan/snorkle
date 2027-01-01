@@ -8,7 +8,7 @@
   // `ctx` carries what it uses of the canvas's closure; `view()` is the
   // part of the pad in view, in the pad's own units.
   function createPadClipboard(ctx) {
-    const { env, lasso, ink, history, drawLabels } = ctx;
+    const { env, lasso, ink, history, drawLabels, flow } = ctx;
 
     // Copy (2026-11-16): the selected strokes (with their notes) and
     // links, as data to paste back in, and as plain text for other apps.
@@ -30,7 +30,8 @@
     }
     // Items copied before: placed `step` × 24 px down and right of where
     // they were while that is in view, else at the view's top left; new
-    // ids; selected, to be moved at once. One undo takes them away.
+    // ids; selected, to be moved at once. In the sidebar, in the list there
+    // (flow.js). One undo takes them away.
     function pasteItems(items, step) {
       const pad = env.pad();
       let box = [Infinity, Infinity, -Infinity, -Infinity];
@@ -49,12 +50,15 @@
         return { ...st, id: newId('s'), note: ids.get(st.note), points: st.points.map((p, i) => Math.round((p + (i % 2 ? dy : dx)) * 10) / 10) };
       });
       const links = items.links.map((l) => ({ ...l, id: newId(l.text !== undefined ? 'text' : 'link'), x: Math.round(l.x + dx), y: Math.round(l.y + dy), fixed: undefined }));
+      const was = links.length ? flow.before() : null;
       pad.notes.push(...notes);
       pad.strokes.push(...strokes);
       pad.links.push(...links);
-      history.push({ kind: 'paste', strokes: strokes.map((x) => x.id), links: links.map((x) => x.id), notes: notes.map((x) => x.id) });
+      const made = { kind: 'paste', strokes: strokes.map((x) => x.id), links: links.map((x) => x.id), notes: notes.map((x) => x.id) };
+      history.push(made);
       ink.redraw();
       drawLabels();
+      flow.after(was, made, { links, strokes, y: box[1] + dy });
       lasso.selectItems(strokes, links);
       env.changed();
     }

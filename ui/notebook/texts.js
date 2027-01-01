@@ -74,19 +74,25 @@
       if (o.link) { const c = env.chipOf(o.link.id); if (c) c.classList.add('editing'); }
       fit();
       focus();
+      if (!o.link) env.room(null, ta.offsetHeight);
       setTimeout(() => { if (open === o && document.activeElement !== ta) focus(); }, 20);
     }
 
+    // Where it was asked for; in the sidebar, at the nearest place of the
+    // list (`slot`), the items below making way as it is typed (`room`).
     function create(cx, cy, text = '') {
+      commit();
       const r = env.host.getBoundingClientRect();
       const pan = env.pan();
       const z = env.zoom();
       const p = env.place();
-      const room = (r.right - cx - EDGE_PX) / z;
+      const y = Math.round((cy - r.top - pan.y) / z);
+      const at = env.slot(y) || { x: Math.round((cx - r.left - pan.x) / z), y };
+      const room = (r.width - pan.x - EDGE_PX) / z - at.x;
       begin({
         link: null,
-        x: Math.round((cx - r.left - pan.x) / z),
-        y: Math.round((cy - r.top - pan.y) / z),
+        x: at.x,
+        y: at.y,
         target: { kind: 'page', url: p && p.url, title: p && p.title },
         w: room < TEXT_MAX_W ? Math.round(Math.max(TEXT_MIN_W, room)) : undefined,
       }, text);
@@ -103,6 +109,7 @@
       session++;
       const text = tidy(ta.value);
       ta.remove();
+      if (!text || (o.link && text === o.link.text)) env.room(null, 0);
       if (!o.link) {
         if (text) {
           const target = { kind: 'page' };
@@ -119,7 +126,7 @@
       else if (text !== o.link.text) env.retext(o.link, text);
     }
 
-    ta.addEventListener('input', fit);
+    ta.addEventListener('input', () => { fit(); if (open) env.room(open.link, ta.offsetHeight); });
     ta.addEventListener('keydown', (e) => {
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape' || (mod && e.key === 'Enter')) {

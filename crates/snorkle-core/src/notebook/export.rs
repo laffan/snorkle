@@ -222,7 +222,8 @@ a{color:inherit}.words{margin-top:6px;font-size:13px;white-space:pre-wrap;overfl
 .links{margin:6px 0 0;padding:0;list-style:none;font-size:13px}.links li{margin:2px 0}.links span{color:var(--muted);font-size:12px}";
 
 /// Adds a page (`url`, http(s)) titled `title` to a stored notebook
-/// (`None`: a new one) as a link, at the left, below everything in it.
+/// (`None`: a new one) as a link, below everything in it, at the left edge
+/// the sidebar's list has (ui/notebook/flow.js).
 /// `seed` makes the link's id (the chrome's ids look like this one).
 /// Returns the notebook to store, checked again; `None` when `url` is not
 /// a web address or the result is not a notebook.
@@ -234,19 +235,16 @@ pub fn add_page(json: Option<&str>, url: &str, title: &str, seed: u64) -> Option
     };
     let o = v.as_object_mut()?;
     let mut bottom = f64::NEG_INFINITY;
-    let mut left = f64::INFINITY;
     for st in o.get("strokes").and_then(Value::as_array).into_iter().flatten() {
         for p in st.get("points").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]).chunks_exact(2) {
-            left = left.min(f(Some(&p[0])));
             bottom = bottom.max(f(Some(&p[1])));
         }
     }
     for l in o.get("links").and_then(Value::as_array).into_iter().flatten() {
         let h = l.get("h").and_then(Value::as_f64).unwrap_or(if l.get("image").is_some() { 200.0 } else { 40.0 });
-        left = left.min(f(l.get("x")));
         bottom = bottom.max(f(l.get("y")) + h);
     }
-    let (x, y) = if bottom.is_finite() { (left.max(-1e6).round(), (bottom + 28.0).round()) } else { (40.0, 40.0) };
+    let (x, y) = (12.0, if bottom.is_finite() { (bottom + 24.0).round() } else { 14.0 });
     let title = sanitize_page_text(title, MAX_TITLE_CHARS);
     let link = serde_json::json!({
         "id": format!("link-{seed:x}-tab"),
@@ -326,8 +324,8 @@ mod tests {
         let added = links.last().unwrap();
         assert_eq!(added["target"]["url"], "https://d.example/");
         assert_eq!(added["target"]["title"], "D page");
-        assert_eq!(added["x"], 5.0, "at the left of what is there");
-        assert_eq!(added["y"], 468.0, "below the lowest chip (400 + 40) and a gap");
+        assert_eq!(added["x"], 12.0, "at the list's left edge");
+        assert_eq!(added["y"], 464.0, "below the lowest chip (400 + 40) and a gap");
         assert_eq!(links.len(), 5);
         let fresh = add_page(None, "https://e.example/", "", 8).unwrap();
         let v: Value = serde_json::from_str(&fresh).unwrap();

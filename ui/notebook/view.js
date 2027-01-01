@@ -14,7 +14,8 @@
 // - in the full window: everything, panned any way and zoomed (zoom.js).
 //
 // The pan is kept with the pad (`pan`), in either view; docked, the part
-// shown is the one nearest to it.
+// shown is the one nearest to it. What is changed there is laid out as a
+// list: notebook/flow.js.
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
@@ -24,6 +25,12 @@
   const COLUMN_GAP = 40;
   const COLUMN_HEAD = 34;
   const EDGE = 12;
+  const ROW_GAP = 24; // between items one under the other
+  // Items one under the other are in line by what is seen of them, `LEAD`
+  // in from their column's edge: a clip's picture, a quote's bar, a link's
+  // icon, a note's words (notebook.css: the chips' padding).
+  const LEAD = 7;
+  const insetOf = (l) => (l.image ? 4 : l.text !== undefined || l.target.kind === 'quote' ? 0 : LEAD);
   // A band wider than the panel at this scale is cut into several.
   const MIN_FIT = 0.5;
 
@@ -192,6 +199,18 @@
         ctx.keep();
       },
       stops: list,
+      /** Docked: the pad's height at the top of the panel, and going there. */
+      top: topOf,
+      from: lock,
+      /** Moved up or down under something held still over it; false at the
+       *  end. (`rest(true)` once it is let go.) */
+      nudge(dy) {
+        const { pan, zoom } = ctx.get();
+        const to = clamp({ x: pan.x, y: pan.y + dy }, zoom);
+        if (Math.abs(to.y - pan.y) < 0.01) return false;
+        ctx.put(to, zoom, true);
+        return true;
+      },
       /** Which part a box is in (its place in `stops`). */
       partOf,
       at: () => at,
@@ -300,5 +319,5 @@
     return heads;
   }
 
-  Object.assign(NB, { COLUMN_W, COLUMN_GAP, COLUMN_HEAD, EDGE, columnAt, stopsOf, createPadView, columnHeads });
+  Object.assign(NB, { COLUMN_W, COLUMN_GAP, COLUMN_HEAD, EDGE, LEAD, ROW_GAP, insetOf, columnAt, stopsOf, createPadView, columnHeads });
 })();

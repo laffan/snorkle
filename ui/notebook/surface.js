@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { COLUMN_HEAD, COLUMN_W, EDGE, SVG_NS, capture, columnAt, columnHeads, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadClipboard, createPadSearch, createPadView, createSorter, createTextNotes, clampZoom, dropEmpty, el, newId, panAbout, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches, watchTrackpadZoom } = NB;
+  const { COLUMN_W, EDGE, SVG_NS, capture, columnHeads, createFlow, createLasso, createLinkChips, createNoteLabels, createPadInk, createPadClipboard, createPadSearch, createPadView, createSorter, createTextNotes, clampZoom, dropEmpty, el, newId, panAbout, penDown, penHeard, penUp, shiftItems, strokeBox, takeBack, touches, watchTrackpadZoom } = NB;
 
   // ---- the canvas (surface.ts) ------------------------------------------------------------
 
@@ -64,6 +64,13 @@
       return [l.x, l.y, l.x + w, l.y + h];
     };
     const chipSizes = () => linkChips.sizes(env.pad().links.map((l) => [l, chips.get(l.id)]));
+    function putPan(p, z, now) {
+      const scaled = z !== zoom;
+      pan = p;
+      zoom = z;
+      if (now) { cancelAnimationFrame(panFrame); showPan(); } else applyPan();
+      if (scaled && env.zoomChanged) env.zoomChanged(zoom);
+    }
     const view = createPadView({
       host,
       pad: env.pad,
@@ -76,13 +83,7 @@
         ];
       },
       get: () => ({ pan, zoom }),
-      put: (p, z, now) => {
-        const scaled = z !== zoom;
-        pan = p;
-        zoom = z;
-        if (now) { cancelAnimationFrame(panFrame); showPan(); } else applyPan();
-        if (scaled && env.zoomChanged) env.zoomChanged(zoom);
-      },
+      put: putPan,
       keep: () => { env.pad().pan = { x: pan.x, y: pan.y, z: zoom }; env.changed(); },
       seen: () => seen,
       moved: () => { if (env.partsChanged) env.partsChanged(); },
@@ -105,6 +106,19 @@
       busy: () => !!g || texts.typing() || lasso.has(),
     }, env);
 
+    // In the sidebar, the pad as a list: notebook/flow.js.
+    const flow = createFlow({
+      host, view, ink, pad: env.pad, sizes: chipSizes, chipOf: (id) => chips.get(id), labelOf: noteLabels.of, get: () => ({ pan, zoom }), put: putPan,
+      push: (step) => { history.push(step); }, shift: (strokes, links, dx, dy) => shiftItems(env.pad(), strokes, links, dx, dy), changed: () => env.changed(),
+      placed(moves) {
+        for (const id of moves.flatMap((m) => m.links)) { const l = env.pad().links.find((x) => x.id === id); const c = l && chips.get(id); if (c) Object.assign(c.style, { left: `${l.x}px`, top: `${l.y}px` }); }
+        if (moves.some((m) => m.strokes.length)) ink.redraw();
+        relabel();
+      },
+    });
+    // An item has another size now: room is made for it, or its is closed.
+    const resized = (step, l) => flow.after(flow.before(), step, { touch: l });
+
     let origin = null;
     const toCanvas = (cx, cy) => {
       const r = origin || host.getBoundingClientRect();
@@ -120,17 +134,21 @@
         env.changed();
       },
       sized: (l, was) => {
-        history.push({ kind: 'size', link: l, was });
+        const step = { kind: 'size', link: l, was };
+        history.push(step);
         tell('content');
+        resized(step, l);
         env.changed();
       },
       goTo: (t) => env.goTo(t), copyText: (text, done) => env.copyText(text, done),
       remove: (l) => removeItems([], [l]),
       // 'fix': pinned or not; 'words': a clip's text shown under it or not.
       toggle: (l, kind) => {
-        history.push({ kind, link: l });
-        takeBack(env.pad(), { kind, link: l });
+        const step = { kind, link: l };
+        takeBack(env.pad(), step);
+        history.push(step);
         drawLabels();
+        if (kind === 'words') resized(step, l);
         env.changed();
       },
       tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy), edit: (l) => texts.edit(l),
@@ -138,6 +156,7 @@
       menu: env.menu, closeMenu: env.closeMenu, dragOut: env.dragOut,
       // A finger on an item moves the pad, until the item takes the press.
       pan(e) { onDown(e, true); return !!g && g.kind === 'pan' && g.id === e.pointerId; },
+      hand: (l) => flow.hand([l]),
       take(id) { if (!g || g.kind !== 'pan' || g.panning || g.id !== id) return false; g = origin = null; return true; },
       zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
@@ -152,16 +171,14 @@
       zoom: () => zoom,
       place: env.place,
       chipOf: (id) => chips.get(id),
-      add: (l) => {
-        env.pad().links.push(l);
-        history.push({ kind: 'link', id: l.id });
-        redrawChip(l);
-        env.changed();
-      },
+      slot: (y) => flow.open(y, 21), room: (l, h) => (h ? flow.grow(l, h) : flow.close()),
+      add: (l) => add(l, { index: flow.opened(), y: l.y }),
       retext: (l, text) => {
-        history.push({ kind: 'text', link: l, was: l.text || '' });
+        const step = { kind: 'text', link: l, was: l.text || '' };
+        history.push(step);
         l.text = text;
         redrawChip(l);
+        resized(step, l);
         env.changed();
       },
       remove: (l) => removeItems([], [l]),
@@ -191,6 +208,26 @@
       tell('content');
     }
 
+    // The pad's items are where they were drawn, or moved since.
+    function relabel() {
+      for (const e of labels.querySelectorAll('.notepad-note-label')) e.remove();
+      labels.prepend(...noteLabels.all());
+      lasso.prune();
+      refreshSearch();
+      tell('content');
+    }
+
+    // A new item: `at` is where it goes in the sidebar's list (flow.js).
+    function add(l, at) {
+      const was = flow.before();
+      env.pad().links.push(l);
+      const step = { kind: 'link', id: l.id };
+      history.push(step);
+      redrawChip(l);
+      flow.after(was, step, { links: [l], ...at });
+      env.changed();
+    }
+
     function redrawChip(l) {
       const old = chips.get(l.id);
       const c = linkChips.chip(l);
@@ -206,6 +243,7 @@
       pad: env.pad,
       lift: (strokes, dx, dy) => ink.lift(strokes, dx, dy),
       chipOf: (id) => chips.get(id),
+      hand: (links, strokes) => flow.hand(links, strokes),
       moved: (strokes, links, dx, dy) => {
         shift(strokes.map((s) => s.id), links.map((l) => l.id), dx, dy);
         history.push({ kind: 'move', strokes: strokes.map((s) => s.id), links: links.map((l) => l.id), dx, dy });
@@ -222,63 +260,16 @@
 
     function removeItems(strokes, links) {
       const pad = env.pad();
+      const was = flow.before();
       pad.strokes = pad.strokes.filter((s) => !strokes.includes(s));
       pad.links = pad.links.filter((l) => !links.includes(l));
-      history.push({ kind: 'remove', strokes, notes: dropEmptyNotes(), links });
-      ink.redraw();
-      drawLabels();
+      const step = { kind: 'remove', strokes, notes: dropEmptyNotes(), links };
+      history.push(step);
+      for (const l of links) { const c = chips.get(l.id); if (c) c.remove(); chips.delete(l.id); }
+      if (strokes.length) ink.redraw();
+      relabel();
+      flow.after(was, step);
       env.changed();
-    }
-
-    // A new link, once drawn, is kept inside the view's width and moved
-    // down past anything it would cover (zotero-helper stacked them at the
-    // middle, 14 px apart, where a clip could hide a quote). One dropped
-    // where the user let it go (`avoid` false) stays there.
-    function settle(link, vw, avoid = true) {
-      const chip = chips.get(link.id);
-      if (!chip) return;
-      const w = chip.offsetWidth || 120;
-      const h = chip.offsetHeight || 30;
-      const left = -pan.x / zoom + 8;
-      const right = (vw - pan.x) / zoom - 8;
-      if (link.x + w > right) link.x = Math.round(Math.max(left, right - w));
-      if (link.x < left) link.x = Math.round(left);
-      const boxes = env.pad().links.filter((l) => l !== link).map((l) => {
-        const c = chips.get(l.id);
-        return [l.x, l.y, l.x + (c ? c.offsetWidth : 120), l.y + (c ? c.offsetHeight : 30)];
-      });
-      for (let i = 0; avoid && i < 40; i++) {
-        const hit = boxes.find((b) => link.x < b[2] + 6 && link.x + w > b[0] - 6 && link.y < b[3] + 6 && link.y + h > b[1] - 6);
-        if (!hit) break;
-        link.y = Math.round(hit[3] + 12);
-      }
-      chip.style.left = `${link.x}px`;
-      chip.style.top = `${link.y}px`;
-      lasso.prune();
-      tell('content');
-    }
-
-    // Where something from a page goes when it was not dropped somewhere
-    // (owner request 2026-11-25: clips made one after another stack, a gap
-    // apart, instead of piling up): under everything in the part of the pad
-    // that new things go to (2026-12-31: view.js, `home`; left of the
-    // columns), in line with its lowest chip, else at its left. Chips are
-    // measured even while the pad is hidden.
-    const STACK_GAP = 24;
-    function stackSpot(pad) {
-      const home = view.home();
-      const mine = (b) => !columnAt(pad, b) && b[0] < Math.max(home.x1, EDGE + 1) && b[2] > home.x0;
-      let bottom = pad.columns.length ? pad.columns[0].y + COLUMN_HEAD - STACK_GAP : -Infinity;
-      for (const s of pad.strokes) if (mine(strokeBox(s))) bottom = Math.max(bottom, strokeBox(s)[3]);
-      const size = chipSizes();
-      let lowest = null;
-      for (const l of pad.links) {
-        const [w, h] = size.get(l.id) || [120, 40];
-        if (!mine([l.x, l.y, l.x + w, l.y + h])) continue;
-        bottom = Math.max(bottom, l.y + h);
-        if (!lowest || l.y + h > lowest.b) lowest = { x: l.x, b: l.y + h };
-      }
-      return [Math.round(lowest ? lowest.x : EDGE), Math.round(bottom === -Infinity ? 14 : bottom + STACK_GAP)];
     }
 
     function render() {
@@ -390,7 +381,7 @@
         g.panning = true;
         view.moveBy(dx, dy);
       } else if (g.kind === 'lasso') lasso.extend(x, y);
-      else if (g.kind === 'move') lasso.drag((e.clientX - g.from[0]) / zoom, (e.clientY - g.from[1]) / zoom);
+      else if (g.kind === 'move') lasso.drag((e.clientX - g.from[0]) / zoom, (e.clientY - g.from[1]) / zoom, e.clientY);
       else if (g.kind === 'erase') eraseAt(x, y, g.step);
       else {
         const n = g.pts.length;
@@ -566,7 +557,7 @@
 
     // Copy and paste of the lasso's items: notebook/clipboard.js.
     const clipboard = createPadClipboard({
-      env, lasso, ink, history, drawLabels,
+      env, lasso, ink, history, drawLabels, flow,
       view: () => ({ x: -pan.x / zoom, y: -pan.y / zoom, w: (host.clientWidth || seen.w) / zoom, h: (host.clientHeight || seen.h) / zoom }),
     });
 
@@ -601,11 +592,10 @@
         return true;
       },
       // A link (or, with `clip`, a clip `w` wide) from a page: where it was
-      // dropped (`at`, a client point), else stacked under everything on
-      // the pad (stackSpot) and the pad panned to it: at once while it is
-      // shown, for next time while it is not.
+      // dropped (`at`, a client point; `after`: the link it follows), else
+      // under everything on the pad and the pad panned to it: at once while
+      // it is shown, for next time while it is not.
       addLink(target, clip, at) {
-        const pad = env.pad();
         const shown = host.clientWidth > 0 && host.clientHeight > 0;
         const vw = shown ? host.clientWidth : seen.w;
         // As wide as a column at most (view.js): they are read in one.
@@ -613,17 +603,11 @@
         const link = { id: newId('link'), x: 0, y: 0, target };
         if (clip) { link.image = clip.image; if (clip.imageDark) link.imageDark = clip.imageDark; link.w = Math.round(half * 2); }
         const dropped = shown && at;
-        if (dropped) {
-          const [x, y] = toCanvas(at.x, at.y);
-          link.x = Math.round(x - (clip ? half : 12));
-          link.y = Math.round(y - 12);
-        } else [link.x, link.y] = stackSpot(pad);
-        pad.links.push(link);
-        history.push({ kind: 'link', id: link.id });
-        drawLabels();
-        if (dropped) settle(link, vw, false);
-        else view.reveal(boxOf(link), 'near', !shown);
-        env.changed();
+        const [x, y] = dropped ? toCanvas(at.x, at.y) : [0, 0];
+        [link.x, link.y] = dropped ? [Math.round(x - (clip ? half : 12)), Math.round(y - 12)] : flow.foot();
+        add(link, dropped ? { y, next: at.after } : {});
+        if (!dropped) view.reveal(boxOf(link), 'near', !shown);
+        else if (view.full()) flow.settle(link, vw, false);
         return link;
       },
       // A typed note with `text` (dropped text from outside a page), its
@@ -631,11 +615,8 @@
       addText(text, target, at, avoid = false) {
         const [x, y] = toCanvas(at.x, at.y);
         const link = { id: newId('text'), x: Math.round(x), y: Math.round(y), target, text };
-        env.pad().links.push(link);
-        history.push({ kind: 'link', id: link.id });
-        drawLabels();
-        settle(link, host.clientWidth || seen.w, avoid);
-        env.changed();
+        add(link, { y });
+        if (view.full()) flow.settle(link, host.clientWidth || seen.w, avoid);
         return link;
       },
       // A picture made later (its dark copy) is given to its link.
@@ -650,9 +631,11 @@
         const step = history.pop();
         if (!step) return;
         lasso.clear();
+        const was = flow.places();
         takeBack(env.pad(), step);
         ink.redraw();
         drawLabels();
+        if (!view.full()) flow.slide(was);
         env.changed();
       },
       canUndo: () => history.length > 0,
@@ -670,6 +653,13 @@
         env.changed();
       },
       commitText: () => texts.commit(),
+      // Something from elsewhere held over the pad (a client point; null: no
+      // longer): the sidebar's list shows where it would go.
+      hover(at) {
+        const r = host.getBoundingClientRect();
+        if (at && r.height) flow.open(toCanvas(at.x, Math.max(r.top, Math.min(r.bottom, at.y)))[1], 30);
+        else if (!texts.typing()) flow.close();
+      },
       ...clipboard,
       typeAt: (cx, cy, text) => texts.typeAt(cx, cy, text),
       // Text from elsewhere: a web address becomes a link, other text a
