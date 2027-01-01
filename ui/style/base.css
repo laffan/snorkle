@@ -194,13 +194,19 @@ body.sb-flyout #edge-tab:hover::after { height: 7.2px; margin-top: -3.6px; backg
    on specificity and did nothing for the sidebar). */
 @media (any-hover: hover) {
   /* With the foot's buttons and the sessions' rows over them, which were
-     away altogether from 2026-11-23 until 2026-12-31 (owner requests). */
-  body:not(.narrow):not(.sb-flyout) :is(#side-scroll, #history-view, #research-list, #side-bottom) { opacity: .5; transition: opacity .3s ease-in-out; }
+     away altogether from 2026-11-23 until 2026-12-31 (owner requests), and
+     the notebook in its lower part with the division over it (owner request
+     2027-01-01), its pictures and ink greyed as the sites' artwork is. */
+  body:not(.narrow):not(.sb-flyout) :is(#side-scroll, #history-view, #research-list, #side-bottom, #notebook:not(.full), #notebook-resize) { opacity: .5; transition: opacity .3s ease-in-out; }
+  body:not(.narrow):not(.sb-flyout) #notebook:not(.full) { filter: grayscale(1); transition: opacity .3s ease-in-out, filter .3s; }
   #toolbar { opacity: .5; transition: opacity .15s; }
-  body.sb-live:not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom),
-  body:not(.narrow) #sidebar:has(:focus-visible, .popup:not([hidden])) :is(#side-scroll, #history-view, #research-list, #side-bottom),
-  body:is(.dragging, .resizing, .ctx-open):not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom),
-  #toolbar:hover, #toolbar:focus-within, body.menu-open #toolbar { opacity: 1; }
+  body.sb-live:not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom, #notebook, #notebook-resize),
+  body:not(.narrow) #sidebar:has(:focus-visible, .popup:not([hidden])) :is(#side-scroll, #history-view, #research-list, #side-bottom, #notebook, #notebook-resize),
+  body:is(.dragging, .resizing, .ctx-open):not(.narrow) #sidebar :is(#side-scroll, #history-view, #research-list, #side-bottom, #notebook, #notebook-resize),
+  /* Something dragged over it from a page (the system's drag moves no
+     pointer here), or its question before clearing. */
+  body:not(.narrow) #sidebar #notebook:has(.drop-target, .notepad-confirm),
+  #toolbar:hover, #toolbar:focus-within, body.menu-open #toolbar { opacity: 1; filter: none; }
   body.menu-open #sidebar :is(#research-list, #side-bottom) { opacity: 1; }
   /* The address field's share and copy buttons: only while the URL bar
      is pointed at (2026-11-23), or one of them has keyboard focus. */

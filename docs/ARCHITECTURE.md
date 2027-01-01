@@ -365,7 +365,10 @@ stays open meanwhile); otherwise above the pill. It is a hole either way. Toasts
 appear above the pill. With a pointer device the pill and the sidebar sit at 50% opacity until
 hovered (the sidebar fades in and out over 0.3 s, the pill over 0.15 s). The buttons at the sidebar's
 foot and the sessions' rows over them fade with it; from 2026-11-23 to 2026-12-31 they were away
-altogether until then (owner requests). Since 2026-11-03 the
+altogether until then (owner requests). So does the notebook in the sidebar (2027-01-01, owner
+request), in greyscale as the sites' icons are, with the division over it; not over the whole window,
+in a flyout or on touch-only devices. It stays lit while something is dragged over it from a page,
+which moves no pointer in the chrome. Since 2026-11-03 the
 sidebar's toggle tab shows only in flyout mode; an attached sidebar is shown and hidden with ⌘\.
 Two exceptions keep the tabs reachable without a keyboard: narrow windows (the tab opens the
 overlaid sidebar) and touch-only devices with an attached sidebar hidden. The host still reports
