@@ -235,6 +235,7 @@ impl ContentHost {
             container,
             web,
             controller,
+            cover: Default::default(),
             pane: Cell::new(Pane::Full),
             scale: Cell::new(1.0),
             _tap: tap,

@@ -224,10 +224,10 @@ function goHere(here, q) {
 }
 
 // A clip, quote or link from the notebook: its page, here (a clip's page
-// scrolled to it, notebook-dock.js), or in the tab that shows it already.
+// scrolled to it, notebook-back.js), or in the tab that shows it already.
 // What has no page is shown in the notebook.
 function openClip(here, c) {
-  if (c.url) openTarget({ kind: c.kind, url: c.url, at: c.at }, here);
+  if (c.url) openTarget({ kind: c.kind, url: c.url, at: c.at, from: c.from || undefined, text: c.text, drawn: c.drawn === null ? undefined : c.drawn }, here);
   else showInNotebook(c.id);
 }
 

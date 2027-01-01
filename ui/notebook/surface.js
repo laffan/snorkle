@@ -125,19 +125,19 @@
         tell('content');
         env.changed();
       },
-      goTo: (t) => env.goTo(t),
+      goTo: (t) => env.goTo(t), copyText: (text, done) => env.copyText(text, done),
       remove: (l) => removeItems([], [l]),
-      toggleFixed: (l) => {
-        l.fixed = !l.fixed || undefined;
-        history.push({ kind: 'fix', link: l });
+      // 'fix': pinned or not; 'words': a clip's text shown under it or not.
+      toggle: (l, kind) => {
+        history.push({ kind, link: l });
+        takeBack(env.pad(), { kind, link: l });
         drawLabels();
         env.changed();
       },
       tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy),
       edit: (l) => texts.edit(l),
       toast: (m) => (env.toast ? env.toast(m) : undefined),
-      copyText: (text, done) => env.copyText(text, done),
-      menu: env.menu,
+      menu: env.menu, dragOut: env.dragOut,
       zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
       quoteAt: (target, at) => (api ? api.addLink(target, null, at) : null),

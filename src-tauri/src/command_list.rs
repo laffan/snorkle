@@ -167,4 +167,6 @@ pub const COMMANDS: &[&str] = &[
     "export_notebook",
     "notebook_add_page",
     "unbookmark_to_tabs",
+    "links_to_tabs",
+    "notebook_clip_find",
 ];

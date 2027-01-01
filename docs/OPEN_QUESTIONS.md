@@ -1376,7 +1376,7 @@ The live sites were not reachable or not signed in from this environment.
   Alternatives: Markdown (text, quotes and links only; ink and clips lost), a PDF or image of the
   canvas, or the raw notebook JSON (lossless, but only Snorkle reads it; there is no import).
 - **[decide] A tab dropped on a session's row** adds a link to that session's notebook; the tab
-  stays where it is (Send to moves tabs). Dropping it on the notebook shown places the link where
+  stayed where it is until 2027-01-01 and is closed since, as when dropped on the notebook shown. Dropping it on the notebook shown places the link where
   it was let go.
 - **[verify] Export on a device.** The save panel (macOS) and the Files export picker (iPadOS) are
   the ones Downloads uses, unchanged; the exported page's look was checked only in Chromium.
@@ -1893,3 +1893,28 @@ pages; the native code was type-checked and linted for both platforms.
 - **[verify] That fade on a device,** on video too: WebKit draws a playing video in a layer of its own.
 - **[decide] Darken images** (the page behind new tabs) fades over 0.35 s and hidden images outside dark mode
   over 0.3 s, as before; only dark mode's was asked for.
+
+## Notebook clips and dragging (2027-01-01)
+
+- **[fixed] Clipping in dark mode flashed the page white** (owner report): a still of the page covers it
+  while it is drawn without its view modes. **[verify]** on an iPad and a Mac: no flash at either end, in
+  black and white too; that a playing video under the still does not jump; with night vision on a Mac the
+  page goes black for about a second instead.
+- **[gap] Save for Later shows the page plain in the same way** before it takes its picture, so dark mode
+  can flash there too. Not asked for, left as it is; the same cover would do.
+- **[verify] Permalinks on real sites.** The rules were written from what sites are known to mark up
+  (times that link, `rel=bookmark`, permalink attributes, card headings) and run on made-up pages, not on
+  the sites themselves, most of which need an account. What to look at: a post clipped from a feed opens
+  that post; a reply clipped inside a thread opens the reply; a story card opens its story.
+- **[gap] Items with no link of their own** (some apps open posts with scripts only) keep the feed's
+  address. Going back then finds the post only if the feed still shows it near where it opens: the page is
+  not scrolled to load more of it.
+- **[decide] Clips made before today** keep the address they have. Their words are looked for first, then
+  the old spot is shown, with a message.
+- **[decide] Quotes** still link to the page shown with a text fragment; they get no permalink.
+- **[decide] What counts as only text.** Pictures up to 64 px do not count, so a post with a small avatar has
+  its text shown; one with a photo or a link preview does not. The clip's menu shows or hides it.
+- **[decide] Dragging out of the notebook** moves plain links and copies from clips and quotes, which hold
+  more than the address. The new tabs wait unloaded until chosen, as bookmarks dragged there do.
+- **[verify] Dragging between the two with a finger on an iPad.** Run with a mouse in Chromium and
+  WebKitGTK only.

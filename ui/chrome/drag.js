@@ -6,6 +6,7 @@
 // Touch: long-press, then move; a move before the long-press fires is a
 // scroll. Held on without moving, the row's menu opens, as the system's
 // touch and hold (2026-12-31); moving on from there closes it and drags. Mouse and trackpad: press and move (no delay, as on a desktop).
+// Tab → the notebook: a link there, and the tab is closed.
 // Tab → bookmarks bar: bookmark it at that position. Tab → the middle of
 // another tab: split view; → the top or bottom edge of one (or below the
 // last): moved there. A tab of a split pair → anywhere off its pair:
@@ -106,6 +107,20 @@ function draggedPage(item) {
   }
   const b = item.kind === 'pin' ? pins.find((p) => p.url === item.url) : item.kind === 'bookmark' ? bookmarks.find((x) => x.url === item.url) : null;
   return b ? { kind: 'page', url: b.url, title: b.title || b.display.registrable } : null;
+}
+
+// The pages a drag puts in a notebook: the row's, or those of the rows
+// chosen with it, in their order (2027-01-01). `tabs`: the tabs they were
+// in, which the notebook then has instead of the tab list (owner request
+// 2027-01-01; pins and bookmarks stay where they are).
+function draggedPages(item) {
+  const key = item.kind === 'tab' ? 'id' : 'url';
+  const rows = (item.many || [item[key]]).map((k) => ({ kind: item.kind, [key]: k })).filter(draggedPage);
+  return { rows, pages: rows.map(draggedPage), tabs: item.kind === 'tab' ? rows.map((r) => r.id) : [] };
+}
+function leaveTabList(tabs) {
+  clearChosen();
+  if (tabs.length) invoke('close_tabs', { tabs });
 }
 
 function dropTargetAt(x, y) {
@@ -296,9 +311,15 @@ function endDrag(commit) {
   const t = d.target;
   if (!commit || !t) return;
   if (t.kind === 'notebook') {
-    ensureNotebook().then((nb) => { nb.addLinkAt(t.page, { x: t.x, y: t.y }); toast('Added to the notebook.'); });
+    const { pages, tabs } = draggedPages(d.item);
+    ensureNotebook().then(async (nb) => {
+      nb.addLinksAt(pages, { x: t.x, y: t.y });
+      toast('Added to the notebook.');
+      // Written before the tab goes; it stays if that failed.
+      if (await nb.flush() !== false) leaveTabList(tabs);
+    });
   } else if (t.kind === 'rs-notebook') {
-    addToSessionNotebook(t.space, d.item, t.page);
+    addToSessionNotebook(t.space, draggedPages(d.item));
   } else if (t.kind === 'unbookmark') {
     const g = d.item.kind === 'bgroup' ? bookmarkGroups.find((x) => x.id === d.item.group) : null;
     const urls = g ? bookmarkGroupMembers(g.id) : d.item.many || [d.item.url];

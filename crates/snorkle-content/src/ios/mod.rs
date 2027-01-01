@@ -24,6 +24,7 @@
 //! - All methods run on the main thread (`MainThreadMarker` is required).
 
 mod bindings;
+mod cover;
 mod favicon;
 mod picture;
 mod gestures;
@@ -88,6 +89,8 @@ struct View {
     container: Retained<UIView>,
     web: Retained<WKWebView>,
     controller: Retained<WKUserContentController>,
+    /// A picture over the page for a moment ([`cover`]).
+    cover: Rc<cover::Cover>,
     pane: Cell<Pane>,
     /// Page scale (⋯ menu): the web view is laid out at its pane's size
     /// divided by this and drawn scaled by it, so a scale below 1 gives the

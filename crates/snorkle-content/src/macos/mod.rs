@@ -30,6 +30,7 @@
 //! there is no memory-warning notification, so only the live-view budget
 //! and the background TTL limit memory.
 
+mod cover;
 mod favicon;
 mod picture;
 mod keys;
@@ -90,6 +91,8 @@ struct View {
     container: Retained<Container>,
     web: Retained<WKWebView>,
     controller: Retained<WKUserContentController>,
+    /// A picture over the page for a moment ([`cover`]).
+    cover: Rc<cover::Cover>,
     pane: Cell<Pane>,
     _nav: Retained<NavDelegate>,
     _ui: Retained<UiDelegate>,

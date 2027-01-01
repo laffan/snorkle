@@ -96,7 +96,7 @@ fn titles_and_region_text() {
     assert_eq!(text(r#"{"t":""}"#).as_deref(), Some(""));
     assert_eq!(
         parse_region(r#"{"t":"x"}"#),
-        Some(Region { text: "x".into(), headline: String::new(), links: vec![], at: None })
+        Some(Region { text: "x".into(), ..Region::default() })
     );
     // 2026-12-09: the headline, one clean line.
     let h = parse_region(r#"{"t":"x","h":" The \u202eBig\n Story "}"#).unwrap().headline;
@@ -142,7 +142,7 @@ fn clip_links_and_box() {
     assert!(w.contains("nb.pick={e:p.e,r:m.r}") && w.contains("createTreeWalker(root||document.body"));
     assert_eq!(alt_js(true), "window.__snorkleNb&&window.__snorkleNb.setAlt(true);");
     assert_eq!(alt_js(false), "window.__snorkleNb&&window.__snorkleNb.setAlt(false);");
-    assert!(w.contains("u.split('#')[0]===here"), "links within the page itself are left out");
+    assert!(w.contains("bare(u)===here"), "links within the page itself are left out");
 }
 
 #[test]

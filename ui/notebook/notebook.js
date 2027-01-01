@@ -46,12 +46,13 @@
     let pending = false;
     // The number of items (chips, not strokes) for the notebook's button.
     const reportCount = () => { if (env.count) env.count(pad.links.length); };
-    // Returns the save (resolved once written), so an export can wait.
+    // Returns the save (resolved once written; false if it failed), so an
+    // export can wait.
     function flush() {
       clearTimeout(saveTimer);
       if (!pending || !loaded) return Promise.resolve();
       pending = false;
-      return env.invoke('save_notebook', { notebook: JSON.stringify(pad) }).catch((e) => env.toast(String(e)));
+      return env.invoke('save_notebook', { notebook: JSON.stringify(pad) }).catch((e) => { env.toast(String(e)); return false; });
     }
     function saveSoon() {
       pending = true;
@@ -222,6 +223,7 @@
           goTo: (t) => env.goTo(t),
           show: (l) => { setList(false); surface.showItem(l); },
           remove: (l) => surface.removeLink(l),
+          dragOut: env.dragOut,
           big: () => listBig,
         });
         list.render();
@@ -562,6 +564,7 @@
         },
         goTo: (t) => env.goTo(t),
         openLink: (href) => env.openLink(href),
+        dragOut: env.dragOut,
         toolChanged: (t) => { tool = t; renderBar(); },
         lassoBorrowed: (b) => { borrowed = b; renderBar(); },
         searchChanged: (r) => find.show(r),
@@ -629,9 +632,19 @@
       },
       // Something from a page: a quote (target only), or a clip.
       addQuote(target) { whenReady(() => surface.addLink(target)); },
-      // A tab dragged from the sidebar (2026-11-24): a link where it was
-      // let go (window coordinates).
-      addLinkAt(target, at) { whenReady(() => surface.addLink(target, null, at)); },
+      // Tabs dragged from the sidebar (2026-11-24; those chosen together,
+      // 2027-01-01): a link where they were let go (window coordinates),
+      // each under the one before.
+      addLinksAt(targets, at) {
+        whenReady(() => {
+          let y = at.y;
+          for (const t of targets) {
+            const l = surface.addLink(t, null, { x: at.x, y });
+            const c = canvas.querySelector(`[data-link="${l.id}"]`);
+            y += (c ? c.getBoundingClientRect().height : 30) + 6;
+          }
+        });
+      },
       addClip(image, target) { whenReady(() => placeClip(image, target, null)); },
       // A clip's text (for search; not shown), when the words read in its
       // picture come. Set on the clip's target itself: the clip keeps that

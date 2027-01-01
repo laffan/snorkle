@@ -65,16 +65,17 @@ use crate::text::sanitize_page_text;
 mod entries;
 mod export;
 mod picture;
+mod place;
 mod region;
 mod words;
 pub use entries::{entries, Entry};
 pub use export::{add_page, export_html};
-use region::{clip_box, clip_links};
 pub use picture::{
     decode_dropped, document as picture_document, fit as picture_fit, sniff as sniff_picture, Picture, MAX_PICTURE_BYTES,
     MAX_PICTURE_PIXELS, PICTURE_MAX_HEIGHT, PICTURE_MAX_WIDTH,
 };
 pub use words::{stored_picture, Word, MAX_WORDS};
+pub use place::{clip_place, find_js, Place};
 pub use region::{back_js, parse_region, region_text_js, ClipLink, Region};
 
 /// Largest report accepted, in bytes (a link report carries its address).
@@ -159,7 +160,7 @@ pub enum Report {
 /// Every handler takes only real input (`isTrusted`), so a page cannot
 /// drive the cover or the stage with synthetic events.
 pub fn watch_js() -> String {
-    WATCH_JS.replace("__HANDLER__", HANDLER_NAME)
+    WATCH_JS.replace("__HANDLER__", HANDLER_NAME) + place::PLACE_JS
 }
 
 const WATCH_JS: &str = r#"(function(){var w=window.webkit,h=w&&w.messageHandlers&&w.messageHandlers.__HANDLER__;
@@ -283,10 +284,10 @@ nb.setClip=function(on){nb.clip=!!on;if(!on){clearStage();drag=null;}sync();};
 nb.setAlt=function(v){if(!drag&&!selPress)setAlt(!!v);};
 nb.regionText=function(x,y,wd,ht){var p=nb.pick,root=null;nb.pick=null;
 if(p&&p.e.isConnected&&Math.abs(p.r[0]-x)<2&&Math.abs(p.r[1]-y)<2&&Math.abs(p.r[2]-wd)<2&&Math.abs(p.r[3]-ht)<2)root=p.e;
-var o=vp();x+=o[0];y+=o[1];var x1=x+wd,y1=y+ht,out=[],n=0,len=0,last=null,rg=document.createRange(),links=[],seen={},here=location.href.split('#')[0];
+var o=vp();x+=o[0];y+=o[1];var x1=x+wd,y1=y+ht,out=[],n=0,len=0,last=null,rg=document.createRange(),links=[],seen={},bare=function(u){return u.replace(/#(?![\/!]).*$/,'');},here=bare(location.href);
 function hit(q){return q.width>0&&q.height>0&&q.right>x&&q.left<x1&&q.bottom>y&&q.top<y1;}
 function hits(e){var l=e.getClientRects();for(var i=0;i<l.length;i++)if(hit(l[i]))return true;return false;}
-function link(a,whole){var u=String(a.href||'');if(!/^https?:/i.test(u)||u.length>2048||u.split('#')[0]===here||seen[u]||!(whole||hits(a)))return;seen[u]=1;
+function link(a,whole){var u=String(a.href||'');if(!/^https?:/i.test(u)||u.length>2048||bare(u)===here||seen[u]||!(whole||hits(a)))return;seen[u]=1;
 var lt=String(a.innerText||a.textContent||'').split('\n').map(function(w){return w.trim();}).filter(Boolean)[0]||'',im;
 if(!lt){im=a.querySelector('img[alt]');lt=a.getAttribute('aria-label')||(im?im.alt:'')||a.title||'';}links.push([u,String(lt).replace(/\s+/g,' ').trim().slice(0,200)]);}
 function add(v,bk){out.push((last&&bk!==last?'\n':'')+v);last=bk;len+=v.length;}
@@ -300,10 +301,10 @@ if(t.nodeType===1){if(t.tagName==='A'&&links.length<20)link(t);if(len<4000&&t.ta
 if(len>=4000)continue;var v=t.nodeValue;if(!v||!v.trim())continue;rg.selectNodeContents(t);var rs=rg.getClientRects(),on=false;for(var i=0;i<rs.length;i++)if(hit(rs[i])){on=true;break;}
 if(!on)continue;var bk=blockOf(t);add(v,bk);if(hn<400){hn++;if(bk!==hb){hfin();hb=bk;hbS=0;hbT='';}hbS=Math.max(hbS,hsc(t));hbT+=v;}}
 hfin();
-return JSON.stringify({t:out.join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').slice(0,4000),h:hd.slice(0,200),l:links,at:[Math.round(x+scrollX),Math.round(y+scrollY),Math.round(wd),Math.round(ht)]});};
-nb.back=function(x,y,wd,ht){var top=Math.max(0,y-Math.max(16,(innerHeight-ht)/3)),left=x<scrollX||x+wd>scrollX+innerWidth?Math.max(0,x-16):scrollX;window.scrollTo(left,top);
+return JSON.stringify(Object.assign(nb.place?nb.place(root,x,y,x1,y1):{},{t:out.join('').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').slice(0,4000),h:hd.slice(0,200),l:links,at:[Math.round(x+scrollX),Math.round(y+scrollY),Math.round(wd),Math.round(ht)]}));};
+nb.back=function(x,y,wd,ht){var top=Math.max(0,y-Math.max(16,(innerHeight-ht)/3)),left=x<scrollX||x+wd>scrollX+innerWidth?Math.max(0,x-16):scrollX;window.scrollTo({left:left,top:top,behavior:'instant'});
 var f=lift(el({position:'absolute',left:x+'px',top:y+'px',width:wd+'px',height:ht+'px','z-index':Z,'pointer-events':'none',margin:'0',padding:'0',border:'2px dashed #ff3b30','box-sizing':'border-box','border-radius':'3px',background:'rgba(255,59,48,.06)',opacity:'1',transition:'opacity .6s'}));
-setTimeout(function(){at(f,'opacity','0');},1400);setTimeout(function(){f.remove();},2100);};
+setTimeout(function(){at(f,'opacity','0');},1400);setTimeout(function(){f.remove();},2100);return f;};
 document.addEventListener('dragstart',function(e){if(!ok(e))return;var t=e.target&&e.target.nodeType===1?e.target:(e.target&&e.target.parentElement),s=window.getSelection(),
 txt=s&&s.rangeCount&&!s.isCollapsed&&String(s).trim(),img=t&&t.closest?t.closest('img,picture,video,canvas'):null;
 if(selPress)selPress.dragged=true;
@@ -611,24 +612,8 @@ fn link(v: &Value) -> Option<Value> {
             target.insert("text".into(), Value::String(q));
         }
     }
-    // A clip's links and its box in its page (2026-11-25).
     if kind == "clip" {
-        let links = clip_links(t.get("links"));
-        if !links.is_empty() {
-            target.insert("links".into(), serde_json::to_value(links).ok()?);
-        }
-        if let Some(b) = clip_box(t.get("at")) {
-            target.insert("at".into(), serde_json::json!(b));
-        }
-        // Where the words are in its picture (2026-12-31), for search.
-        if let Some(w) = words::clip_words(t.get("words")) {
-            target.insert("words".into(), serde_json::to_value(w).ok()?);
-        }
-        // Its headline (2026-12-09), for the list.
-        let h = region::headline(t.get("headline").and_then(Value::as_str).unwrap_or(""));
-        if !h.is_empty() {
-            target.insert("headline".into(), Value::String(h));
-        }
+        region::stored(t, &mut target);
     }
     // A clip has its picture; a quote its words.
     if (kind == "clip" && !out.contains_key("image"))

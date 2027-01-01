@@ -331,6 +331,11 @@ html.ipados .notepad.full .notepad-bar { padding-top: max(30px, var(--wc-top, 0p
 :root[data-theme="dark"] .notepad-clip.fixed:not(.has-dark) .notepad-clip-img.light { filter: invert(1) hue-rotate(180deg); }
 /* The links laid out in a clip (2026-11-25): under its picture, above its
    page, one a line as link chips show them (the icon, the words, the site). */
+/* (Before them, the text of a clip that is only text, 2027-01-01.) */
+.notepad-clip-words {
+  min-width: 0; padding: 3px 4px 2px; font-size: 13px; line-height: 1.4;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .notepad-clip-links { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .notepad-clip-link {
   display: flex; align-items: center; gap: 5px; min-width: 0; padding: 2px 4px 2px 3px; border-radius: 4px;

@@ -1091,7 +1091,8 @@ Bringing things in (C23): a constant watcher in every page's client world report
   arrows selects word by word as usual. A drag draws a dashed box that stays as a stage, as
   zotero-helper's clip mode: its corners size it, a press inside moves it, a press outside draws
   another; Clip (or ↩) makes the clip, × (or Escape) drops it. Every handler takes only real input
-  (`isTrusted`). A clip carries the text it shows, for search, not shown: the page's text laid out
+  (`isTrusted`). A clip carries the text it shows, for search (shown under it only when the clip is
+  nothing but text: below): the page's text laid out
   in the region (and images' `alt`; for a ⇧⌥-clicked element, only the element's own, 2026-11-25),
   read before the picture, and the lines Apple's on-device text recognition (Vision,
   `webkit/ocr.rs`) reads in the picture that the page's text lacks. Its links are the element's
@@ -1122,12 +1123,43 @@ text also gives the page's http(s) links whose boxes meet the region (at most 20
 links within the page itself left out), each with its words (or an image's `alt`, or its
 `aria-label`). They are listed under the clip's picture and above its page line, one a line as link
 chips show them (the icon, the words, the site); a press on one opens that page (a pinned clip: a
-tap on the row). The read-back also gives the region's box in the page's document; a tap on the
-clip opens its page as before (the tab showing it, or a new one) and, once that page is loaded
-there, scrolls it to the box and outlines it for 2 s with the clip stage's dashed border
-(`notebook_clip_back`, constant code with four numbers; given up after 30 s or if the tab goes to
-another page). Before, a tap on a clip whose page was the one shown did nothing visible. Search
-finds a clip by its links' words and sites; the export lists them under its picture.
+tap on the row). Search finds a clip by its links' words and sites; the export lists them under its
+picture.
+
+**A clip that is only text** shows that text between its picture and its links (2027-01-01;
+`target.showText`), its line breaks kept: one whose region has words of the page's and no image,
+video, canvas, frame or large background picture over 64 px each way (`only_text`), so an icon or a
+small avatar beside the words does not count as a picture. Show Text / Hide Text in a clip's menu
+does it for any clip with text, those made before included. Text recognition adds no lines to such a
+clip's text. The export has the text in the same place.
+
+**Where a clip belongs** (2027-01-01; `snorkle_core::notebook::place`). With the region's text the
+page answers two addresses. The first is the page's own as it is now (`location`), which counts
+within the origin the app knows the tab to be at: sites that route with scripts are often a page
+ahead of the last one committed. The second is the clip's own, its permalink: from the element
+clipped outwards (for a drawn box, from nine points in it, three in four agreeing), the first element
+holding a link of the kind sites give an item — around a time or worded as one ("3h", "Dec 30"),
+`rel=bookmark`, `u-url`, a "permalink" in its class, title or attributes, a LinkedIn post's id — when
+it holds one address only, or is the item itself (an `article` or a list item by role); else the
+one linked heading of the card around it. It must be on the same site (registrable domain) as the
+page. The clip then has the permalink as `target.url` and the page as `target.from`; without one,
+only the page. Its menu has Open the Post (also what a press does) and Go to the Page It Was Clipped
+On.
+
+**Going back to a clip** (2026-11-25; by its words since 2027-01-01; `ui/chrome/notebook-back.js`).
+Its address is opened in the tab showing it, else a new one; addresses are compared without the part
+after `#`, except a route (`#/…`, `#!…`), which is another page. Then its words are looked for in
+the page every 0.4 s until they are there (`notebook_clip_find`, `nb.find`; at most 12 pieces of 60
+characters, the longest first, wherever they stand beside each other most; the place nearest the
+clip's old box when there are several), up to 12 s after the load ends: such sites are loaded long
+before their posts are drawn. Found, the page scrolls there, the clip stage's dashed outline shows
+where for 2 s, and the scroll follows the words for 2.5 s if the page grows above them. Scrolling,
+pressing or typing in the page ends the search. Not found, the page is left alone and a message says
+so. Until then the page was scrolled to the clip's box whatever stood there, which in a feed was
+another post. The box alone (`notebook_clip_back`, four numbers) is used now only for clips without
+page text (pictures), on the page they were made on, and for clips made before 2027-01-01 whose
+words are not found, with a message, as those do not say whether the page or recognition gave their
+words.
 
 Where things from pages land (2026-11-25): where they were dropped on the canvas; otherwise
 (⇧⌥-click, a clip drawn on the page, the quote button, Send Page to Notebook) under everything in
@@ -1152,7 +1184,11 @@ elsewhere, nothing.
 
 A clip is a JPEG the app draws from its own web view (`takeSnapshotWithConfiguration` with the
 region; the page is shown without its view modes for 0.32 s first, so black and white, hidden media
-and the dark inversion are not in it); the chrome makes its white-on-black copy (zotero-helper's
+and the dark inversion are not in it. Since 2027-01-01 that is not seen: a still of the page as it
+was lies over it meanwhile, in the page's container, and for 0.38 s after while the modes fade back
+(`ContentHost::cover_page`, `ios/cover.rs`, `macos/cover.rs`). On macOS with night vision the still
+is plain black, as that mode is drawn with a backdrop filter, which pictures leave out. Until then
+dark mode flashed the page white); the chrome makes its white-on-black copy (zotero-helper's
 `darkPagesCopy`). The quote button dragged onto a page: the page marks the sentence under the
 pointer and draws the line on from where the chrome's line crosses its right edge, so the two read
 as one (constant code with three numbers; the line and its dot are manual popovers in the page's
@@ -1305,12 +1341,23 @@ answer it, each from a different angle, naming the session after the topic and t
 blank, the plan is as before. Without a plan the one search is the question followed by the
 selection.
 
-**Tabs into notebooks**: a tab (or a pin or bookmark) dragged from the sidebar onto the notebook
-shown becomes a link where it is let go; dropped on a research session's row, it becomes a link in
+**Tabs into notebooks**: a tab (or a pin or bookmark, or rows chosen together: one under another)
+dragged from the sidebar onto the notebook shown becomes a link where it is let go; dropped on a research session's row, it becomes a link in
 that session's notebook, below everything in it (`notebook_add_page`: the address from the core or
 the store, never a private tab; `notebook::add_page` on the stored notebook, or the open notebook
-itself when that session is shown). The tab stays where it is. ⌘⇧D sends the page shown to the
-notebook as a link, as ⇧⌥-click on the copy button does.
+itself when that session is shown). The tab is then closed, once the notebook is saved (kept if that fails)
+(2027-01-01; until then it stayed); pins and bookmarks stay. ⇧⌘T reopens it. ⌘⇧D sends the page
+shown to the notebook as a link, as ⇧⌥-click on the copy button does, and its tab stays.
+
+**Links out of notebooks** (2027-01-01; `ui/chrome/notebook-out.js`): an item dragged out of the
+notebook shows as a row under the pointer, with their number when it has several links; over the tab
+list the line, or the box at its end, shows where they would go, as for a bookmark. Let go there,
+each link becomes a tab (`links_to_tabs`: http(s) addresses only, ≤ 500, in the session shown and in
+the tab group dropped in, not loaded until chosen). A clip gives each of its links, or its page when
+it has none; a row of its links dragged by itself, that link; a link or a quote, its page; a typed
+note, nothing. A plain link leaves the notebook (Undo brings it back), as a tab dropped there leaves
+the tab list; clips and quotes stay. Let go anywhere else outside the pad, the item goes back to
+where it was. In the notebook's list, rows drag with a mouse or trackpad; a finger scrolls it.
 
 New tabs, popups and ⌘-clicked links open in their opener's session; closing a session's last tab
 opens an empty one there (the session stays until deleted). Pins' and bookmarks' tabs are everyday

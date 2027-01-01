@@ -319,6 +319,37 @@ pub async fn unbookmark_to_tabs(
     Ok(ids.into_iter().map(|t| t.0).collect())
 }
 
+/// A link dragged out of the notebook.
+#[derive(serde::Deserialize)]
+pub struct DroppedLink {
+    url: String,
+    title: String,
+}
+
+/// Links dragged out of the notebook into the tab list (owner request
+/// 2027-01-01): a tab for each, in the session shown, before tab `before`
+/// (or at the end), in tab group `group` if given; not loaded until chosen,
+/// as a bookmark dragged there. Only http(s) addresses without credentials.
+/// Returns the tabs, in the links' order.
+#[tauri::command]
+pub fn links_to_tabs(
+    s: S<'_>,
+    links: Vec<DroppedLink>,
+    before: Option<u64>,
+    group: Option<u64>,
+) -> Result<Vec<u64>, String> {
+    let space = s.browser().space().map(str::to_string);
+    let mut ids = Vec::new();
+    for l in links.into_iter().take(MAX_IDS) {
+        let Some(page) = snorkle_core::notebook::web_url(&l.url).and_then(|u| Url::parse(&u).ok()) else { continue };
+        let (id, effects) = s.browser().send_page(page, &l.title, space.as_deref(), now_ms());
+        s.run(effects);
+        ids.extend(id);
+    }
+    with_browser(&s, |br| ids.iter().flat_map(|id| br.move_tab(*id, before.map(TabId), group)).collect());
+    Ok(ids.into_iter().map(|t| t.0).collect())
+}
+
 // ---- bookmark groups -------------------------------------------------------------
 
 #[tauri::command]

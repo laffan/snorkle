@@ -159,64 +159,6 @@ function textFragmentUrl(url, text) {
   return frag ? `${base}#:~:text=${frag}` : base;
 }
 
-// Opens a notebook link's page: the tab already showing it (the one shown,
-// if it does; moved to the quote, if there is one), or a new tab. Through
-// the navigation policy. A clip goes back to where it was taken in its
-// page (2026-11-25; see clipBackStep). `here`: an empty tab to open it in
-// rather than a new one (the start page's search).
-function openTarget(target, here = null) {
-  const url = target && target.url;
-  if (!url || !/^https?:/i.test(url)) { toast('This note has no page to go to.'); return; }
-  if (notebookFull()) setNotebookFull(false);
-  const page = url.split('#')[0];
-  const at = target.kind === 'clip' && Array.isArray(target.at) && target.at.length === 4 ? target.at : null;
-  const shows = (t) => !!t && !t.private && t.sheet_over === null && !!t.url && t.url.full.split('#')[0] === page;
-  const active = activeTab();
-  const open = shows(active) ? active : state && state.tabs.find(shows);
-  const back = (tab, fresh) => ({ tab, page, at, fresh, loaded: false, busy: false, until: performance.now() + 30000 });
-  if (open) {
-    const switched = invoke('activate_tab', { tab: open.id });
-    if (here) leaveStart(here, switched);
-    if (url !== open.url.full && url.includes('#')) invoke('navigate', { tab: open.id, input: url });
-    if (at) { clipBack = back(open.id, !open.live); clipBackStep(); }
-    return;
-  }
-  (here ? Promise.resolve(here.id) : T.core.invoke('new_tab', { private: false }))
-    .then((id) => {
-      if (at) clipBack = back(id, true);
-      return invoke('navigate', { tab: id, input: url });
-    })
-    .catch((e) => toast(String(e)));
-}
-
-// An item with no page to go to, chosen in the start page's search: the
-// notebook, open, at that item.
-function showInNotebook(id) {
-  setNotebook(true);
-  ensureNotebook().then((nb) => requestAnimationFrame(() => nb.showItem(id)));
-}
-
-// Going back to a clip (2026-11-25): once its page is shown, loaded, in
-// the tab, the page scrolls to the clip's box and outlines it for a
-// moment (`notebook_clip_back`). A tab that had to load the page (a new
-// one, or one that was asleep) waits for that load; it is given up after
-// 30 s, or when the tab is on another page. Run on every render and load
-// progress.
-let clipBack = null; // { tab, page, at, fresh, loaded, busy, until }
-function clipBackStep() {
-  const b = clipBack;
-  if (!b || b.busy) return;
-  const t = state && state.tabs.find((x) => x.id === b.tab);
-  if (!t || performance.now() > b.until) { clipBack = null; return; }
-  if (t.loading) { b.loaded = true; return; }
-  if (!t.url || !t.live || (b.fresh && !b.loaded)) return;
-  if (t.url.full.split('#')[0] !== b.page) { clipBack = null; return; }
-  b.busy = true;
-  T.core.invoke('notebook_clip_back', { tab: b.tab, x: b.at[0], y: b.at[1], w: b.at[2], h: b.at[3] })
-    .then(() => { if (clipBack === b) clipBack = null; })
-    .catch(() => { b.busy = false; });
-}
-
 // A link typed in a note: a web address (or a bare host) opens in a new
 // tab; anything else is not opened.
 function openTypedLink(href) {
@@ -324,8 +266,16 @@ function endClipMode() {
 // What a clip carries besides its picture and text (2026-11-25): the links
 // laid out in it (shown under it) and its box in its page (to go back to);
 // since 2026-12-09 its headline (the words set largest in it), the list's
-// title for it.
+// title for it. Since 2027-01-01: where it belongs (`url`: the post's or
+// story's own address, when its page gives one on the same site, with the
+// page it was clipped on as `from`; else that page, as it says it is now),
+// whether it is only text, which is then shown under it, and whether its
+// words are only in its picture (`drawn`).
 function clipExtras(target, clip) {
+  if (typeof clip.url === 'string' && clip.url) target.url = clip.url;
+  if (typeof clip.from === 'string' && clip.from) target.from = clip.from;
+  if (clip.only_text) target.showText = true;
+  target.drawn = !!clip.drawn;
   if (typeof clip.headline === 'string' && clip.headline.trim()) target.headline = clip.headline.trim().slice(0, 200);
   if (Array.isArray(clip.links) && clip.links.length) target.links = clip.links;
   if (Array.isArray(clip.at) && clip.at.length === 4) target.at = clip.at;
@@ -341,7 +291,8 @@ function clipToNotebook(t, r) {
     .finally(() => clearTimeout(slow))
     .then((clip) => {
       // The clip's text (the page's, then the words recognition reads
-      // in the picture) goes with it for search; it is not shown.
+      // in the picture) goes with it for search; it is shown only under a
+      // clip that is nothing but text.
       const target = clipExtras({ kind: 'clip', url: t.url.full, title: t.title || '' }, clip);
       if (clip.text) target.text = clip.text;
       ensureNotebook().then((nb) => {

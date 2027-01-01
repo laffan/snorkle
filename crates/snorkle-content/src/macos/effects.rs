@@ -190,7 +190,7 @@ impl ContentHost {
         injection::install(mtm, &controller, self.scripts_on(tab, &controller));
         rules::register(tab, controller.clone());
         WEB_VIEW_TABS.with(|m| m.borrow_mut().insert(Retained::as_ptr(&web) as usize, tab));
-        View { container, web, controller, pane: Cell::new(Pane::Full), _nav: nav, _ui: ui, kvo }
+        View { container, web, controller, cover: Default::default(), pane: Cell::new(Pane::Full), _nav: nav, _ui: ui, kvo }
     }
 
     pub fn install_rules(&mut self, key: String, make: crate::MakeRuleLists, done: crate::RulesDone) {

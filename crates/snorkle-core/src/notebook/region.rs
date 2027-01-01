@@ -3,9 +3,9 @@
 //! document (2026-11-25), checked; and the constant code that goes back to
 //! that box.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::{web_url, MAX_CLIP_LINKS, MAX_LINK_TITLE_CHARS, MAX_REGION_BYTES, MAX_REGION_CHARS};
+use super::{web_url, words, MAX_CLIP_LINKS, MAX_LINK_TITLE_CHARS, MAX_REGION_BYTES, MAX_REGION_CHARS};
 use crate::text::sanitize_page_text;
 
 /// What a region of the page holds (visual-viewport CSS pixels, as the
@@ -14,9 +14,10 @@ use crate::text::sanitize_page_text;
 /// search (text nodes laid out in the region and images' `alt`); the
 /// http(s) links laid out there (2026-11-25: at most 20, in page order,
 /// each `[address, its text]`, links within the page itself left out),
-/// shown under the clip; and the region's box in the page's document
-/// (CSS pixels from its top left), so going back to the clip scrolls there
-/// ([`back_js`]).
+/// shown under the clip; the region's box in the page's document (CSS
+/// pixels from its top left), so going back to the clip scrolls there
+/// ([`back_js`]); and the page's address, the clip's own and whether it
+/// holds pictures (`"p"`, `"u"`, `"m"`; 2027-01-01, `place.rs`).
 pub fn region_text_js(x: f64, y: f64, w: f64, h: f64) -> String {
     let n = |v: f64| if v.is_finite() { v.clamp(-100_000.0, 100_000.0) } else { 0.0 };
     format!(
@@ -48,6 +49,13 @@ pub struct Region {
     pub headline: String,
     pub links: Vec<ClipLink>,
     pub at: Option<[f64; 4]>,
+    /// The page's address as it says it is now, and the address of the
+    /// post, comment or story clipped (2027-01-01); neither is checked
+    /// yet: [`super::clip_place`].
+    pub page: Option<String>,
+    pub own: Option<String>,
+    /// Words and no picture (2027-01-01): its text is shown under it.
+    pub only_text: bool,
 }
 
 /// [`region_text_js`]'s answer, checked ([`Region`]); `None` if it is
@@ -60,13 +68,57 @@ pub fn parse_region(text: &str) -> Option<Region> {
     let o = v.as_object()?;
     let t = crate::ai::clean_multiline(o.get("t")?.as_str()?, MAX_REGION_CHARS);
     let headline = headline(o.get("h").and_then(Value::as_str).unwrap_or(""));
-    Some(Region { text: t, headline, links: clip_links(o.get("l")), at: clip_box(o.get("at")) })
+    let address = |k: &str| o.get(k).and_then(Value::as_str).filter(|u| !u.is_empty()).map(str::to_string);
+    Some(Region {
+        only_text: !t.is_empty() && o.get("m").and_then(Value::as_u64) == Some(0),
+        text: t,
+        headline,
+        links: clip_links(o.get("l")),
+        at: clip_box(o.get("at")),
+        page: address("p"),
+        own: address("u"),
+    })
 }
 
 /// A clip's headline, as the page reports it or the notebook stores it:
 /// one line of page text, cleaned, at most [`MAX_LINK_TITLE_CHARS`].
 pub(super) fn headline(h: &str) -> String {
     sanitize_page_text(&h.replace(['\n', '\r', '\t'], " "), MAX_LINK_TITLE_CHARS)
+}
+
+/// What a stored clip's target (`t`) holds besides its address, title and
+/// text, checked, into `out`: its links and its box in its page
+/// (2026-11-25), its headline for the list (2026-12-09), where the words
+/// are in its picture, for search (2026-12-31); and since 2027-01-01 the
+/// page it was clipped on (`from`) when `url` is its own address, whether
+/// its text is shown under it (`showText`), and whether that text was only
+/// read in its picture (`drawn`; absent in older clips, where it is not
+/// known).
+pub(super) fn stored(t: &Map<String, Value>, out: &mut Map<String, Value>) {
+    let links = clip_links(t.get("links"));
+    if let (false, Ok(l)) = (links.is_empty(), serde_json::to_value(links)) {
+        out.insert("links".into(), l);
+    }
+    if let Some(b) = clip_box(t.get("at")) {
+        out.insert("at".into(), serde_json::json!(b));
+    }
+    if let Some(Ok(w)) = words::clip_words(t.get("words")).map(serde_json::to_value) {
+        out.insert("words".into(), w);
+    }
+    let h = headline(t.get("headline").and_then(Value::as_str).unwrap_or(""));
+    if !h.is_empty() {
+        out.insert("headline".into(), Value::String(h));
+    }
+    if let Some(from) = t.get("from").and_then(Value::as_str).and_then(web_url) {
+        if out.get("url").and_then(Value::as_str).is_some_and(|u| u != from) {
+            out.insert("from".into(), Value::String(from));
+        }
+    }
+    for k in ["showText", "drawn"] {
+        if let Some(b) = t.get(k).and_then(Value::as_bool) {
+            out.insert(k.into(), Value::Bool(b));
+        }
+    }
 }
 
 /// A clip's links, as the page reports them (`[[address, text], ...]`) or

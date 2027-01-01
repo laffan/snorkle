@@ -30,8 +30,12 @@ pub struct Entry {
     pub site: String,
     /// The rest of its words, for the search.
     pub text: String,
-    /// A clip's box in its page (to go back to).
+    /// A clip's box in its page (to go back to), the page it was clipped
+    /// on when `url` is its own address, and whether its words were only
+    /// read in its picture (2027-01-01; `None`: an older clip).
     pub at: Option<[f64; 4]>,
+    pub from: Option<String>,
+    pub drawn: Option<bool>,
 }
 
 fn words(v: Option<&Value>, max: usize) -> String {
@@ -65,7 +69,9 @@ fn entry(l: &Value) -> Option<Entry> {
     };
     let title: String = title.chars().take(MAX_ENTRY_TITLE).collect();
     let at = if kind == "clip" { clip_box(t.get("at")) } else { None };
-    (!title.is_empty()).then_some(Entry { id, kind, title, page, url, site, text, at })
+    let from = t.get("from").and_then(Value::as_str).and_then(web_url);
+    let drawn = t.get("drawn").and_then(Value::as_bool);
+    (!title.is_empty()).then_some(Entry { id, kind, title, page, url, site, text, at, from, drawn })
 }
 
 /// The items of a stored notebook, newest first (they are stored in the
@@ -88,7 +94,8 @@ mod tests {
             { "id": "link-1", "x": 0, "y": 0, "target": { "kind": "page", "url": "https://www.example.com/a", "title": "A page" } },
             { "id": "link-2", "x": 0, "y": 0, "target": { "kind": "quote", "url": "https://example.com/b", "title": "B", "text": "Some  quoted\nwords" } },
             { "id": "link-3", "x": 0, "y": 0, "image": "data:image/jpeg;base64,/9j/4AAQ",
-              "target": { "kind": "clip", "url": "https://example.com/c", "title": "C", "headline": "Big words", "text": "body", "at": [1, 2, 30, 40] } },
+              "target": { "kind": "clip", "url": "https://example.com/c", "title": "C", "headline": "Big words", "text": "body", "at": [1, 2, 30, 40],
+                "from": "https://example.com/feed", "drawn": false } },
             { "id": "text-4", "x": 0, "y": 0, "text": "typed here", "target": { "kind": "page" } },
         ] });
         let clean = super::super::clean(&pad.to_string()).unwrap();
@@ -99,6 +106,7 @@ mod tests {
             (e[1].title.as_str(), e[1].text.as_str(), e[1].at),
             ("Big words", "body", Some([1.0, 2.0, 30.0, 40.0]))
         );
+        assert_eq!((e[1].from.as_deref(), e[1].drawn), (Some("https://example.com/feed"), Some(false)));
         assert_eq!(e[2].title, "Some quoted words");
         assert_eq!((e[3].title.as_str(), e[3].site.as_str()), ("A page", "example.com"));
         // No picture leaves with them.

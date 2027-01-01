@@ -111,6 +111,12 @@
       else go.append(thumb(l, k), text);
       go.title = it.target ? `Go to ${it.target.title || it.site || it.target.url}` : 'Show it in the notebook';
       go.addEventListener('click', () => (it.target ? env.goTo(it.target) : env.show(l)));
+      // Dragged with a mouse or trackpad, its links go to the tab list, as
+      // from the pad (a finger scrolls the list).
+      if (env.dragOut && NB.outLinks(l).length) {
+        go.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') e.stopImmediatePropagation(); });
+        NB.pressLinks(go, { links: () => NB.outLinks(l), dragOut: env.dragOut, took: () => { if (NB.leaves(l)) env.remove(l); } });
+      }
       const del = el('button', 'notepad-list-del');
       del.type = 'button';
       del.title = 'Delete from the notebook';

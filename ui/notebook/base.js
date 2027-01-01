@@ -268,6 +268,7 @@
     if (step.kind === 'link') pad.links = pad.links.filter((l) => l.id !== step.id);
     else if (step.kind === 'move') shiftItems(pad, step.strokes, step.links, -step.dx, -step.dy);
     else if (step.kind === 'fix') step.link.fixed = !step.link.fixed || undefined;
+    else if (step.kind === 'words') step.link.target.showText = !step.link.target.showText;
     else if (step.kind === 'recolor') for (const [st, c] of step.was) st.color = c;
     else if (step.kind === 'text') step.link.text = step.was;
     else if (step.kind === 'size') { step.link.w = step.was.w; step.link.h = step.was.h; }

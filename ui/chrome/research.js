@@ -181,21 +181,35 @@ async function exportResearchNotebook(r) {
   }
 }
 
-// A tab (or a pin's or bookmark's page) dropped on a session's row: a
-// link in that session's notebook (the tab stays where it is). The
+// A tab (or a pin's or bookmark's page, or those chosen together:
+// draggedPages, drag.js) dropped on a session's row: a link in that
+// session's notebook; the tab then leaves the tab list (2027-01-01). The
 // notebook shown takes it at once; another is changed where it is kept.
-function addToSessionNotebook(space, item, page) {
+async function addToSessionNotebook(space, { rows, pages, tabs }) {
   const r = researchById(space);
   if (!r) return;
-  const done = () => toast(`Added to the notebook of “${r.name}”.`);
-  if (notebookSpace === space && (notebook || notebookLoading)) {
-    ensureNotebook().then((nb) => { nb.addQuote(page); done(); });
-    return;
+  try {
+    let added = tabs;
+    if (notebookSpace === space && (notebook || notebookLoading)) {
+      const nb = await ensureNotebook();
+      for (const page of pages) nb.addQuote(page);
+      if (await nb.flush() === false) return;
+    } else {
+      added = [];
+      let any = false;
+      for (const row of rows) {
+        const tab = row.kind === 'tab' ? row.id : null;
+        if (!await T.core.invoke('notebook_add_page', { space, tab, item: tab === null ? row.url : null })) continue;
+        any = true;
+        if (tab !== null) added.push(tab);
+      }
+      if (!any) { toast('Nothing to add yet.'); return; }
+    }
+    toast(`Added to the notebook of “${r.name}”.`);
+    leaveTabList(added);
+  } catch (e) {
+    toast(String(e));
   }
-  const args = item.kind === 'tab' ? { space, tab: item.id, item: null } : { space, tab: null, item: item.url };
-  T.core.invoke('notebook_add_page', args)
-    .then((added) => (added ? done() : toast('Nothing to add yet.')))
-    .catch((e) => toast(String(e)));
 }
 
 // Every tab of the session goes to everyday browsing; from inside the

@@ -152,6 +152,9 @@ pub struct ViewInjections {
     /// black stays black, white becomes pure red — since the page's
     /// layers (`viewmodes::NIGHT_CSS`) cannot reach it.
     pub night: bool,
+    /// A mode is on that `viewmodes::plain_js` takes off the page, so a
+    /// page shown plainly for a moment changes on screen.
+    pub altered: bool,
 }
 
 impl Injections {

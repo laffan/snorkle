@@ -158,7 +158,14 @@ pub fn export_html(json: &str, title: &str, date: &str) -> Option<String> {
         let source = source_link(t);
         let inner = if let Some(img) = s(o, "image") {
             let cap = if source.is_empty() { String::new() } else { format!("<figcaption>{source}</figcaption>") };
-            format!("<figure><img alt=\"\" src=\"{}\">{}{cap}</figure>", esc(img), clip_links(t))
+            // The text of a clip that shows it (2027-01-01).
+            let words = match s(t, "text").map(str::trim) {
+                Some(w) if !w.is_empty() && t.get("showText").and_then(Value::as_bool) == Some(true) => {
+                    format!("<div class=\"words\">{}</div>", esc(w))
+                }
+                _ => String::new(),
+            };
+            format!("<figure><img alt=\"\" src=\"{}\">{words}{}{cap}</figure>", esc(img), clip_links(t))
         } else if let Some(text) = s(o, "text") {
             let from = if source.is_empty() { String::new() } else { format!("<div class=\"from\">{source}</div>") };
             format!("<div class=\"note\">{}</div>{from}", esc(text))
@@ -211,7 +218,7 @@ header{padding:24px 24px 8px}h1{margin:0;font-size:22px}header p{margin:4px 0 0;
 .chip{position:absolute;z-index:2;max-width:420px;min-width:120px;box-sizing:border-box;padding:8px 10px;border-radius:10px;background:var(--chip);border:1px solid var(--line)}\
 .chip.fixed{z-index:0}.note{white-space:pre-wrap}blockquote{margin:0;padding-left:10px;border-left:3px solid #ffd400}\
 figure{margin:0}img{display:block;max-width:100%;border-radius:6px}figcaption,.from{margin-top:4px;font-size:12px;color:var(--muted)}\
-a{color:inherit}.page{font-weight:600}.empty{padding:0 24px;color:var(--muted)}\
+a{color:inherit}.words{margin-top:6px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.page{font-weight:600}.empty{padding:0 24px;color:var(--muted)}\
 .links{margin:6px 0 0;padding:0;list-style:none;font-size:13px}.links li{margin:2px 0}.links span{color:var(--muted);font-size:12px}";
 
 /// Adds a page (`url`, http(s)) titled `title` to a stored notebook
@@ -285,6 +292,22 @@ mod tests {
         assert!(export_html("[1]", "x", "y").is_none());
         let empty = export_html(r#"{"strokes":[],"links":[]}"#, "", "").unwrap();
         assert!(empty.contains("This notebook is empty."));
+    }
+
+    #[test]
+    fn a_clip_of_text_has_it_between_its_picture_and_its_links() {
+        let pad = |show: &str| {
+            format!(
+                r#"{{"links":[{{"id":"l-1","x":1,"y":1,"w":200,"image":"data:image/png;base64,AAAA","target":{{"kind":"clip","url":"https://a.example/p/1","text":"One <b>line</b>\nand two","links":[{{"url":"https://b.example/","title":"B"}}]{show}}}}}]}}"#
+            )
+        };
+        let html = export_html(&pad(r#","showText":true"#), "t", "d").unwrap();
+        let words = "<div class=\"words\">One &lt;b&gt;line&lt;/b&gt;\nand two</div>";
+        let at = |w: &str| html.find(w).unwrap_or_else(|| panic!("{w}: {html}"));
+        assert!(at("src=\"data:image/png") < at(words) && at(words) < at("<li><a href=\"https://b.example/\""));
+        for off in [r#","showText":false"#, ""] {
+            assert!(!export_html(&pad(off), "t", "d").unwrap().contains("and two"));
+        }
     }
 
     #[test]

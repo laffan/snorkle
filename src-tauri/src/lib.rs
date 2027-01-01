@@ -197,6 +197,8 @@ pub fn register<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         commands::export_notebook,
         commands::notebook_add_page,
         commands::unbookmark_to_tabs,
+        commands::links_to_tabs,
+        notebook::notebook_clip_find,
     ])
 }
 

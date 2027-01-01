@@ -21,7 +21,7 @@ use std::rc::Rc;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSEvent, NSResponder, NSView};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSColor, NSEvent, NSImage, NSResponder, NSView};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGMutablePath, CGPath};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
@@ -159,6 +159,38 @@ impl Container {
         if let Some(layer) = self.layer() {
             layer.setCornerRadius(radius);
         }
+    }
+}
+
+define_class!(
+    #[unsafe(super(NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "SnorkleContentCover"]
+    pub struct CoverView;
+
+    impl CoverView {
+        /// The page under it takes the clicks.
+        #[unsafe(method_id(hitTest:))]
+        fn hit_test(&self, _point: NSPoint) -> Option<Retained<NSView>> {
+            None
+        }
+    }
+);
+
+impl CoverView {
+    /// `image` stretched over `frame`; black without one.
+    pub fn new(mtm: MainThreadMarker, frame: NSRect, image: Option<&NSImage>) -> Retained<Self> {
+        let this: Retained<Self> = unsafe { msg_send![Self::alloc(mtm), initWithFrame: frame] };
+        this.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        this.setWantsLayer(true);
+        if let Some(layer) = this.layer() {
+            layer.setBackgroundColor(Some(&NSColor::blackColor().CGColor()));
+            // A layer takes an NSImage as its contents (AppKit).
+            unsafe { layer.setContents(image.map(|i| i as &AnyObject)) };
+        }
+        this
     }
 }
 

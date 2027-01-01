@@ -22,6 +22,11 @@ type S<'a> = tauri::State<'a, Arc<Shared>>;
 /// drawn (hidden images and colours show at once; a frame or two to
 /// paint them).
 const PLAIN_MS: u64 = 320;
+/// How long a page has to be drawn with its view modes again (hidden images
+/// fade to grey over 0.3 s) before the picture over it goes ([`Covered`]).
+const MODES_MS: u64 = 380;
+/// One clip at a time: another's would put the modes back under it.
+static CLIPPING: Mutex<()> = Mutex::new(());
 /// The longest on-device text recognition may take; past it the clip
 /// keeps only the page's text (its answer is dropped).
 const RECOGNITION_LIMIT: Duration = Duration::from_secs(20);
@@ -31,7 +36,14 @@ const REGION_TEXT_LIMIT: Duration = Duration::from_millis(1500);
 /// Clips whose pictures are still to be read by text recognition
 /// ([`notebook_clip_words`]): a number the chrome holds, the picture and
 /// the page's text. The latest few only.
-static WORDS_PENDING: Mutex<Vec<(u64, Vec<u8>, String)>> = Mutex::new(Vec::new());
+static WORDS_PENDING: Mutex<Vec<Unread>> = Mutex::new(Vec::new());
+struct Unread {
+    words: u64,
+    jpeg: Vec<u8>,
+    page: String,
+    /// Its text is the page's, shown under it: recognition adds no lines.
+    only_text: bool,
+}
 static WORDS_NEXT: AtomicU64 = AtomicU64::new(1);
 const WORDS_KEPT: usize = 4;
 
@@ -132,7 +144,11 @@ pub async fn save_notebook(s: S<'_>, notebook: String, space: Option<String>) ->
 /// `links`: the links laid out in it, shown under it; `at`: its box in the
 /// page's document, to go back to ([`notebook_clip_back`]; 2026-11-25).
 /// `headline`: the words set largest in it (2026-12-09), the list's title.
-#[derive(serde::Serialize)]
+/// Since 2027-01-01: `url`, where it belongs (its own address, or its
+/// page's), and `from`, the page it was clipped on when that is another
+/// (`notebook::clip_place`); `only_text`: words and no picture, shown under
+/// it; `drawn`: the page has no text there (recognition may read some).
+#[derive(Default, serde::Serialize)]
 pub struct Clip {
     image: String,
     text: String,
@@ -140,12 +156,60 @@ pub struct Clip {
     words: u64,
     links: Vec<notebook::ClipLink>,
     at: Option<[f64; 4]>,
+    url: Option<String>,
+    from: Option<String>,
+    only_text: bool,
+    drawn: bool,
 }
 
-/// What a region of `tab`'s page holds (C23 read-back: its text, its
-/// links, its box in the document), or nothing.
-fn region_text(tab: TabId, rect: (f64, f64, f64, f64)) -> notebook::Region {
-    let js = notebook::region_text_js(rect.0, rect.1, rect.2, rect.3);
+/// A still picture of `tab`'s page over it while it is shown without its
+/// view modes for a clip, so that is not seen (owner report 2027-01-01: in
+/// dark mode the screen flashed white); taken off when dropped. `None` with
+/// no such mode on, or without a picture.
+struct Covered(TabId);
+
+impl Covered {
+    fn over(tab: TabId) -> Option<Covered> {
+        let (tx, rx) = mpsc::channel();
+        // Made first: when the picture is late, dropping this tells the host
+        // not to lay it.
+        let covered = Covered(tab);
+        snorkle_content::dispatch_main(move || {
+            with_host(|h| {
+                h.cover_page(
+                    tab,
+                    Box::new(move |on| {
+                        let _ = tx.send(on);
+                    }),
+                )
+            });
+        });
+        wait(rx, Duration::from_secs(1)).unwrap_or(false).then_some(covered)
+    }
+}
+
+impl Drop for Covered {
+    fn drop(&mut self) {
+        let tab = self.0;
+        snorkle_content::dispatch_main(move || with_host(|h| h.uncover_page(tab)));
+    }
+}
+
+/// Takes the picture off once the page has its modes again: their code has
+/// run (a read after it answers) and a moment to draw has passed. Not
+/// waited for, except by the next clip.
+fn uncover_later(tab: TabId, covered: Covered) {
+    std::thread::spawn(move || {
+        let _one = CLIPPING.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = read_page(tab, "'1'".into(), REGION_TEXT_LIMIT);
+        std::thread::sleep(Duration::from_millis(MODES_MS));
+        drop(covered);
+    });
+}
+
+/// What `js` (constant notebook code) answers in `tab`'s page, if it does
+/// within `limit`.
+fn read_page(tab: TabId, js: String, limit: Duration) -> Option<String> {
     let (tx, rx) = mpsc::channel();
     snorkle_content::dispatch_main(move || {
         let tx2 = tx.clone();
@@ -158,7 +222,14 @@ fn region_text(tab: TabId, rect: (f64, f64, f64, f64)) -> notebook::Region {
             let _ = tx2.send(None);
         }
     });
-    wait(rx, REGION_TEXT_LIMIT).flatten().and_then(|t| notebook::parse_region(&t)).unwrap_or_default()
+    wait(rx, limit).flatten()
+}
+
+/// What a region of `tab`'s page holds (C23 read-back: its text, its
+/// links, its box in the document), or nothing.
+fn region_text(tab: TabId, rect: (f64, f64, f64, f64)) -> notebook::Region {
+    let js = notebook::region_text_js(rect.0, rect.1, rect.2, rect.3);
+    read_page(tab, js, REGION_TEXT_LIMIT).and_then(|t| notebook::parse_region(&t)).unwrap_or_default()
 }
 
 /// The page's text in the region, then the lines on-device recognition
@@ -228,13 +299,24 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
     let tab = TabId(tab);
     capturable(&s, tab)?;
     let shared = s.inner().clone();
+    let known = s.browser().tab(tab).and_then(|t| t.committed_url.clone());
     // Each step is logged (the console's recording) so a clip that does
     // not arrive can be traced.
     shared.log(Level::Debug, Some(tab), &format!("notebook clip: {w:.0}x{h:.0} at {x:.0},{y:.0} (view {vw:.0})"));
     tauri::async_runtime::spawn_blocking(move || {
-        let notebook::Region { text: page, headline, links, at } = region_text(tab, (x, y, w, h));
-        let msg = format!("notebook clip: page text {} chars, {} links", page.chars().count(), links.len());
+        let region = region_text(tab, (x, y, w, h));
+        let place = known.map(|u| notebook::clip_place(&region, &u)).unwrap_or_default();
+        let notebook::Region { text: page, headline, links, at, only_text, .. } = region;
+        let msg = format!(
+            "notebook clip: page text {} chars, {} links{}{}",
+            page.chars().count(),
+            links.len(),
+            if only_text { ", no pictures" } else { "" },
+            if place.from.is_some() { ", its own address" } else { "" }
+        );
         shared.log(Level::Debug, Some(tab), &msg);
+        let _one = CLIPPING.lock().unwrap_or_else(|e| e.into_inner());
+        let covered = Covered::over(tab);
         snorkle_content::dispatch_main(move || with_host(|h| h.plain_page(tab, true)));
         std::thread::sleep(Duration::from_millis(PLAIN_MS));
         let (tx, rx) = mpsc::channel();
@@ -251,6 +333,9 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
         });
         let jpeg = wait(rx, Duration::from_secs(5)).flatten();
         snorkle_content::dispatch_main(move || with_host(|h| h.plain_page(tab, false)));
+        if let Some(covered) = covered {
+            uncover_later(tab, covered);
+        }
         let Some(jpeg) =
             jpeg.filter(|j| j.starts_with(&[0xFF, 0xD8, 0xFF]) && j.len() <= snorkle_content::CLIP_MAX_BYTES)
         else {
@@ -262,11 +347,13 @@ pub async fn notebook_clip(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64, v
         let text = snorkle_core::ai::clean_multiline(&page, notebook::MAX_REGION_CHARS);
         let words = WORDS_NEXT.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut q) = WORDS_PENDING.lock() {
-            q.push((words, jpeg, page));
+            q.push(Unread { words, jpeg, page, only_text });
             let extra = q.len().saturating_sub(WORDS_KEPT);
             q.drain(..extra);
         }
-        Ok(Clip { image, text, headline, words, links, at })
+        let drawn = text.is_empty();
+        let notebook::Place { url, from } = place;
+        Ok(Clip { image, text, headline, words, links, at, url, from, only_text, drawn })
     })
     .await
     .map_err(|_| "This part of the page can't be clipped.".to_string())?
@@ -313,11 +400,11 @@ pub async fn notebook_picture(s: S<'_>, data: String) -> Result<Clip, String> {
         let image = snorkle_core::storage::data_url("image/jpeg", &jpeg);
         let words = WORDS_NEXT.fetch_add(1, Ordering::Relaxed);
         if let Ok(mut q) = WORDS_PENDING.lock() {
-            q.push((words, jpeg, String::new()));
+            q.push(Unread { words, jpeg, page: String::new(), only_text: false });
             let extra = q.len().saturating_sub(WORDS_KEPT);
             q.drain(..extra);
         }
-        Ok(Clip { image, text: String::new(), headline: String::new(), words, links: Vec::new(), at: None })
+        Ok(Clip { image, words, drawn: true, ..Clip::default() })
     })
     .await
     .map_err(|_| "This picture can't be added to the notebook.".to_string())?
@@ -325,8 +412,9 @@ pub async fn notebook_picture(s: S<'_>, data: String) -> Result<Clip, String> {
 
 /// What recognition adds to a clip: its text with the lines the page's
 /// text did not already have (text drawn in images, canvases, video),
-/// cleaned and capped, when there are any; and where the words are in its
-/// picture (2026-12-31), for the search to mark them.
+/// cleaned and capped, when there are any (none for a clip that is only
+/// text, 2027-01-01: its text is shown, and is the page's); and where the
+/// words are in its picture (2026-12-31), for the search to mark them.
 #[derive(serde::Serialize)]
 pub struct ClipWords {
     text: Option<String>,
@@ -338,14 +426,14 @@ pub struct ClipWords {
 /// [`notebook_clip`] under `words`).
 #[tauri::command]
 pub async fn notebook_clip_words(s: S<'_>, words: u64) -> Result<Option<ClipWords>, String> {
-    let entry = WORDS_PENDING.lock().ok().and_then(|mut q| q.iter().position(|e| e.0 == words).map(|i| q.remove(i)));
-    let Some((_, jpeg, page)) = entry else { return Ok(None) };
+    let entry = WORDS_PENDING.lock().ok().and_then(|mut q| q.iter().position(|e| e.words == words).map(|i| q.remove(i)));
+    let Some(Unread { jpeg, page, only_text, .. }) = entry else { return Ok(None) };
     let shared = s.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let page = snorkle_core::ai::clean_multiline(&page, notebook::MAX_REGION_CHARS);
         let read = recognized(&shared, None, &jpeg);
         let text = clip_text(page.clone(), &read.text);
-        Some(ClipWords { text: (text != page).then_some(text), words: read.words })
+        Some(ClipWords { text: (text != page && !only_text).then_some(text), words: read.words })
     })
     .await
     .map_err(|_| "Couldn't read the clip.".to_string())
@@ -402,6 +490,38 @@ pub fn notebook_clip_back(s: S<'_>, tab: u64, x: f64, y: f64, w: f64, h: f64) ->
     let js = notebook::back_js(x, y, w, h);
     snorkle_content::dispatch_main(move || with_host(|h| h.notebook_run(tab, &js)));
     Ok(())
+}
+
+/// Looks for a clip's words (`text`) in `tab`'s page, scrolls to them and
+/// outlines them (2027-01-01; `notebook::find_js`): `found`; `waiting` when
+/// they are not there (yet: a page may still be filling in, so the chrome
+/// asks again); `stopped` once the page was scrolled, pressed or typed in
+/// since the `first` call; `none` when the clip has no words to look for.
+/// `at`: its box, when this is the page it was clipped on. From a live,
+/// non-private tab only.
+#[tauri::command]
+pub async fn notebook_clip_find(
+    s: S<'_>,
+    tab: u64,
+    text: String,
+    at: Option<[f64; 4]>,
+    first: bool,
+) -> Result<&'static str, String> {
+    let tab = TabId(tab);
+    capturable(&s, tab)?;
+    let text = snorkle_core::ai::clean_multiline(&text, notebook::MAX_REGION_CHARS);
+    let js = notebook::find_js(&text, at, first);
+    if js.is_empty() {
+        return Ok("none");
+    }
+    let said = tauri::async_runtime::spawn_blocking(move || read_page(tab, js, REGION_TEXT_LIMIT))
+        .await
+        .map_err(|_| "Couldn't read the page.".to_string())?;
+    Ok(match said.as_deref() {
+        Some("y") => "found",
+        Some("s") => "stopped",
+        _ => "waiting",
+    })
 }
 
 /// The notebook's scissors: clip mode on or off in `tab`'s page (a drag

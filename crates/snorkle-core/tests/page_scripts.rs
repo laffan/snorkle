@@ -54,6 +54,7 @@ fn scripts() -> Vec<(&'static str, As, String)> {
         ("conversation/mod.rs CAPTURE_CANCEL_JS", Body, conversation::CAPTURE_CANCEL_JS.into()),
         ("notebook/region.rs region_text_js", Script, notebook::region_text_js(1.0, 2.5, 30.0, 40.0)),
         ("notebook/region.rs back_js", Script, notebook::back_js(1.0, 2.5, 30.0, 40.0)),
+        ("notebook/place.rs find_js", Script, notebook::find_js("a \"b\" </script> words", Some([1.0, 2.5, 30.0, 40.0]), true)),
         ("notebook/mod.rs watch_js", Script, notebook::watch_js()),
         ("notebook/mod.rs alt_js", Script, notebook::alt_js(true)),
         ("notebook/mod.rs clip_mode_js", Script, notebook::clip_mode_js(true)),

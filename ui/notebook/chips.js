@@ -16,6 +16,56 @@
   const MAX_W = 640;
   const MIN_H = 24;
 
+  // ---- links dragged out of the notebook (owner request 2027-01-01) ----
+  //
+  // Over the tab list they become tabs (chrome/notebook-out.js). What an
+  // item holds: a clip, each of its links, or its page if it has none; a
+  // link or a quote, its page; a typed note, none.
+  const clipLinkList = (l) => (Array.isArray(l.target.links) ? l.target.links : []).filter((k) => k && typeof k.url === 'string');
+  function outLinks(l) {
+    if (l.text !== undefined) return [];
+    const links = l.image ? clipLinkList(l) : [];
+    if (links.length) return links.map((k) => ({ url: k.url, title: String(k.title || '').trim() || siteOf(k.url) }));
+    const url = l.target.url;
+    return url && /^https?:/i.test(url) ? [{ url, title: l.target.title || siteOf(url) }] : [];
+  }
+  // A plain link is moved there, as a tab dropped here is moved here; what
+  // holds more (a clip, a quote) stays.
+  const leaves = (l) => !l.image && l.text === undefined && l.target.kind === 'page';
+
+  // A press on what stands for links: moved, they are dragged; let go in
+  // place, `tap`. `took`: the tab list has them.
+  function pressLinks(b, { links, dragOut, tap, took }) {
+    b.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      let out = false;
+      capture(b, e.pointerId);
+      const move = (ev) => {
+        if (!out && (!dragOut || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= CHIP_TAP_PX)) return;
+        out = true;
+        dragOut('move', links(), ev.clientX, ev.clientY);
+      };
+      const up = (ev) => {
+        b.removeEventListener('pointermove', move);
+        b.removeEventListener('pointerup', up);
+        b.removeEventListener('pointercancel', up);
+        const let_go = ev.type === 'pointerup';
+        if (!out) { if (let_go && tap) { ev.preventDefault(); tap(); } return; }
+        // (The click a button gets after the drag is not a press on it.)
+        b.addEventListener('click', stop, true);
+        setTimeout(() => b.removeEventListener('click', stop, true), 0);
+        if (dragOut(let_go ? 'end' : 'cancel', links(), ev.clientX, ev.clientY) && took) took();
+      };
+      b.addEventListener('pointermove', move);
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+    });
+    // (The keyboard's and VoiceOver's press.)
+    if (tap) b.addEventListener('click', (e) => { if (e.detail === 0) tap(); });
+  }
+  const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+
   function createLinkChips(host, env) {
     // An item's menu (right-click, or held): the chrome's own
     // (chrome/contextmenu.js, 2026-12-31), at the pointer; under the item
@@ -24,13 +74,15 @@
       const t = l.target;
       const typed = l.text !== undefined;
       env.menu([
-        t.url && { label: typed ? 'Go to Its Page' : l.image ? 'Go Back to the Page' : 'Open', icon: 'go', run: () => env.goTo(t) },
+        t.url && { label: typed ? 'Go to Its Page' : t.from ? 'Open the Post' : l.image ? 'Go Back to the Page' : 'Open', icon: 'go', run: () => env.goTo(t) },
+        t.from && { label: 'Go to the Page It Was Clipped On', icon: 'go', run: () => env.goTo({ ...t, url: t.from, from: undefined }) },
         typed && { label: 'Edit', icon: 'edit', keeps: true, run: () => env.edit(l) },
         '-',
         t.url && { label: 'Copy Link', icon: 'link', run: () => env.copyText(t.url.split('#:~:')[0], 'Link copied.') },
         (typed || t.text) && { label: 'Copy Text', icon: 'text', run: () => env.copyText((typed ? l.text : t.text).trim(), 'Text copied.') },
         l.image && { label: 'Copy Picture', icon: 'image', run: () => copyClipImage(l) },
-        (l.image || t.kind === 'quote') && !typed && { label: l.fixed ? 'Let It Move' : 'Fix in Place', icon: 'fix', run: () => env.toggleFixed(l) },
+        l.image && t.text && { label: t.showText ? 'Hide Text' : 'Show Text', icon: 'text', run: () => env.toggle(l, 'words') },
+        (l.image || t.kind === 'quote') && !typed && { label: l.fixed ? 'Let It Move' : 'Fix in Place', icon: 'fix', run: () => env.toggle(l, 'fix') },
         '-',
         { label: 'Delete', icon: 'trash', danger: true, run: () => env.remove(l) },
       ], ev && ev.pointerType !== 'touch' ? { x: ev.clientX, y: ev.clientY } : { node: chip }, { node: chip, touch: !!ev && ev.pointerType === 'touch', label: 'Notebook item' });
@@ -52,7 +104,7 @@
       b.setAttribute('aria-pressed', String(Boolean(l.fixed)));
       b.title = l.fixed ? 'Fixed — write over it; press to let it move again' : 'Fix it to the pad, to write over it';
       b.appendChild(ICONS.pin());
-      onPress(b, () => env.toggleFixed(l));
+      onPress(b, () => env.toggle(l, 'fix'));
       return b;
     }
 
@@ -108,6 +160,10 @@
       image(l.image || '', 'light');
       if (l.imageDark) image(l.imageDark, 'dark');
       e.classList.toggle('has-dark', Boolean(l.imageDark));
+      // A clip that is only text has it under its picture (owner request
+      // 2027-01-01), as the page breaks its lines; any other can, by its
+      // menu.
+      if (l.target.showText && clipText(l)) e.appendChild(el('span', 'notepad-clip-words', clipText(l)));
       clipLinks(l, e);
       const foot = el('span', 'notepad-clip-foot');
       foot.append(
@@ -121,9 +177,9 @@
 
     // The links laid out in a clip (owner request 2026-11-25): under its
     // picture, above its page, one a line, as link chips show them (the
-    // icon, the link's words, its site). A press on one goes to its page;
-    // the clip is not moved or followed.
-    const clipLinkList = (l) => (Array.isArray(l.target.links) ? l.target.links : []).filter((k) => k && typeof k.url === 'string');
+    // icon, the link's words, its site). A press on one goes to its page
+    // and a drag takes it out, to the tabs; the clip is not moved or
+    // followed.
     function clipLinks(l, e) {
       const links = clipLinkList(l);
       if (!links.length) return;
@@ -137,7 +193,7 @@
         row.title = `Go to ${words ? `${words} (${site || k.url})` : k.url}`;
         row.append(ICONS.link(), el('span', 'notepad-clip-link-text', words || site || k.url));
         if (words && site) row.appendChild(el('span', 'notepad-link-page', site));
-        onPress(row, () => env.goTo(clipLinkTarget(l, i)));
+        pressLinks(row, { links: () => [clipLinkTarget(l, i)], dragOut: env.dragOut, tap: () => env.goTo(clipLinkTarget(l, i)) });
         list.appendChild(row);
       });
       e.appendChild(list);
@@ -333,6 +389,14 @@
         const z = env.zoom();
         let moved = false;
         let held = false;
+        // Past the pad's edge: its links, on their way to the tab list.
+        const links = env.dragOut ? outLinks(l) : [];
+        let out = false;
+        const past = (mv) => {
+          const r = host.getBoundingClientRect();
+          return mv.clientX < r.left || mv.clientX >= r.right || mv.clientY < r.top || mv.clientY >= r.bottom;
+        };
+        const put = () => { e.style.left = `${l.x}px`; e.style.top = `${l.y}px`; };
         const hold = setTimeout(() => { held = true; linkMenu(l, e, ev); }, HOLD_MS);
         capture(e, ev.pointerId);
         const move = (mv) => {
@@ -342,8 +406,10 @@
           if (!moved) return;
           l.x = Math.round(from.lx + (mv.clientX - from.x) / z);
           l.y = Math.round(from.ly + (mv.clientY - from.y) / z);
-          e.style.left = `${l.x}px`;
-          e.style.top = `${l.y}px`;
+          put();
+          if (!links.length || (!out && !past(mv))) return;
+          out = past(mv);
+          env.dragOut(out ? 'move' : 'cancel', links, mv.clientX, mv.clientY);
         };
         const up = (u) => {
           clearTimeout(hold);
@@ -351,6 +417,15 @@
           e.removeEventListener('pointerup', up);
           e.removeEventListener('pointercancel', up);
           if (held) return;
+          if (out) {
+            // Let go outside the pad: back where it was, or, a plain link
+            // the tab list took, gone from here.
+            const took = env.dragOut(u.type === 'pointerup' ? 'end' : 'cancel', links, u.clientX, u.clientY);
+            [l.x, l.y] = [from.lx, from.ly];
+            put();
+            if (took && leaves(l)) env.remove(l);
+            return;
+          }
           if (moved) env.moved(l, l.x - from.lx, l.y - from.ly);
           else if (u.type !== 'pointerup') return;
           else if (l.text !== undefined) env.tapText(l, on, u.clientX, u.clientY);
@@ -365,5 +440,5 @@
     return { chip, linkAt, sizes };
   }
 
-  Object.assign(NB, { HOLD_MS, CHIP_TAP_PX, MIN_W, MAX_W, MIN_H, createLinkChips });
+  Object.assign(NB, { outLinks, leaves, pressLinks, HOLD_MS, CHIP_TAP_PX, MIN_W, MAX_W, MIN_H, createLinkChips });
 })();

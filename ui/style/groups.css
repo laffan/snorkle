@@ -73,6 +73,10 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 :is(.tgroup, .bgroup) > :is(.tab, .bm, .tab-group).child { margin-left: 14px; }
 :is(.tgroup, .bgroup).collapsed > :is(.tab, .bm, .tab-group) { display: none; }
 /* Chosen rows dragged together: their number on the dragged row. */
+/* Links on their way out of the notebook (chrome/notebook-out.js). */
+.ghost.nb-out {
+  max-width: 220px; padding: 7px 10px; font-size: 13px; line-height: 1.3; color: var(--fg);
+}
 .ghost .drag-count {
   position: absolute; right: -6px; top: -6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
   background: var(--fg); color: var(--bar); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;

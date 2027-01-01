@@ -22,6 +22,7 @@ function createNotebook() {
     openLink: openTypedLink,
     setClipMode,
     dragLink,
+    dragOut: dragFromNotebook,
     drop: dropOnNotebook,
     setFull: setNotebookFull,
     sort: notebookSort(space),

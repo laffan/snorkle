@@ -18,6 +18,8 @@ fn view(modes: ViewModes) -> ViewInjections {
         apply_js: viewmodes::apply_js(modes),
         dark: modes.dark,
         night: modes.night,
+        // What `plain_js` takes off (night vision stays).
+        altered: modes.desaturate || modes.hide_media || modes.dark || modes.dim,
     }
 }
 

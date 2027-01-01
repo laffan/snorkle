@@ -154,6 +154,12 @@ impl ContentHost {
 
     pub fn plain_page(&mut self, _tab: TabId, _on: bool) {}
 
+    pub fn cover_page(&mut self, _tab: TabId, done: crate::OpenedDone) {
+        done(false);
+    }
+
+    pub fn uncover_page(&mut self, _tab: TabId) {}
+
     /// No downloads off iOS and macOS.
     pub fn cancel_download(&mut self, _id: u64) {}
 
