@@ -428,7 +428,8 @@ function notebookTrack() {
   notebook.pageChanged(t && t.url && !t.private ? t.url.full : '');
 }
 
-// Shown and hidden from the sidebar's ☰ menu, and with ⇧⌘\ (shortcuts.js).
+// Shown and hidden from the sidebar's ☰ menu. (⇧⌘\ did too until
+// 2027-01-01; it is the right sidebar's, shortcuts.js.)
 // (In narrow windows the sidebar lies over the page: it goes, as the
 // notebook has the whole window.)
 $('menu-notebook').addEventListener('click', () => {
@@ -448,7 +449,7 @@ function setNotebookCount(n) {
   labelNotebook();
 }
 function labelNotebook() {
-  $('menu-notebook').firstChild.textContent = `${notebookOpen ? 'Hide' : 'Show'} Notebook${notebookItems > 0 ? ` (${notebookItems})` : ''} `;
+  $('menu-notebook').firstChild.textContent = `${notebookOpen ? 'Hide' : 'Show'} Notebook${notebookItems > 0 ? ` (${notebookItems})` : ''}`;
 }
 function loadNotebookCount() {
   const space = notebookSpace;

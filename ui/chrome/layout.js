@@ -102,6 +102,7 @@ function setScripts(open) {
   renderSummary();
   applyNotebook();
   if (open) {
+    rightWas = null; // (shortcuts.js)
     $('script-editor').hidden = true;
     loadScripts();
   } else {

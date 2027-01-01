@@ -117,14 +117,15 @@ fn night_vision_history_and_quit_shortcuts() {
         ("history", "h", MOD_SHIFT, "history"),
         ("new_private_tab", "n", MOD_SHIFT, "new_private_tab"),
         ("notebook_page", "d", MOD_SHIFT, "notebook_page"),
-        // ⌘⇧\ shows or hides the notebook (2026-11-25).
-        ("toggle_notebook", "\\", MOD_SHIFT, "toggle_notebook"),
+        // ⌘⇧\ shows or hides the right sidebar, not the notebook (2027-01-01).
+        ("toggle_right", "\\", MOD_SHIFT, "toggle_right"),
         ("quit", "q", 0, "quit"),
     ] {
         let i = shortcut_index(id).unwrap();
         assert_eq!(defaults[i], KeyBinding { key: key.into(), mods }, "{id}");
         assert_eq!(SHORTCUTS[i].action.name(), name);
     }
+    assert_eq!(shortcut_index("toggle_notebook"), None);
     // ⌘⇧R is not Reload (⌘R).
     assert_ne!(defaults[shortcut_index("reload").unwrap()], defaults[shortcut_index("night_vision").unwrap()]);
     // Quit is macOS only: elsewhere ⌘Q is free for another shortcut.

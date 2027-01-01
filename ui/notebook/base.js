@@ -17,8 +17,9 @@
 // press draws a lasso, which selects strokes and links (framed, with Delete; dragged to
 // move; ⌫ deletes, Escape lets go). The eraser takes out what it passes
 // over. Two taps (or a double-click) on the bare canvas type a note in
-// Markdown. Links are chips: dragged, tapped to go to their place, held (or
-// right-clicked) for a menu with Delete (and Edit for a typed note); quotes
+// Markdown. Links are chips: dragged (a finger's swipe scrolls instead, and
+// drags after a hold), tapped to go to their place, held (or right-clicked)
+// for a menu with Delete (and Edit for a typed note); quotes
 // and clips are sized by a dotted grip and fixed by a pin (then drawn under
 // the ink, to be written over). Undo takes back each change; the trash can
 // clears the pad once confirmed. In the full window two fingers (or a

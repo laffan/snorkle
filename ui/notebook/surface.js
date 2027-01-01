@@ -133,10 +133,12 @@
         drawLabels();
         env.changed();
       },
-      tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy),
-      edit: (l) => texts.edit(l),
+      tapText: (l, on, cx, cy) => texts.tap(l, on, cx, cy), edit: (l) => texts.edit(l),
       toast: (m) => (env.toast ? env.toast(m) : undefined),
-      menu: env.menu, dragOut: env.dragOut,
+      menu: env.menu, closeMenu: env.closeMenu, dragOut: env.dragOut,
+      // A finger on an item moves the pad, until the item takes the press.
+      pan(e) { onDown(e, true); return !!g && g.kind === 'pan' && g.id === e.pointerId; },
+      take(id) { if (!g || g.kind !== 'pan' || g.panning || g.id !== id) return false; g = origin = null; return true; },
       zoom: () => zoom,
       // A clip's text dragged out of it: a quote where it was let go.
       quoteAt: (target, at) => (api ? api.addLink(target, null, at) : null),
@@ -163,9 +165,7 @@
         env.changed();
       },
       remove: (l) => removeItems([], [l]),
-      goTo: (t) => env.goTo(t),
-      openLink: env.openLink,
-      flush: env.flush,
+      goTo: (t) => env.goTo(t), openLink: env.openLink, flush: env.flush,
     });
 
     // Search in the pad: notebook/search.js (the closure's state it reads is
@@ -357,7 +357,7 @@
       const mouseTool = e.pointerType === 'mouse' && (tool === 'eraser' || tool === 'lasso');
       if (e.pointerType === 'touch' || (e.pointerType !== 'pen' && !mouseTool)) {
         g = { ...press, kind: 'pan', panning: false, cleared };
-        armHold(g);
+        if (!caught) armHold(g);
         return;
       }
       if (tool === 'eraser' || e.buttons & ERASER_BUTTON) {

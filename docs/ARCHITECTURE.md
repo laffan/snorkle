@@ -428,8 +428,8 @@ hiding the page that had keyboard focus left nothing first responder, and key co
 not delivered until a tap, so the next ⌘W did nothing; since 2026-11-24 the host gives focus to
 the page in front, or the chrome, once the effects are applied: `ios/effects.rs` `refocus_soon`), ⌘⇧R night vision and ⌘⇧H History (2026-11-23), ⌘Q quit (macOS only, 2026-11-23:
 neither offered nor reserved on iPadOS, `ShortcutDef::available`), ⌘F find, ⌘G /
-⌘⇧G next / previous match, ⌘\ sidebar, ⌘⇧\ notebook (2026-11-25; until then it hid and showed all
-the right panels), ⌘S / ⌘⇧S split side by side / top
+⌘⇧G next / previous match, ⌘\ sidebar, ⌘⇧\ right sidebar (the AI panel or Site Scripts;
+the notebook from 2026-11-25 to 2027-01-01), ⌘S / ⌘⇧S split side by side / top
 and bottom, ⌘D bookmark (on a bookmark's tab: un-bookmark; ⌥⌘D from 2026-11-03 to 2026-11-04,
 when ⌘D split the view), ⌘I images,
 ⌘1–5 sidebar items, ⌘← / ⌘→ back / forward and ⌘↑ / ⌘↓ detach / attach the URL bar (2026-11-15;
@@ -767,7 +767,10 @@ does (in narrow windows both overlay and hide the page). The Notebook was docked
 2026-12-31; it is in the sidebar now (§5i). Each session (everyday
 browsing and each research session, §5l) has its own: whether the AI panel and the Notebook are open
 (remembered across launches). The right panels' width is dragged at their left edge (260–640 pt, at most 60% of the
-area, remembered). ⌘⇧\ shows or hides the Notebook, as the ☰ menu does. The console
+area, remembered). ⌘⇧\ hides what is open there (the AI panel, Site Scripts) and shows it again as it
+was; with nothing hidden before, it opens the AI panel, which sends nothing until Summarize is pressed or a
+question asked (`toggleRight`, `ui/chrome/shortcuts.js`; 2027-01-01, owner request: the key had stayed with
+the Notebook when that moved to the left). Under the expanded notebook it does nothing. The console
 docks at the bottom. A ring around the `{ }` row in the ⋯ popup marks pages an enabled site script
 applies to (until 2026-11-24 also a ring on the ⋯ button, which read as a stray white circle in the
 dark appearance). When the content area grows (a panel closes), the
@@ -972,8 +975,8 @@ Navigations the core cancels (blocked addresses) never reach WebKit, so they are
 
 One notebook for every page, not bound to a tab: the notepad of laffan/zotero-helper
 (`src/notepad/`, `NotepadBody.tsx`) ported to the chrome as plain DOM (`ui/notebook/`,
-`ui/notebook.css`). Show Notebook / Hide Notebook in the sidebar's ☰ menu and ⌘⇧\ show or hide it (remembered open or
-closed). Its button in the URL bar went on 2026-12-31 (owner request), as it is part of the sidebar now.
+`ui/notebook.css`). Show Notebook / Hide Notebook in the sidebar's ☰ menu show or hide it (remembered open or
+closed; it has no shortcut of its own since 2027-01-01). Its button in the URL bar went on 2026-12-31 (owner request), as it is part of the sidebar now.
 
 **Where it is** (2026-12-31, owner request; until then right of the page). *In the sidebar:* the
 lower part of the tabs' column, under a division that is dragged (its share of the column is
@@ -1002,6 +1005,16 @@ scrollers, and only for events the page leaves alone: WebKit changeset 270712), 
 by itself from the first frame without an event, and from where the events had put it if one comes after
 all. The two are told apart by touch points. The pan is kept once it is at rest.
 
+**A finger on an item** (`fingerPress`, `ui/notebook/chips.js`; 2027-01-01, owner request: "swipe to scroll,
+hold to move"). As on the tabs, a finger that moves at once scrolls the pad, whatever it began on: a clip, a
+link, a quote, a typed note, a link listed in a clip, or one of an item's small buttons. Held for 280 ms,
+the item is lifted (slightly larger, outlined) and moves with the finger, or, out of the pad, goes to the tab
+list; a link in a clip and a clip's text are lifted by themselves in the same way. Held on for 320 ms more
+without moving, the item's menu opens, and moving on from there closes it and drags. A tap is as before, and
+so are the grip that sizes an item, fixed items, the mouse and the Pencil (which drag at once). A second
+finger begins a pinch in the full window. Meanwhile the press is the pad's (`pan`, `surface.js`), which gives
+it up when the item is lifted (`take`).
+
 **Columns and sorting** (`ui/notebook/sort.js`; `ai::sort_request`). The pad can have columns: a name, a
 place and a width each (`pad.columns`), headed on the pad in the full window; an item is in the one
 its middle lies in, so dragging it out is all it takes to move it. The Sort button's menu: **Sort Older
@@ -1023,10 +1036,10 @@ switch (a pencil), the quote button and the full-window button. The switch shows
 them away (remembered, one setting for the sidebar and the full window; away until it is pressed);
 putting them away also closes the list, ends clip mode and goes back to the pen, so that nothing stays
 on that only they show. In a sidebar under 340 pt the field takes the place of the switch and the quote
-button while there are words in it. There is no close button (the ☰ menu and ⌘⇧\ close it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
+button while there are words in it. There is no close button (the ☰ menu closes it). Under it, a canvas with a faint dot grid. The pen or the mouse writes (one canvas the size of the view; a
 stroke costs the same on a full pad), a finger or a wheel moves the pad, a press held still draws a lasso
 (framed selection, Delete, drag to move, ⌫, Escape), two taps type a note in Markdown (headings,
-bold, italic, links, highlights, quotes, tasks, lists), links are chips (dragged, tapped to go,
+bold, italic, links, highlights, quotes, tasks, lists), links are chips (dragged, by a finger after a hold; tapped to go,
 held for Delete / Edit, sized by a grip, fixed by a pin under the ink), undo takes back each
 change, and the trash can clears it after asking. A note remembers the page it was written beside
 (its site shows small above it; a tap goes there). Not ported: the floating window, auto-shift,

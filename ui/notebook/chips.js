@@ -12,9 +12,31 @@
 
   const HOLD_MS = 550;
   const CHIP_TAP_PX = 6;
+  const LIFT_MS = 280; // a finger's hold; as the tabs' (chrome/drag.js)
+  const LIFT_MENU_MS = 320; // and, still not moved, the item's menu
   const MIN_W = 90;
   const MAX_W = 640;
   const MIN_H = 24;
+
+  // ---- a finger on the pad's items (owner request 2027-01-01) ----
+  //
+  // As on the tabs: moved at once, it scrolls the pad, whatever it began
+  // on; let go in place, it is a tap; held for a moment, the thing under it
+  // is lifted and the press is its own from there (`lift`; null: it is
+  // nothing more). `env.pan` gives the press to the pad, and `env.take`
+  // takes it back (surface.js); a second finger ends it (a pinch).
+  function fingerPress(ev, node, env, tap, lift) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!env.pan(ev)) return;
+    capture(node, ev.pointerId);
+    const move = (mv) => { if (mv.pointerId === ev.pointerId && Math.hypot(mv.clientX - ev.clientX, mv.clientY - ev.clientY) > CHIP_TAP_PX) off(); };
+    const up = (u) => { if (u.pointerId !== ev.pointerId) return; off(); if (u.type === 'pointerup') tap(u); };
+    const hold = lift ? setTimeout(() => { off(); if (env.take(ev.pointerId)) lift(); }, LIFT_MS) : 0;
+    const on = [['pointermove', move], ['pointerup', up], ['pointercancel', up], ['pointerdown', () => off()]];
+    const off = () => { clearTimeout(hold); for (const [t, fn] of on) window.removeEventListener(t, fn, true); };
+    for (const [t, fn] of on) window.addEventListener(t, fn, true);
+  }
 
   // ---- links dragged out of the notebook (owner request 2027-01-01) ----
   //
@@ -34,13 +56,19 @@
   const leaves = (l) => !l.image && l.text === undefined && l.target.kind === 'page';
 
   // A press on what stands for links: moved, they are dragged; let go in
-  // place, `tap`. `took`: the tab list has them.
-  function pressLinks(b, { links, dragOut, tap, took }) {
+  // place, `tap`. `took`: the tab list has them. `pad`: on the pad, its
+  // `env` (a finger scrolls it).
+  function pressLinks(b, { links, dragOut, tap, took, pad }) {
     b.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'touch' && pad) fingerPress(e, b, pad, () => { if (tap) tap(); }, () => carry(e));
+      else carry(e);
+    });
+    function carry(e) {
       let out = false;
       capture(b, e.pointerId);
+      b.classList.toggle('lifted', e.pointerType === 'touch');
       const move = (ev) => {
         if (!out && (!dragOut || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= CHIP_TAP_PX)) return;
         out = true;
@@ -50,6 +78,7 @@
         b.removeEventListener('pointermove', move);
         b.removeEventListener('pointerup', up);
         b.removeEventListener('pointercancel', up);
+        b.classList.remove('lifted');
         const let_go = ev.type === 'pointerup';
         if (!out) { if (let_go && tap) { ev.preventDefault(); tap(); } return; }
         // (The click a button gets after the drag is not a press on it.)
@@ -60,13 +89,19 @@
       b.addEventListener('pointermove', move);
       b.addEventListener('pointerup', up);
       b.addEventListener('pointercancel', up);
-    });
+    }
     // (The keyboard's and VoiceOver's press.)
     if (tap) b.addEventListener('click', (e) => { if (e.detail === 0) tap(); });
   }
   const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
 
   function createLinkChips(host, env) {
+    // A small button on an item: a finger's swipe from it scrolls too.
+    function press(b, act) {
+      b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { e.stopImmediatePropagation(); fingerPress(e, b, env, act, null); } });
+      onPress(b, act);
+    }
+
     // An item's menu (right-click, or held): the chrome's own
     // (chrome/contextmenu.js, 2026-12-31), at the pointer; under the item
     // when held with a finger.
@@ -104,7 +139,7 @@
       b.setAttribute('aria-pressed', String(Boolean(l.fixed)));
       b.title = l.fixed ? 'Fixed — write over it; press to let it move again' : 'Fix it to the pad, to write over it';
       b.appendChild(ICONS.pin());
-      onPress(b, () => env.toggle(l, 'fix'));
+      press(b, () => env.toggle(l, 'fix'));
       return b;
     }
 
@@ -193,7 +228,7 @@
         row.title = `Go to ${words ? `${words} (${site || k.url})` : k.url}`;
         row.append(ICONS.link(), el('span', 'notepad-clip-link-text', words || site || k.url));
         if (words && site) row.appendChild(el('span', 'notepad-link-page', site));
-        pressLinks(row, { links: () => [clipLinkTarget(l, i)], dragOut: env.dragOut, tap: () => env.goTo(clipLinkTarget(l, i)) });
+        pressLinks(row, { links: () => [clipLinkTarget(l, i)], dragOut: env.dragOut, tap: () => env.goTo(clipLinkTarget(l, i)), pad: env });
         list.appendChild(row);
       });
       e.appendChild(list);
@@ -221,7 +256,7 @@
       b.setAttribute('aria-label', title);
       b.title = title;
       b.appendChild(svg);
-      if (act) onPress(b, act);
+      if (act) press(b, act);
       return b;
     }
 
@@ -237,6 +272,10 @@
         e.stopPropagation();
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
+        if (e.pointerType === 'touch') fingerPress(e, b, env, () => copyClipText(l), () => carry(e));
+        else carry(e);
+      });
+      function carry(e) {
         const x0 = e.clientX;
         const y0 = e.clientY;
         let ghost = null;
@@ -271,7 +310,7 @@
         b.addEventListener('pointermove', move);
         b.addEventListener('pointerup', up);
         b.addEventListener('pointercancel', up);
-      });
+      }
       b.addEventListener('click', (e) => { if (e.detail === 0) copyClipText(l); });
       return b;
     }
@@ -385,6 +424,13 @@
         ev.preventDefault();
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         const on = ev.target instanceof Element ? ev.target : null;
+        const tap = (u) => (l.text !== undefined ? env.tapText(l, on, u.clientX, u.clientY) : env.goTo(l.target));
+        if (ev.pointerType === 'touch') fingerPress(ev, e, env, tap, () => carry(ev, tap, true));
+        else carry(ev, tap, false);
+      });
+      // The item moves with the pointer. Held on without moving, its menu
+      // opens; a finger that moves on from there closes it and drags.
+      function carry(ev, tap, lifted) {
         const from = { x: ev.clientX, y: ev.clientY, lx: l.x, ly: l.y };
         const z = env.zoom();
         let moved = false;
@@ -397,13 +443,15 @@
           return mv.clientX < r.left || mv.clientX >= r.right || mv.clientY < r.top || mv.clientY >= r.bottom;
         };
         const put = () => { e.style.left = `${l.x}px`; e.style.top = `${l.y}px`; };
-        const hold = setTimeout(() => { held = true; linkMenu(l, e, ev); }, HOLD_MS);
+        const hold = setTimeout(() => { held = true; linkMenu(l, e, ev); }, lifted ? LIFT_MENU_MS : HOLD_MS);
         capture(e, ev.pointerId);
+        e.classList.toggle('lifted', lifted);
         const move = (mv) => {
-          if (held) return;
+          if (held && !lifted) return;
           moved ||= Math.hypot(mv.clientX - from.x, mv.clientY - from.y) > CHIP_TAP_PX;
-          if (moved) clearTimeout(hold);
           if (!moved) return;
+          clearTimeout(hold);
+          if (held) { held = false; env.closeMenu(); }
           l.x = Math.round(from.lx + (mv.clientX - from.x) / z);
           l.y = Math.round(from.ly + (mv.clientY - from.y) / z);
           put();
@@ -416,6 +464,7 @@
           e.removeEventListener('pointermove', move);
           e.removeEventListener('pointerup', up);
           e.removeEventListener('pointercancel', up);
+          e.classList.remove('lifted');
           if (held) return;
           if (out) {
             // Let go outside the pad: back where it was, or, a plain link
@@ -427,14 +476,12 @@
             return;
           }
           if (moved) env.moved(l, l.x - from.lx, l.y - from.ly);
-          else if (u.type !== 'pointerup') return;
-          else if (l.text !== undefined) env.tapText(l, on, u.clientX, u.clientY);
-          else env.goTo(l.target);
+          else if (u.type === 'pointerup') tap(u);
         };
         e.addEventListener('pointermove', move);
         e.addEventListener('pointerup', up);
         e.addEventListener('pointercancel', up);
-      });
+      }
     }
 
     return { chip, linkAt, sizes };

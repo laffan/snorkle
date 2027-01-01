@@ -15,9 +15,10 @@ pub enum Shortcut {
     ReopenTab,
     /// Show or hide the tab sidebar.
     ToggleSidebar,
-    /// Show or hide the notebook (⌘⇧\; owner request 2026-11-25: until
-    /// then the key hid and showed all the right panels).
-    ToggleNotebook,
+    /// Show or hide the right sidebar: the AI panel, or Site Scripts (⌘⇧\;
+    /// from 2026-11-25 to 2027-01-01 the key was the notebook's, which was
+    /// on the right then and is in the left sidebar now).
+    ToggleRight,
     /// Bookmark the current page, or un-bookmark a bookmark's tab.
     Bookmark,
     /// Show or hide images and video.
@@ -144,7 +145,7 @@ pub const SHORTCUTS: &[ShortcutDef] = &[
     def("find_next", ShortcutMenu::Find, "Find Next", "g", 0, Shortcut::FindNext),
     def("find_prev", ShortcutMenu::Find, "Find Previous", "g", MOD_SHIFT, Shortcut::FindPrevious),
     def("toggle_sidebar", ShortcutMenu::View, "Show or Hide Sidebar", "\\", 0, Shortcut::ToggleSidebar),
-    def("toggle_notebook", ShortcutMenu::View, "Show or Hide Notebook", "\\", MOD_SHIFT, Shortcut::ToggleNotebook),
+    def("toggle_right", ShortcutMenu::View, "Show or Hide Right Sidebar", "\\", MOD_SHIFT, Shortcut::ToggleRight),
     def("toggle_images", ShortcutMenu::View, "Show or Hide Images", "i", 0, Shortcut::ToggleImages),
     def("item_1", ShortcutMenu::Tabs, "Go to Item 1", "1", 0, Shortcut::Item(1)),
     def("item_2", ShortcutMenu::Tabs, "Go to Item 2", "2", 0, Shortcut::Item(2)),
@@ -200,7 +201,7 @@ impl Shortcut {
             Shortcut::CloseTab => "close_tab".into(),
             Shortcut::ReopenTab => "reopen_tab".into(),
             Shortcut::ToggleSidebar => "toggle_sidebar".into(),
-            Shortcut::ToggleNotebook => "toggle_notebook".into(),
+            Shortcut::ToggleRight => "toggle_right".into(),
             Shortcut::Bookmark => "bookmark".into(),
             Shortcut::ToggleImages => "toggle_images".into(),
             Shortcut::Find => "find".into(),

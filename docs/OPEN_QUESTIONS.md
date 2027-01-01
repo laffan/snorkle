@@ -1509,7 +1509,7 @@ The live sites were not reachable or not signed in from this environment.
 
 ## Notebook: ⌘⇧\, the sidebar's colour, one capsule, clip links, back to a clip (2026-11-25)
 
-- **[decide] ⌘⇧\ is the Notebook's.** It shows or hides the Notebook as its button does (the
+- **[fixed 2027-01-01: the key is the right sidebar's again, id `toggle_right`] ⌘⇧\ is the Notebook's.** It shows or hides the Notebook as its button does (the
   shortcut's id is now `toggle_notebook`, title "Show or Hide Notebook"). Nothing hides all the
   right panels any more, and the AI panel has no shortcut; the state that kept them hidden is gone.
   A custom binding saved for the old "Toggle Right Panel" no longer applies (its id changed): ⌘⇧\
@@ -1849,7 +1849,7 @@ pages; the native code was type-checked and linted for both platforms.
 - **[decide] The menu's border.** On 2026-12-09 the item menu lost its border on request. The new menu
   reaches over pages of any colour, so it has a hairline one again.
 - **[decide] No Notebook button in the URL bar** (owner request, 2026-12-31). The ☰ menu's Show / Hide
-  Notebook and ⌘⇧\ replace it, and the item count is in that menu item, so it is not in view all the
+  Notebook replaces it (⌘⇧\ did too until 2027-01-01), and the item count is in that menu item, so it is not in view all the
   time as it was. With the sidebar hidden there is nothing to rest a drag on to open the notebook.
 - **[verify] Menus on a device:** touch and hold on tabs, pins and bookmarks (450 ms), that WebKit's own
   callout does not show too, `AccentColor` in the chrome's web view (else the fallback blue), and the
@@ -1928,5 +1928,12 @@ pages; the native code was type-checked and linted for both platforms.
   it stops the tabs: WebKit tells pages nothing of it. A press, a touch or the next scroll stops it.
 - **[gap] 60 frames a second.** WebKit draws a page's own animations at about 60 a second, system scrollers
   at up to 120 on a ProMotion screen, so the tabs can look smoother there.
-- **[decide] A finger on a clip** still moves the clip at once; only bare pad (and pinned clips) scrolls by
-  finger. The tabs scroll from anywhere and drag after a hold. With a trackpad the whole notebook scrolls.
+- **[fixed 2027-01-01, owner's answer: "swipe to scroll, hold to move"] A finger on a clip** moved the clip at
+  once; only bare pad (and pinned clips) scrolled by finger.
+- **[verify] Swipe and hold on an iPad.** Run with real touch events in Chromium and made-up ones in
+  WebKitGTK. What to look at: whether 280 ms to lift an item feels as the tabs do, and that WebKit's own
+  callout or a text selection does not start under the hold.
+- **[decide] The Notebook has no shortcut.** ⌘⇧\ went back to the right sidebar (owner request 2027-01-01),
+  which leaves the ☰ menu. A shortcut needs a key of its own in Settings → Keyboard; none was chosen.
+- **[decide] ⌘⇧\ under the expanded notebook** does nothing: the right sidebar is behind it. It could put the
+  notebook back in the sidebar and show the panel. In narrow windows the panel opens over the notebook.

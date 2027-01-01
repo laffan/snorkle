@@ -69,7 +69,8 @@ function setChat(open) {
   chatOpen = open;
   // Remembered for the session shown (research.js).
   rememberAiOpen(open);
-  if (!open) { archiveOpen = false; setModelMenu(false); }
+  if (open) rightWas = null; // (shortcuts.js)
+  else { archiveOpen = false; setModelMenu(false); }
   applyChat();
   applyNotebook();
   if (open) {

@@ -65,10 +65,8 @@ function runShortcut(name, via = 'native') {
       .catch((e) => toast(String(e)));
   } else if (name === 'toggle_sidebar') {
     toggleSidebar();
-  } else if (name === 'toggle_notebook') {
-    // ⌘⇧\ (2026-11-25): as the notebook's button. Until then it hid and
-    // showed all the right panels.
-    setNotebook(!notebookInView());
+  } else if (name === 'toggle_right') {
+    toggleRight();
   } else if (name === 'bookmark') {
     bookmarkShortcut();
   } else if ((name === 'find' || name === 'find_next' || name === 'find_prev') && notebook && notebookInView() && (notebookFull() || notebook.hasFocus())) {
@@ -112,6 +110,31 @@ function runShortcut(name, via = 'native') {
     if (!item) return;
     if (item.tab) invoke('activate_tab', { tab: item.tab.id });
     else openLink(item.link.url);
+  }
+}
+
+// ⌘⇧\: the right sidebar (the AI panel, or Site Scripts) hidden, or shown
+// again as it was: a script being edited is still there. With nothing
+// hidden before, the AI panel; a page is summarized only when asked for
+// there. (From 2026-11-25 to 2027-01-01 the key showed and hid the
+// notebook, which has been in the left sidebar since 2026-12-31.) Under the
+// expanded notebook there is nothing to see of it: the key does nothing.
+let rightWas = null; // { space, chat, scripts, editor }
+function toggleRight() {
+  if (notebookFull() && !narrow) return;
+  if (scriptsOpen || chatOpen) {
+    const was = { space: notebookSpace, chat: chatOpen, scripts: scriptsOpen, editor: !$('script-editor').hidden };
+    if (was.scripts) setScripts(false);
+    if (was.chat) setAi(false);
+    rightWas = was;
+    return;
+  }
+  const was = rightWas && rightWas.space === notebookSpace ? rightWas : { chat: true };
+  rightWas = null;
+  if (was.chat) setAi(true);
+  if (was.scripts) {
+    setScripts(true);
+    $('script-editor').hidden = !was.editor;
   }
 }
 

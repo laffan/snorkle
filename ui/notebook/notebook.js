@@ -574,7 +574,7 @@
         sorting: (on) => sortBtn.classList.toggle('waiting', on),
         readPicture: env.readPicture,
         toast: (m) => env.toast(m),
-        menu: (items, at, opts) => env.menu(items, at, opts),
+        menu: (items, at, opts) => env.menu(items, at, opts), closeMenu: env.closeMenu,
         copyText: copyOut,
         flush,
       });

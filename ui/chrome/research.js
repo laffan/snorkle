@@ -282,7 +282,7 @@ $('research-btn').addEventListener('click', () => {
 // closed as last left (`notebookOpen`). The AI panel is each session's own
 // (owner request 2026-11-24): open or closed (remembered, `aiOpen`), so
 // everyday browsing keeps its own while a session changes its. (Until
-// 2026-11-25 ⌘⇧\ also hid a session's right panels until the app quit.)
+// 2026-11-25 ⌘⇧\ hid a session's right panels until the app quit.)
 
 let notebookSpace = null;
 chatOpen = pref('aiOpen') === '1';

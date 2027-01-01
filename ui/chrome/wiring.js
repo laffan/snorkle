@@ -14,6 +14,7 @@ function createNotebook() {
     toast,
     copyText,
     menu: openContextMenu,
+    closeMenu: closeContextMenu,
     place: () => {
       const t = activeTab();
       return t && t.url && !t.private ? { url: t.url.full, title: t.title || '' } : null;
