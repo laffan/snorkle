@@ -84,7 +84,8 @@
         // (The click a button gets after the drag is not a press on it.)
         b.addEventListener('click', stop, true);
         setTimeout(() => b.removeEventListener('click', stop, true), 0);
-        if (dragOut(let_go ? 'end' : 'cancel', links(), ev.clientX, ev.clientY) && took) took();
+        const made = dragOut(let_go ? 'end' : 'cancel', links(), ev.clientX, ev.clientY);
+        if (took) Promise.resolve(made).then((ok) => { if (ok) took(); });
       };
       b.addEventListener('pointermove', move);
       b.addEventListener('pointerup', up);
@@ -476,12 +477,12 @@
           if (held) return;
           if (out) {
             // Let go outside the pad: back where it was, or, a plain link
-            // the tab list took, gone from here.
-            const took = env.dragOut(u.type === 'pointerup' ? 'end' : 'cancel', links, u.clientX, u.clientY);
+            // that is a tab now, gone from here.
+            const made = env.dragOut(u.type === 'pointerup' ? 'end' : 'cancel', links, u.clientX, u.clientY);
             [l.x, l.y] = [from.lx, from.ly];
             if (hand) hand.back();
             else put();
-            if (took && leaves(l)) env.remove(l);
+            if (leaves(l)) Promise.resolve(made).then((ok) => { if (ok) env.remove(l); });
             return;
           }
           if (hand) { if (u.type === 'pointerup') hand.drop(); else hand.back(); } else if (moved) env.moved(l, l.x - from.lx, l.y - from.ly);

@@ -330,7 +330,8 @@ pub struct DroppedLink {
 /// 2027-01-01): a tab for each, in the session shown, before tab `before`
 /// (or at the end), in tab group `group` if given; not loaded until chosen,
 /// as a bookmark dragged there. Only http(s) addresses without credentials.
-/// Returns the tabs, in the links' order.
+/// Returns the tabs, in the links' order; Err when none could be made (the
+/// notebook then keeps what was dragged).
 #[tauri::command]
 pub fn links_to_tabs(
     s: S<'_>,
@@ -340,11 +341,15 @@ pub fn links_to_tabs(
 ) -> Result<Vec<u64>, String> {
     let space = s.browser().space().map(str::to_string);
     let mut ids = Vec::new();
+    let asked = !links.is_empty();
     for l in links.into_iter().take(MAX_IDS) {
         let Some(page) = snorkle_core::notebook::web_url(&l.url).and_then(|u| Url::parse(&u).ok()) else { continue };
         let (id, effects) = s.browser().send_page(page, &l.title, space.as_deref(), now_ms());
         s.run(effects);
         ids.extend(id);
+    }
+    if asked && ids.is_empty() {
+        return Err("That address can’t be opened in a tab.".into());
     }
     with_browser(&s, |br| ids.iter().flat_map(|id| br.move_tab(*id, before.map(TabId), group)).collect());
     Ok(ids.into_iter().map(|t| t.0).collect())

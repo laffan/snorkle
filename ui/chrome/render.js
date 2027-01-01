@@ -176,6 +176,18 @@ function emojiIcon(e) {
 // The selected row alone changed (a tab switch, 2026-11-23): move the
 // highlight instead of building the list again.
 let tabsSelected = null;
+// The list follows the selected tab until it is scrolled (by hand, or to
+// tabs just made, notebook-out.js), and again once another is selected
+// (2027-01-01: any change, a page's title even, took it back there).
+let listFollows = true;
+let listAt = 0; // where the last drawing left it
+function followTab() {
+  const list = $('side-scroll');
+  if (!list.offsetHeight) return; // the history is over it
+  const act = $('sidebar').querySelector('.tab.active');
+  if (act && listFollows && !dragState) act.scrollIntoView({ block: 'nearest' });
+  listAt = list.scrollTop;
+}
 function renderTabSelection() {
   const sel = shownTab();
   if (sel === tabsSelected) return;
@@ -186,8 +198,8 @@ function renderTabSelection() {
     node.setAttribute('aria-selected', String(on));
   });
   document.querySelectorAll('#tabs .tab-group, #private-tabs .tab-group').forEach((g) => g.classList.toggle('active', !!g.querySelector('.tab.active')));
-  const act = $('sidebar').querySelector('.tab.active');
-  if (act && !dragState) act.scrollIntoView({ block: 'nearest' });
+  listFollows = true;
+  followTab();
 }
 
 function renderTabs() {
@@ -202,6 +214,9 @@ function renderTabs() {
   ]);
   if (key === tabsKey) { renderTabSelection(); return; }
   tabsKey = key;
+  const scrolled = $('side-scroll').scrollTop;
+  if (tabsSelected !== shownTab()) listFollows = true;
+  else if ($('side-scroll').offsetHeight && scrolled !== listAt) listFollows = false;
   tabsSelected = shownTab();
   const normal = $('tabs');
   const priv = $('private-tabs');
@@ -283,8 +298,8 @@ function renderTabs() {
     }
   }
   $('private-head').hidden = !priv.childElementCount;
-  const act = $('sidebar').querySelector('.tab.active');
-  if (act && !dragState) act.scrollIntoView({ block: 'nearest' });
+  $('side-scroll').scrollTop = scrolled;
+  followTab();
   afterRender();
 }
 

@@ -211,10 +211,13 @@ function dropTargetAt(x, y) {
 
 // Where a bookmark dropped in the tab list goes: before the row it is over
 // (after it, past the row's middle), in that row's tab group; a group's
-// heading puts it before the group (top half) or first in it; below the
-// rows (the end zone), at the end.
+// heading puts it before the group (top half) or first in it; between two
+// rows, or on a site's heading, by the row under it; below the rows (the end
+// zone), at the end.
 function tabListSpot(hit, x, y) {
-  const head = hit.closest('.tgroup > .group-head');
+  const ROWS = '#tabs .tab[data-tab], #tabs .tgroup > .group-head';
+  const on = hit.closest(ROWS) || [...document.querySelectorAll(ROWS)].find((n) => n.offsetHeight && y < n.getBoundingClientRect().bottom);
+  const head = on && on.closest('.tgroup > .group-head');
   if (head) {
     const box = head.parentElement;
     const first = box.querySelector('.tab[data-tab]');
@@ -222,7 +225,7 @@ function tabListSpot(hit, x, y) {
     const inside = y > r.top + r.height / 2;
     if (first) return { kind: 'unbookmark', before: Number(first.dataset.tab), node: inside ? first : head, edge: 'top', group: inside ? Number(box.dataset.group) : null };
   }
-  const node = hit.closest('#tabs .tab');
+  const node = on;
   if (node) {
     const id = Number(node.dataset.tab);
     const r = node.getBoundingClientRect();

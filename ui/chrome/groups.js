@@ -194,6 +194,7 @@ function removeGroup(kind, id) {
 let renameNewGroup = null;
 function afterRender() {
   renderChosen();
+  markArrived();
   if (renameNewGroup) {
     const { kind, id } = renameNewGroup;
     if ([...document.querySelectorAll(kind === 'tab' ? '.tgroup' : '.bgroup')].some((b) => b.dataset.group === String(id))) {

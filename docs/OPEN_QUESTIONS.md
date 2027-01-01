@@ -1941,6 +1941,11 @@ pages; the native code was type-checked and linted for both platforms.
 - **[verify] Dragging in the list on an iPad.** Run with real touch events in Chromium and made-up pointer
   events in WebKitGTK. What to look at: that the rows slide smoothly with many clips, and the speed at which
   the list scrolls under an item held at its foot.
+- **[fixed 2027-01-01, owner report: "it leaves the notebook, but no new tab is created"] Links dragged into the
+  tab list.** Three faults were found. The tab was made, but the list went back to the selected tab at every
+  change, so in a long list the new one was out of sight; a drop between two rows put it at the very end; and a
+  link whose tab could not be made left the notebook all the same. Run in the real app on Linux, WebKitGTK and
+  Chromium. **[verify]** that it is what was seen: no case was found there in which an ordinary link got no tab.
 - **[decide] The Notebook has no shortcut.** ⌘⇧\ went back to the right sidebar (owner request 2027-01-01),
   which leaves the ☰ menu. A shortcut needs a key of its own in Settings → Keyboard; none was chosen.
 - **[decide] ⌘⇧\ under the expanded notebook** does nothing: the right sidebar is behind it. It could put the

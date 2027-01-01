@@ -72,6 +72,10 @@ body.research #pins, body.research #bookmarks, body.research #side-scroll > .sid
 .tgroup.active.collapsed > .group-head { background: var(--tab-active); }
 :is(.tgroup, .bgroup) > :is(.tab, .bm, .tab-group).child { margin-left: 14px; }
 :is(.tgroup, .bgroup).collapsed > :is(.tab, .bm, .tab-group) { display: none; }
+/* A tab just made from a link of the notebook's (or the heading it is
+   folded under): marked while it is looked for (chrome/notebook-out.js). */
+.arrived { animation: arrived 1.4s ease-out var(--arrived, 0ms) both; }
+@keyframes arrived { from, 35% { background: var(--s-live); box-shadow: inset 0 0 0 1.5px var(--accent); } }
 /* Chosen rows dragged together: their number on the dragged row. */
 /* Links on their way out of the notebook (chrome/notebook-out.js). */
 .ghost.nb-out {

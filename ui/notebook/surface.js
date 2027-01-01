@@ -260,6 +260,8 @@
 
     function removeItems(strokes, links) {
       const pad = env.pad();
+      links = links.filter((l) => pad.links.includes(l));
+      if (!strokes.length && !links.length) return;
       const was = flow.before();
       pad.strokes = pad.strokes.filter((s) => !strokes.includes(s));
       pad.links = pad.links.filter((l) => !links.includes(l));
@@ -579,7 +581,7 @@
         view.reveal(boxOf(l), 'top');
       },
       // An item deleted from the list (one undo brings it back).
-      removeLink(l) { if (env.pad().links.includes(l)) removeItems([], [l]); },
+      removeLink(l) { removeItems([], [l]); },
       setTool,
       setColor(c) {
         color = c;

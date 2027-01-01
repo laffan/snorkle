@@ -1398,8 +1398,16 @@ each link becomes a tab (`links_to_tabs`: http(s) addresses only, ≤ 500, in th
 the tab group dropped in, not loaded until chosen). A clip gives each of its links, or its page when
 it has none; a row of its links dragged by itself, that link; a link or a quote, its page; a typed
 note, nothing. A plain link leaves the notebook (Undo brings it back), as a tab dropped there leaves
-the tab list; clips and quotes stay. Let go anywhere else outside the pad, the item goes back to
+the tab list; clips and quotes stay. It leaves only once the command has answered with its tab: an
+address no tab can have (over 4,096 characters, or with a user name in it) is an error, said in a
+message, and the link stays. The list then goes to the new tab and marks it for a moment (`showArrived`), or
+the heading it is folded under: it may be listed away from the line, with the other tabs of its site. Between
+two rows, or on a site's heading, a drop goes by the row below. Let go anywhere else outside the pad, the item goes back to
 where it was. In the notebook's list, rows drag with a mouse or trackpad; a finger scrolls it.
+
+The tab list follows the selected tab until it is scrolled, by hand or to a tab just made, and again once
+another tab is selected (`followTab`, `ui/chrome/render.js`; until 2027-01-01 any change to a tab, a title
+even, took it back to the selected one).
 
 New tabs, popups and ⌘-clicked links open in their opener's session; closing a session's last tab
 opens an empty one there (the session stays until deleted). Pins' and bookmarks' tabs are everyday
