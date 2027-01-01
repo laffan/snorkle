@@ -39,7 +39,6 @@
     // The scale the pad is drawn at (pinch; notebook/zoom.js): a point of
     // the pad at (x, y) shows at (x·zoom + pan.x, y·zoom + pan.y).
     let zoom = clampZoom(env.pad().pan.z);
-    const savePan = () => { env.pad().pan = { x: pan.x, y: pan.y, z: zoom }; };
     // The view's last known size (the panel may be hidden when something
     // arrives from a page).
     let seen = { w: host.clientWidth || 320, h: host.clientHeight || 480 };
@@ -77,14 +76,14 @@
         ];
       },
       get: () => ({ pan, zoom }),
-      put: (p, z) => {
+      put: (p, z, now) => {
         const scaled = z !== zoom;
         pan = p;
         zoom = z;
-        applyPan();
+        if (now) { cancelAnimationFrame(panFrame); showPan(); } else applyPan();
         if (scaled && env.zoomChanged) env.zoomChanged(zoom);
       },
-      keep: () => { savePan(); env.changed(); },
+      keep: () => { env.pad().pan = { x: pan.x, y: pan.y, z: zoom }; env.changed(); },
       seen: () => seen,
       moved: () => { if (env.partsChanged) env.partsChanged(); },
     });
@@ -324,7 +323,10 @@
       }, LASSO_HOLD_MS);
     }
 
-    function onDown(e) {
+    // A press stops the pad; a finger's (even on a chip) does no more then.
+    const catchPad = (e) => { if (view.stop() && e.pointerType === 'touch') { e.stopPropagation(); onDown(e, true); } };
+
+    function onDown(e, caught) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const pen = e.pointerType === 'pen';
       if (e.pointerType === 'touch') fingers.add(e.pointerId);
@@ -338,13 +340,12 @@
       if (!pen && !e.isPrimary) return;
       e.preventDefault();
       capture(host, e.pointerId);
-      view.stop();
       origin = host.getBoundingClientRect();
       heardAt = performance.now();
       if (e.pointerType !== 'touch') penDown(me);
       const press = { id: e.pointerId, from: [e.clientX, e.clientY], last: [e.clientX, e.clientY], t0: heardAt, hold: 0, touch: e.pointerType === 'touch' };
       const [x, y] = toCanvas(e.clientX, e.clientY);
-      let cleared = false;
+      let cleared = caught === true;
       if (lasso.has()) {
         if (lasso.contains(x, y)) { g = { ...press, kind: 'move' }; return; }
         lasso.clear();
@@ -423,6 +424,7 @@
     function onUp(e) {
       fingers.delete(e.pointerId);
       if (g && g.kind === 'pinch' ? g.at.has(e.pointerId) : g && e.pointerId === g.id) end(g, e.type, e.clientX, e.clientY);
+      if (!g) view.rest();
     }
 
     // ---- zoom: two fingers pinch (here), a trackpad pinches (zoom.js) ----
@@ -460,7 +462,7 @@
       setZoom(g.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / g.d0, mid[0] - r.left, mid[1] - r.top);
       applyPan();
     }
-    const zoomDone = () => { view.stop(); savePan(); env.changed(); };
+    const zoomDone = () => { view.stop(); view.rest(true); };
     const trackpad = watchTrackpadZoom(host, {
       zoomBy(f, cx, cy) {
         if (!view.full()) return;
@@ -500,7 +502,7 @@
       }
       if (done.kind === 'pan') {
         if (tap && !done.cleared) tapOn(cx, cy);
-        else if (done.panning) view.release(done.touch && type === 'pointerup');
+        else if (done.panning && type === 'pointerup') view.release();
         return;
       }
       if (done.mouse && tap) {
@@ -538,16 +540,14 @@
     function onWheel(e) {
       if (trackpad.onWheel(e)) return;
       e.preventDefault();
-      view.stop();
       const k = e.deltaMode === 1 ? 16 : 1;
-      view.moveBy(-e.deltaX * k, -e.deltaY * k);
-      savePan();
-      env.changed();
+      view.wheel(-e.deltaX * k, -e.deltaY * k);
     }
 
     const stopTouch = (e) => {
       if (!(e.target.closest && e.target.closest('.notepad-selection-menu, .notepad-text-editor'))) e.preventDefault();
     };
+    host.addEventListener('pointerdown', catchPad, true);
     host.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove, true);
     window.addEventListener('pointerup', onUp, true);

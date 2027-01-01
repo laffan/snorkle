@@ -6,6 +6,7 @@
 // the tabs, or over the whole window (2026-12-31; in the right panel until
 // then); the chrome (ui/chrome/notebook-dock.js) hosts it and brings things
 // in from pages. What of it is in view, and its columns: notebook/view.js;
+// how it moves (coasting, its edges): notebook/motion.js;
 // sorting it into them: notebook/sort.js.
 //
 // What is the same as in zotero-helper: one continuous surface — a slim bar

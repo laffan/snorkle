@@ -1918,3 +1918,15 @@ pages; the native code was type-checked and linted for both platforms.
   more than the address. The new tabs wait unloaded until chosen, as bookmarks dragged there do.
 - **[verify] Dragging between the two with a finger on an iPad.** Run with a mouse in Chromium and
   WebKitGTK only.
+
+## Notebook scrolling (2027-01-01)
+
+- **[verify] The feel, beside the tabs' list, on an iPad and a Mac.** Run in Chromium and WebKitGTK with
+  made-up wheel events shaped as each system's. What to look at: a trackpad scroll on an iPad goes on with
+  no halt as the fingers lift; on a Mac it does not go on twice; the bounce at the top and the foot.
+- **[gap] Resting two fingers on an iPad's trackpad** does not stop the pad while it goes on by itself, as
+  it stops the tabs: WebKit tells pages nothing of it. A press, a touch or the next scroll stops it.
+- **[gap] 60 frames a second.** WebKit draws a page's own animations at about 60 a second, system scrollers
+  at up to 120 on a ProMotion screen, so the tabs can look smoother there.
+- **[decide] A finger on a clip** still moves the clip at once; only bare pad (and pinned clips) scrolls by
+  finger. The tabs scroll from anywhere and drag after a hold. With a trackpad the whole notebook scrolls.

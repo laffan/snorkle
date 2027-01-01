@@ -988,7 +988,19 @@ of it at a time, across the panel's whole width, at the scale that fits it (100 
 nothing lies out of reach to the side. The parts are the columns (below) and, for what is in none,
 bands of items that lie one above the other; with more than one, a row of ‹ name › under the tools
 goes from one to the next (the name lists them all). A pinch zooms only in the full window, where the
-pad pans any way, always with some of it in view. A finger's pan goes on with the speed it had.
+pad pans any way, always with some of it in view.
+
+**How it moves** (`ui/notebook/motion.js`; 2027-01-01, owner request: as the tabs' list does). The tabs'
+list is a scroller of the system's; the pad is moved by the chrome's own code, since a Pencil writes on it
+and a press held draws the lasso, so that code does what a system scroller does, with UIScrollView's
+numbers. Let go while moving (a finger, or a mouse drag), it goes on and slows by 0.2 % a millisecond; past
+its edge it follows less and less (the 0.55 rule); let go there, or having run into it, a spring draws it
+back. Up and down only in the sidebar, each axis by itself in the full window. A finger that stops it
+moving does nothing else, even on a chip. With a trackpad, macOS sends the wheel events of a scroll that
+goes on after the fingers are up, and the pad follows them; iPadOS sends none (UIKit slows only its own
+scrollers, and only for events the page leaves alone: WebKit changeset 270712), so there the pad goes on
+by itself from the first frame without an event, and from where the events had put it if one comes after
+all. The two are told apart by touch points. The pan is kept once it is at rest.
 
 **Columns and sorting** (`ui/notebook/sort.js`; `ai::sort_request`). The pad can have columns: a name, a
 place and a width each (`pad.columns`), headed on the pad in the full window; an item is in the one

@@ -18,7 +18,7 @@
 (() => {
   'use strict';
   const NB = window.SnorkleNb;
-  const { clampZoom, el } = NB;
+  const { clampZoom, createMotion, el } = NB;
 
   const COLUMN_W = 340;
   const COLUMN_GAP = 40;
@@ -26,10 +26,6 @@
   const EDGE = 12;
   // A band wider than the panel at this scale is cut into several.
   const MIN_FIT = 0.5;
-  const GLIDE_MS = 350;
-  // A finger's flick: the speed it leaves with fades as iPadOS scrolls do.
-  const FLING_FADE = 0.998;
-  const FLING_MIN = 0.12;
 
   const middle = (b) => (b[0] + b[2]) / 2;
   const columnAt = (pad, b) => (pad.columns || []).find((c) => middle(b) >= c.x - COLUMN_GAP / 2 && middle(b) < c.x + c.w + COLUMN_GAP / 2) || null;
@@ -67,8 +63,9 @@
     return [...bands, ...held.values()].sort((p, q) => p.x0 - q.x0);
   }
 
-  // ctx: { host, pad(), boxes(), get() → { pan, zoom }, put(pan, zoom)
-  // (draws), keep() (stores the pan), seen() → { w, h }, moved(stops, at) }.
+  // ctx: { host, pad(), boxes(), get() → { pan, zoom }, put(pan, zoom, now)
+  // (draws; `now`: in this frame), keep() (stores the pan), seen() →
+  // { w, h }, moved(stops, at) }.
   function createPadView(ctx) {
     const { host } = ctx;
     let full = false;
@@ -91,16 +88,16 @@
     const fitOf = (s) => clampZoom(Math.min(1, size().w / Math.max(1, s.x1 - s.x0 + EDGE)));
     const lockX = (s, z) => Math.round(EDGE - s.x0 * z);
 
-    // The pan kept within what there is to see: docked, from the part's
-    // first item to half a panel past its last (room to write on); in the
-    // full window, some of the pad always in view.
-    function clamp(p, z) {
+    // What there is to see: docked, from the part's first item to half a
+    // panel past its last (room to write on); in the full window, some of
+    // the pad always in view.
+    function limits(z) {
       const { w, h } = size();
       if (!full) {
         const s = list()[at];
         const max = 22 - s.top * z;
-        const min = Math.min(max, h * 0.5 - s.bottom * z);
-        return { x: lockX(s, z), y: Math.min(max, Math.max(min, p.y)) };
+        const x = lockX(s, z);
+        return { x: [x, x], y: [Math.min(max, h * 0.5 - s.bottom * z), max] };
       }
       const all = list();
       const x0 = Math.min(...all.map((s) => s.x0)) * z;
@@ -108,11 +105,10 @@
       const y0 = Math.min(...all.map((s) => s.top)) * z;
       const y1 = Math.max(...all.map((s) => s.bottom)) * z;
       const some = 80;
-      return {
-        x: Math.min(w - some - x0, Math.max(some - x1, p.x)),
-        y: Math.min(h - some - y0, Math.max(some - y1, p.y)),
-      };
+      return { x: [some - x1, w - some - x0], y: [some - y1, h - some - y0] };
     }
+    const within = (p, [lo, hi]) => Math.min(hi, Math.max(lo, p));
+    const clamp = (p, z) => { const b = limits(z); return { x: within(p.x, b.x), y: within(p.y, b.y) }; };
 
     // Docked: the part shown at the scale that fits it, at the same height.
     function lock(topY) {
@@ -137,51 +133,10 @@
       return best;
     }
 
-    // ---- moving: glides, flicks ----
-    let frame = 0;
-    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
-    function glideTo(to) {
-      stop();
-      const { pan: from, zoom } = ctx.get();
-      const t0 = performance.now();
-      const step = (t) => {
-        const k = Math.min(1, Math.max(0, (t - t0) / GLIDE_MS));
-        const e = 1 - Math.pow(1 - k, 3);
-        ctx.put({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }, zoom);
-        if (k < 1) frame = requestAnimationFrame(step);
-        else { frame = 0; ctx.keep(); }
-      };
-      frame = requestAnimationFrame(step);
-    }
-    let speed = { x: 0, y: 0, t: 0 };
-    function moveBy(dx, dy) {
-      const { pan, zoom } = ctx.get();
-      const now = performance.now();
-      const dt = Math.max(1, now - speed.t);
-      const old = dt < 100 ? 0.3 : 0;
-      speed = { x: (dx / dt) * (1 - old) + speed.x * old, y: (dy / dt) * (1 - old) + speed.y * old, t: now };
-      ctx.put(clamp({ x: pan.x + (full ? dx : 0), y: pan.y + dy }, zoom), zoom);
-    }
-    // The end of a pan: a finger's goes on with the speed it had.
-    function release(finger) {
-      let { x: vx, y: vy } = speed;
-      if (!full) vx = 0;
-      if (!finger || performance.now() - speed.t > 60 || Math.hypot(vx, vy) < FLING_MIN) { ctx.keep(); return; }
-      stop();
-      let last = performance.now();
-      const step = (t) => {
-        const dt = Math.min(50, Math.max(0, t - last));
-        last = t;
-        const { pan, zoom } = ctx.get();
-        const to = clamp({ x: pan.x + vx * dt, y: pan.y + vy * dt }, zoom);
-        const stuck = Math.abs(to.x - pan.x) + Math.abs(to.y - pan.y) < 0.05 && dt > 0;
-        ctx.put(to, zoom);
-        const fade = Math.pow(FLING_FADE, dt);
-        vx *= fade; vy *= fade;
-        if (stuck || Math.hypot(vx, vy) < 0.02) { frame = 0; ctx.keep(); } else frame = requestAnimationFrame(step);
-      };
-      frame = requestAnimationFrame(step);
-    }
+    // ---- moving: by hand, and on by itself (motion.js) ----
+    const motion = createMotion({ get: ctx.get, put: ctx.put, keep: ctx.keep, bounds: limits, size });
+    const { stop, glideTo } = motion;
+    const aside = (dx) => (full ? dx : 0);
 
     // Brings a box of the pad into view: 'near' moves only if it is not in
     // view already; 'top' puts it at the top. `now`: without the glide.
@@ -203,6 +158,7 @@
       }, z);
       if (Math.abs(to.x - pan.x) < 1 && Math.abs(to.y - pan.y) < 1) return;
       if (!jump) { glideTo(to); return; }
+      stop();
       ctx.put(to, z);
       ctx.keep();
     }
@@ -251,7 +207,7 @@
         ctx.keep();
       },
       /** After the pad is read or replaced, or the panel changes size. */
-      settle() { stops = null; if (!full) { at = nearest(); lock(topOf()); } },
+      settle() { stop(); stops = null; if (!full) { at = nearest(); lock(topOf()); } },
       resized() { stops = null; if (!full) { at = Math.min(at, list().length - 1); lock(topOf()); } },
       /** The pad was sorted: its top left in the full window; docked, the
        *  first part with anything in it when the one shown is empty now. */
@@ -276,8 +232,10 @@
         at = same >= 0 ? same : nearest();
         lock(topOf());
       },
-      clamp: (p) => clamp(p, ctx.get().zoom),
-      moveBy, release, reveal, stop,
+      /** A press, a finger or a mouse dragged, a wheel (motion.js). */
+      moveBy: (dx, dy) => motion.pull(aside(dx), dy),
+      wheel: (dx, dy) => motion.wheel(aside(dx), dy),
+      release: motion.release, rest: motion.rest, reveal, stop,
     };
   }
 
@@ -342,5 +300,5 @@
     return heads;
   }
 
-  Object.assign(NB, { COLUMN_W, COLUMN_GAP, COLUMN_HEAD, EDGE, GLIDE_MS, columnAt, stopsOf, createPadView, columnHeads });
+  Object.assign(NB, { COLUMN_W, COLUMN_GAP, COLUMN_HEAD, EDGE, columnAt, stopsOf, createPadView, columnHeads });
 })();
